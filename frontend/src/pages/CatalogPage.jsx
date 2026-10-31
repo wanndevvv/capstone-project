@@ -13,13 +13,14 @@ import {
   Truck,
   Sparkles,
   Snowflake,
-  Flame,
   Clock,
   MapPin,
   UtensilsCrossed,
   PhoneCall,
   ExternalLink,
   Navigation,
+  ArrowUpRight,
+  Star,
 } from 'lucide-react';
 
 /**
@@ -45,139 +46,148 @@ export function CatalogPage() {
 
   return (
     <div className="space-y-12 sm:space-y-16">
-      {/* 1. HERO SECTION MEWAH (Showcase Video Toko UMKM Azizah & Inspirasi Belfoods) */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white/80 backdrop-blur-md p-6 sm:p-10 lg:p-14 shadow-sm">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
-          {/* Teks & CTA Hero */}
-          <div className="lg:col-span-7 space-y-6 text-left">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="bg-white rounded-2xl p-2.5 border border-slate-200/90 shadow-2xs">
+      {/* 1. HERO SECTION MEWAH FULL-BLEED VIDEO (Terinspirasi Penuh Layout SAFEGRID & UMKM Toko Azizah) */}
+      <section className="relative -mt-5 sm:-mt-8 -mx-4 sm:-mx-8 lg:-mx-12 pt-24 sm:pt-32 pb-12 sm:pb-16 px-4 sm:px-8 lg:px-14 min-h-[640px] sm:min-h-[720px] lg:min-h-[780px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-between text-center bg-slate-950 border-b border-slate-200/80 mb-12 sm:mb-16">
+        {/* Full-Bleed Video Toko UMKM Background Layer */}
+        <video
+          src="/toko_azizah_hero.mp4"
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="absolute inset-0 w-full h-full object-cover scale-105 filter brightness-[0.78] contrast-[1.10]"
+        />
+
+        {/* Cinematic Vignette & Frost Gradient Overlay untuk Kontras Maksimal */}
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/85 via-slate-950/50 to-slate-950/90 pointer-events-none" />
+        <div className="absolute inset-0 bg-radial-[circle_at_center] from-transparent via-slate-950/30 to-slate-950/75 pointer-events-none" />
+
+        {/* Konten Utama Hero di Tengah (Hierarki Tipografi SAFEGRID) */}
+        <div className="relative z-10 max-w-4xl mx-auto space-y-4 sm:space-y-5 my-auto py-6 sm:py-8">
+          {/* Top Pill Badge */}
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-blue-200 text-xs sm:text-sm font-bold tracking-wide shadow-sm mx-auto hover:bg-white/20 transition-colors">
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <span>100% Halal Resmi MUI & Kualitas Higienis</span>
+          </div>
+
+          {/* Judul Besar Utama */}
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl xl:text-8xl font-black text-white tracking-tight sm:tracking-widest uppercase leading-none drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)]">
+            FROZEN FOOD AZIZAH
+          </h1>
+
+          {/* Tagline Warna Gradient */}
+          <p className="text-base sm:text-xl lg:text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-300 via-sky-200 to-indigo-200 drop-shadow-md">
+            Solusi Praktis & Lezat Sajian Keluarga di Kapuas
+          </p>
+
+          {/* Deskripsi Singkat yang Mudah Dibaca */}
+          <p className="text-xs sm:text-sm lg:text-base text-slate-200 max-w-2xl mx-auto leading-relaxed drop-shadow-md">
+            Pilihan aneka makanan beku terpercaya untuk keluarga tercinta di Kapuas Kuala. Tersedia nugget krispi, sosis premium, dimsum gurih, dan bakso sapi segar dengan kualitas beku terstandarisasi -18°C langsung dari gerai resmi Lupak Dalam.
+          </p>
+
+          {/* Social Proof / Trusted Users Pill (Persis Desain SAFEGRID) */}
+          <div className="pt-2">
+            <div className="inline-flex items-center gap-3 bg-slate-900/70 backdrop-blur-md border border-white/25 px-4 sm:px-5 py-2 rounded-full shadow-xl mx-auto">
+              <div className="flex -space-x-2">
                 <img
-                  src="/logo-azizah.png"
-                  alt="Toko Azizah Frozen Food"
-                  className="h-10 sm:h-12 w-auto object-contain"
+                  className="inline-block h-6 w-6 sm:h-7 sm:w-7 rounded-full ring-2 ring-white/60 object-cover"
+                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80"
+                  alt="Pelanggan Toko Azizah"
+                />
+                <img
+                  className="inline-block h-6 w-6 sm:h-7 sm:w-7 rounded-full ring-2 ring-white/60 object-cover"
+                  src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80"
+                  alt="Pelanggan Toko Azizah"
+                />
+                <img
+                  className="inline-block h-6 w-6 sm:h-7 sm:w-7 rounded-full ring-2 ring-white/60 object-cover"
+                  src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80"
+                  alt="Pelanggan Toko Azizah"
                 />
               </div>
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-xs font-bold tracking-tight">
-                <Flame className="w-4 h-4 text-orange-500 fill-orange-500 animate-bounce" />
-                <span>Makanan Beku Pilihan Keluarga di Kapuas</span>
-              </div>
+              <span className="text-xs sm:text-sm font-bold text-white tracking-tight flex items-center gap-1.5">
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                <span>1.000+ Keluarga Kapuas Memilih Toko Azizah</span>
+              </span>
             </div>
+          </div>
 
-            <div className="space-y-4">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-black text-slate-900 tracking-tight leading-[1.12]">
-                Sajian Lezat, Praktis &{' '}
-                <span className="text-blue-600 underline decoration-blue-300 decoration-wavy decoration-2">
-                  100% Halal
-                </span>{' '}
-                Setiap Saat
-              </h1>
-              <p className="text-sm sm:text-base lg:text-lg text-slate-600 leading-relaxed max-w-2xl">
-                Nikmati aneka nugget krispi, sosis premium, dimsum gurih, dan bakso sapi segar. Dipilih dari merek ternama dan olahan higienis dengan suhu beku terjamin hingga ke meja makan Anda.
-              </p>
-            </div>
-
-            {/* Tombol CTA Ganda */}
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
-              <a href="#katalog">
-                <Button
-                  size="lg"
-                  className="bg-blue-600 hover:bg-blue-700 shadow-md hover:shadow-lg font-bold text-sm sm:text-base px-6 py-3"
-                  icon={<UtensilsCrossed className="w-5 h-5" />}
-                >
-                  Jelajahi Menu Katalog
-                </Button>
-              </a>
-
-              <a
-                href={STORE_PROFILE.whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+          {/* Tombol CTA Ganda */}
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-3.5">
+            <a href="#katalog">
+              <Button
+                size="lg"
+                className="bg-blue-600 hover:bg-blue-500 text-white shadow-xl hover:shadow-2xl font-bold text-sm sm:text-base px-7 py-3.5 rounded-2xl active:scale-95 transition-all"
+                icon={<UtensilsCrossed className="w-5 h-5" />}
               >
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-700 font-bold text-sm sm:text-base px-6 py-3"
-                  icon={<MessageCircle className="w-5 h-5 text-emerald-600" />}
-                >
-                  Pesan Cepat via WhatsApp
-                </Button>
-              </a>
+                Jelajahi Menu Katalog
+              </Button>
+            </a>
+
+            <a
+              href={STORE_PROFILE.whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Button
+                size="lg"
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm sm:text-base px-7 py-3.5 rounded-2xl shadow-xl hover:shadow-2xl active:scale-95 transition-all border border-emerald-400/30"
+                icon={<MessageCircle className="w-5 h-5" />}
+              >
+                Pesan Cepat via WhatsApp
+              </Button>
+            </a>
+          </div>
+        </div>
+
+        {/* Baris Kartu Mengambang Bagian Bawah (Left Metrics & Right Action Card) */}
+        <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-white/10">
+          {/* Sisi Kiri: Kartu Metrik Transparan Mengambang */}
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-left">
+            <div className="bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 text-white shadow-lg">
+              <div className="text-base sm:text-xl font-black tracking-tight text-emerald-400 flex items-center gap-1">
+                <ShieldCheck className="w-4 h-4 inline" />
+                <span>100%</span>
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-slate-300 font-semibold tracking-wider uppercase">
+                Halal Resmi MUI
+              </div>
             </div>
 
-            {/* Poin Kepercayaan (Trust Proof) */}
-            <div className="pt-4 border-t border-slate-200/80 grid grid-cols-3 gap-4 text-xs sm:text-sm text-slate-600">
-              <div className="flex items-center gap-2">
-                <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-[11px] shrink-0">
-                  ✓
-                </div>
-                <span className="font-semibold text-slate-800">100% Halal Resmi</span>
+            <div className="bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 text-white shadow-lg">
+              <div className="text-base sm:text-xl font-black tracking-tight text-blue-300 flex items-center gap-1">
+                <Snowflake className="w-4 h-4 inline" />
+                <span>-18°C</span>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-[11px] shrink-0">
-                  ✓
-                </div>
-                <span className="font-semibold text-slate-800">Suhu -18°C Terjaga</span>
+              <div className="text-[10px] sm:text-[11px] text-slate-300 font-semibold tracking-wider uppercase">
+                Suhu Beku Terjaga
               </div>
-              <div className="flex items-center gap-2">
-                <div className="w-5 h-5 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-[11px] shrink-0">
-                  ✓
-                </div>
-                <span className="font-semibold text-slate-800">Area Kapuas Kuala</span>
+            </div>
+
+            <div className="hidden md:block bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 text-white shadow-lg">
+              <div className="text-base sm:text-xl font-black tracking-tight text-amber-300 flex items-center gap-1">
+                <MapPin className="w-4 h-4 inline" />
+                <span>Kapuas</span>
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-slate-300 font-semibold tracking-wider uppercase">
+                Lupak Dalam RT 05
               </div>
             </div>
           </div>
 
-          {/* Banner Video Toko UMKM Menggugah Selera (Looping Video Sesuai Request Pengguna) */}
-          <div className="lg:col-span-5 relative">
-            <div className="relative mx-auto w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl border-4 border-white bg-slate-950 aspect-4/3 group">
-              <video
-                src="/toko_azizah_hero.mp4"
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/20 to-transparent pointer-events-none" />
-
-              <div className="absolute bottom-4 left-4 right-4 text-white pointer-events-none">
-                <div className="flex items-center gap-1.5 mb-1">
-                  <Badge variant="success" showDot>
-                    Toko Buka
-                  </Badge>
-                  <span className="text-[11px] font-semibold text-slate-200">
-                    Gerai Resmi Toko Azizah
-                  </span>
-                </div>
-                <div className="text-base sm:text-lg font-black tracking-tight drop-shadow-sm">
-                  Lupak Dalam, Kapuas Kuala
-                </div>
-              </div>
+          {/* Sisi Kanan: Kartu Melengkung Pintasan Menu (Inspirasi Kartu Panduan SAFEGRID) */}
+          <a
+            href="#katalog"
+            className="hidden sm:inline-flex items-center gap-3 bg-white/95 hover:bg-white text-slate-900 px-4 sm:px-5 py-2.5 rounded-2xl shadow-xl hover:shadow-2xl font-bold text-xs sm:text-sm group transition-all transform hover:-translate-y-0.5 active:scale-95 border border-white/60"
+          >
+            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center group-hover:rotate-45 transition-transform duration-300">
+              <ArrowUpRight className="w-4 h-4" />
             </div>
-
-            {/* Kartu Mengambang Kiri (Floating Badge) */}
-            <div className="hidden sm:flex absolute -bottom-4 -left-4 bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 shadow-lg items-center gap-3">
-              <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
-                <Snowflake className="w-5 h-5" />
-              </div>
-              <div className="text-left">
-                <div className="text-[11px] font-bold text-slate-900">Rantai Dingin Optimal</div>
-                <div className="text-[10px] text-slate-500">Kualitas & Kesegaran Terjaga</div>
-              </div>
+            <div className="text-left">
+              <div className="font-extrabold text-slate-900 leading-tight">Lihat Menu Siap Masak</div>
+              <div className="text-[10px] text-slate-500 font-medium">Stok Terupdate Otomatis</div>
             </div>
-
-            {/* Kartu Mengambang Kanan (Floating Badge) */}
-            <div className="hidden sm:flex absolute -top-4 -right-4 bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 shadow-lg items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div className="text-left">
-                <div className="text-[11px] font-bold text-slate-900">Sertifikasi Halal</div>
-                <div className="text-[10px] text-slate-500">100% Halal & Bersih</div>
-              </div>
-            </div>
-          </div>
+          </a>
         </div>
       </section>
 

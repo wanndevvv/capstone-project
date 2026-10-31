@@ -50,12 +50,12 @@ export function Header() {
 
   return (
     <div className="sticky top-3 sm:top-5 z-50 w-full px-3 sm:px-6 max-w-[1440px] 2xl:max-w-[1580px] mx-auto transition-all">
-      <header className="rounded-full bg-slate-900/95 backdrop-blur-md border border-slate-800 shadow-2xl px-3 sm:px-4 py-2 flex items-center justify-between gap-2 text-white">
-        {/* Sisi Kiri: Logo Resmi Toko Azizah */}
+      <header className="rounded-full bg-slate-950/80 backdrop-blur-2xl border border-white/20 shadow-[0_8px_32px_rgba(0,0,0,0.45)] px-3 sm:px-4 py-2 flex items-center justify-between gap-2 text-white transition-all">
+        {/* Sisi Kiri: Logo Resmi Toko Azizah dalam Kapsul Bersih */}
         <Link
           to="/"
           onClick={closeMobileMenu}
-          className="flex items-center gap-2 shrink-0 bg-white rounded-full px-2.5 py-1 shadow-xs hover:scale-105 transition-transform"
+          className="flex items-center gap-2 shrink-0 bg-white hover:bg-white/95 rounded-full px-2.5 sm:px-3 py-1 shadow-sm hover:scale-105 transition-all"
           title="Toko Azizah Frozen Food"
         >
           <img
@@ -65,8 +65,8 @@ export function Header() {
           />
         </Link>
 
-        {/* Sisi Tengah: Menu Navigasi Desktop Berbentuk Kapsul */}
-        <nav className="hidden md:flex items-center gap-1 text-xs">
+        {/* Sisi Tengah: Menu Navigasi Desktop Berbentuk Kapsul Kaca Terpisah */}
+        <nav className="hidden md:flex items-center gap-1 text-xs bg-slate-900/75 backdrop-blur-md border border-white/10 px-2 py-1 rounded-full shadow-inner">
           {isAuthenticated ? (
             // Navigasi Khusus Staf / Owner yang Login
             visibleInternalItems.map((item) => {
@@ -78,8 +78,8 @@ export function Header() {
                   to={item.to}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold transition-all ${
                     isActive
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                      ? 'bg-blue-600 text-white shadow-md font-bold'
+                      : 'text-slate-200 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -94,8 +94,8 @@ export function Header() {
                 to="/"
                 className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-bold transition-all ${
                   location.pathname === '/'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                    ? 'bg-blue-600 text-white shadow-md'
+                    : 'text-slate-200 hover:text-white hover:bg-white/10'
                 }`}
               >
                 <Home className="w-3.5 h-3.5" />
@@ -103,28 +103,28 @@ export function Header() {
               </Link>
               <a
                 href="#katalog"
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <Store className="w-3.5 h-3.5" />
                 <span>Katalog</span>
               </a>
               <a
                 href="#kategori"
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Varian</span>
               </a>
               <a
                 href="#keunggulan"
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Keunggulan</span>
               </a>
               <a
                 href="#kontak"
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <MapPin className="w-3.5 h-3.5" />
                 <span>Kontak & Lokasi</span>
@@ -140,7 +140,7 @@ export function Header() {
             href={STORE_PROFILE.whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-all shadow-sm active:scale-95"
+            className="flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-all shadow-md active:scale-95 border border-emerald-400/30"
             title="Pesan via WhatsApp Toko"
           >
             <MessageCircle className="w-3.5 h-3.5" />
@@ -162,10 +162,10 @@ export function Header() {
             ) : (
               <Link
                 to="/masuk"
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors border border-slate-700"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-100 hover:text-white bg-white/10 hover:bg-white/20 transition-all border border-white/20 shadow-sm"
                 title="Khusus Pegawai / Pemilik Toko"
               >
-                <User className="w-3.5 h-3.5 text-slate-400" />
+                <User className="w-3.5 h-3.5 text-slate-300" />
                 <span>Masuk Staf</span>
               </Link>
             )}
@@ -175,7 +175,7 @@ export function Header() {
           <button
             type="button"
             onClick={toggleMobileMenu}
-            className="md:hidden flex items-center justify-center w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition-colors border border-slate-700/80 active:scale-95"
+            className="md:hidden flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all border border-white/20 active:scale-95"
             aria-label={isMobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
           >
             {isMobileMenuOpen ? (
@@ -187,9 +187,9 @@ export function Header() {
         </div>
       </header>
 
-      {/* Dropdown Menu Mengambang untuk Mobile */}
+      {/* Dropdown Menu Mengambang untuk Mobile (Frosted Glass Dark) */}
       {isMobileMenuOpen && (
-        <div className="md:hidden mt-2 rounded-3xl bg-slate-900/95 backdrop-blur-xl border border-slate-800 shadow-2xl p-4 text-white animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="md:hidden mt-2 rounded-3xl bg-slate-950/90 backdrop-blur-2xl border border-white/20 shadow-2xl p-4 text-white animate-in fade-in slide-in-from-top-2 duration-200">
           <nav className="flex flex-col gap-1 text-sm">
             {isAuthenticated ? (
               <>
@@ -206,7 +206,7 @@ export function Header() {
                       onClick={closeMobileMenu}
                       className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl font-semibold transition-all ${
                         isActive
-                          ? 'bg-blue-600 text-white font-bold'
+                          ? 'bg-blue-600 text-white font-bold shadow-sm'
                           : 'text-slate-300 hover:bg-slate-800/80'
                       }`}
                     >
@@ -224,7 +224,7 @@ export function Header() {
                 <Link
                   to="/"
                   onClick={closeMobileMenu}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-slate-200 hover:bg-slate-800 font-semibold"
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-slate-200 hover:bg-slate-800/80 font-semibold"
                 >
                   <Home className="w-4 h-4 text-blue-400" />
                   <span>Home</span>
@@ -232,7 +232,7 @@ export function Header() {
                 <a
                   href="#katalog"
                   onClick={closeMobileMenu}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-slate-200 hover:bg-slate-800 font-semibold"
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-slate-200 hover:bg-slate-800/80 font-semibold"
                 >
                   <Store className="w-4 h-4 text-blue-400" />
                   <span>Katalog Produk</span>
@@ -240,7 +240,7 @@ export function Header() {
                 <a
                   href="#kategori"
                   onClick={closeMobileMenu}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-slate-200 hover:bg-slate-800 font-semibold"
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-slate-200 hover:bg-slate-800/80 font-semibold"
                 >
                   <Sparkles className="w-4 h-4 text-amber-400" />
                   <span>Varian Olahan</span>
@@ -248,7 +248,7 @@ export function Header() {
                 <a
                   href="#keunggulan"
                   onClick={closeMobileMenu}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-slate-200 hover:bg-slate-800 font-semibold"
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-slate-200 hover:bg-slate-800/80 font-semibold"
                 >
                   <ShieldCheck className="w-4 h-4 text-emerald-400" />
                   <span>Keunggulan Mutu</span>
@@ -256,7 +256,7 @@ export function Header() {
                 <a
                   href="#kontak"
                   onClick={closeMobileMenu}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-slate-200 hover:bg-slate-800 font-semibold"
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-slate-200 hover:bg-slate-800/80 font-semibold"
                 >
                   <MapPin className="w-4 h-4 text-rose-400" />
                   <span>Kontak & Lokasi Toko</span>
@@ -271,7 +271,7 @@ export function Header() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={closeMobileMenu}
-                className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm"
+                className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md border border-emerald-400/30"
               >
                 <MessageCircle className="w-4 h-4" />
                 <span>Pesan Cepat via WhatsApp</span>
@@ -293,9 +293,9 @@ export function Header() {
                 <Link
                   to="/masuk"
                   onClick={closeMobileMenu}
-                  className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl text-xs font-semibold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700"
+                  className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl text-xs font-semibold text-slate-200 hover:text-white bg-white/10 hover:bg-white/20 border border-white/20"
                 >
-                  <User className="w-4 h-4 text-slate-400" />
+                  <User className="w-4 h-4 text-slate-300" />
                   <span>Masuk Staf Toko</span>
                 </Link>
               )}

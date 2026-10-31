@@ -59,10 +59,9 @@ export function BottomNav() {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `flex flex-col items-center justify-center flex-1 h-full py-1 text-[11px] font-medium transition-all duration-150 select-none relative ${
-                  isActive
-                    ? 'text-blue-600 font-semibold'
-                    : 'text-slate-500 hover:text-slate-800'
+                `flex flex-col items-center justify-center flex-1 h-full py-1 text-[11px] font-medium transition-all duration-150 select-none relative ${isActive
+                  ? 'text-blue-600 font-semibold'
+                  : 'text-slate-500 hover:text-slate-800'
                 }`
               }
             >
@@ -72,9 +71,8 @@ export function BottomNav() {
                     <span className="absolute top-0 w-8 h-1 bg-blue-600 rounded-b-full shadow-2xs" />
                   )}
                   <div
-                    className={`p-1 rounded-xl transition-all ${
-                      isActive ? 'bg-blue-50 transform scale-105' : ''
-                    }`}
+                    className={`p-1 rounded-xl transition-all ${isActive ? 'bg-blue-50 transform scale-105' : ''
+                      }`}
                   >
                     <Icon className="w-5 h-5" />
                   </div>
