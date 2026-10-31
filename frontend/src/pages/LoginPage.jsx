@@ -1,0 +1,134 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/useAuth';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
+import { Badge } from '../components/ui/Badge';
+import { Lock, Mail, Snowflake, ShieldCheck, UserCheck } from 'lucide-react';
+
+/**
+ * Halaman Masuk (Login) Aplikasi Frozen Food Azizah.
+ * Dilengkapi fitur masuk cepat satu-klik untuk simulasi pengujian peran.
+ */
+export function LoginPage() {
+  const { loginAs } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('ratna.wati@frozenazizah.id');
+  const [password, setPassword] = useState('••••••••');
+
+  const handleManualLogin = (e) => {
+    e.preventDefault();
+    loginAs('owner');
+    navigate('/kasir');
+  };
+
+  const handleQuickLogin = (role) => {
+    loginAs(role);
+    if (role === 'owner') {
+      navigate('/laporan');
+    } else {
+      navigate('/kasir');
+    }
+  };
+
+  return (
+    <div className="max-w-md mx-auto py-6 sm:py-12">
+      <Card className="p-6 sm:p-8 border-slate-200 shadow-sm text-center">
+        {/* Logo */}
+        <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center mx-auto mb-4 shadow-sm">
+          <Snowflake className="w-7 h-7" />
+        </div>
+
+        <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+          Masuk ke Frozen Food Azizah
+        </h1>
+        <p className="text-xs text-slate-500 mt-1 mb-6">
+          Masukkan akun staf atau pemilik untuk membuka modul kasir & manajemen
+        </p>
+
+        {/* Form Login */}
+        <form onSubmit={handleManualLogin} className="space-y-4 text-left">
+          <Input
+            label="Email / Nama Pengguna"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            icon={<Mail className="w-4 h-4" />}
+            required
+          />
+
+          <Input
+            label="Kata Sandi"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            icon={<Lock className="w-4 h-4" />}
+            required
+          />
+
+          <Button type="submit" isFullWidth size="lg">
+            Masuk Sekarang
+          </Button>
+        </form>
+
+        {/* Separator */}
+        <div className="relative my-6">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-slate-200" />
+          </div>
+          <div className="relative flex justify-center text-[11px] uppercase">
+            <span className="bg-white px-3 text-slate-400 font-semibold tracking-wider">
+              Simulasi Cepat Prototype
+            </span>
+          </div>
+        </div>
+
+        {/* Tombol Akses Cepat */}
+        <div className="space-y-2.5">
+          <button
+            type="button"
+            onClick={() => handleQuickLogin('owner')}
+            className="w-full p-3 rounded-xl border border-blue-200 bg-blue-50/50 hover:bg-blue-100/50 flex items-center justify-between text-left transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-blue-600 text-white">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-slate-900">
+                  Ibu Ratna Wati (Owner)
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  Akses penuh: Kasir, Produk, Stok, Laporan
+                </div>
+              </div>
+            </div>
+            <Badge variant="info">Owner</Badge>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleQuickLogin('staff')}
+            className="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-slate-800 text-white">
+                <UserCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-slate-900">
+                  Ahmad Hidayat (Kasir)
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  Akses operasional: Kasir, Stok, Riwayat
+                </div>
+              </div>
+            </div>
+            <Badge variant="neutral">Staff</Badge>
+          </button>
+        </div>
+      </Card>
+    </div>
+  );
+}
