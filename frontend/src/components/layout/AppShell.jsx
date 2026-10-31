@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { BottomNav } from './BottomNav';
@@ -7,11 +8,14 @@ import { useAuth } from '../../context/useAuth';
 
 /**
  * Shell utama tata letak aplikasi (AppShell).
- * Dibuat seukuran web luas (max-w-[1536px] / 2xl:max-w-[1680px]) agar tidak terlalu sempit di tengah,
- * serta menyematkan InteractiveGrid di SELURUH body layar penuh tanpa mask pembatas.
+ * - Pada katalog publik: hero section membentang penuh edge-to-edge tanpa gutter samping.
+ * - Pada halaman operasional internal: tata letak widescreen ergonomis dengan padding presisi.
+ * - Background InteractiveGrid aktif penuh di seluruh viewport.
  */
 export function AppShell({ children }) {
   const { isAuthenticated } = useAuth();
+  const location = useLocation();
+  const isCatalog = location.pathname === '/' || location.pathname === '/katalog';
 
   return (
     <div className="relative min-h-screen bg-slate-50/60 text-slate-900 flex flex-col font-sans overflow-x-hidden selection:bg-blue-100 selection:text-blue-900">
@@ -26,10 +30,16 @@ export function AppShell({ children }) {
         {/* Floating Pill Header */}
         <Header />
 
-        {/* Area Konten Utama Seukuran Web Luas */}
-        <main className="flex-1 w-full max-w-[1536px] 2xl:max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 py-5 sm:py-8 mb-10">
-          {children}
-        </main>
+        {/* Area Konten Utama */}
+        {isCatalog ? (
+          <main className="flex-1 w-full">
+            {children}
+          </main>
+        ) : (
+          <main className="flex-1 w-full max-w-[1536px] 2xl:max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 py-5 sm:py-8 mb-10">
+            {children}
+          </main>
+        )}
 
         {/* Footer Resmi */}
         <Footer />

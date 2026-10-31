@@ -9,7 +9,7 @@
 | Lokasi Gerai | Jl. Keramat No.RT.05, Lupak Dalam, Kec. Kapuas Kuala, Kabupaten Kapuas, Kalimantan Tengah 73583 |
 | Zona Waktu | WIB (UTC+7) |
 | Sumber | Hasil wawancara terkonfirmasi, 7 Oktober 2026 |
-| Versi | 1.1 (Revisi Widescreen, Belfoods Layout, Video Hero & Peta Lokasi) |
+| Versi | 1.2 (Revisi Full-Bleed Video Hero, Navigasi Frosted Glass SAFEGRID, Seksi Tentang Kami, & Tipografi Poppins) |
 | Status | Draf Aktif |
 | Jenis produk | Aplikasi web responsif modern untuk Desktop, Tablet, dan HP (Android/iOS) |
 
@@ -244,6 +244,8 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-PUB-07 | Link katalog bisa dibagikan ke media sosial dengan preview (judul, gambar) | P1 |
 | FR-PUB-08 | Produk nonaktif tidak tampil di katalog | P0 |
 | FR-PUB-09 | Jumlah stok pasti tidak ditampilkan ke publik (hanya Tersedia/Habis, opsional "Sisa sedikit") | P1 |
+| FR-PUB-10 | Seksi Profil Usaha "Tentang Kami" (profil pemilik Ibu Ratna Wati, sejarah UMKM di Lupak Dalam RT 05, komitmen halal MUI & rantai dingin -18°C) | P0 |
+| FR-PUB-11 | Hero section video toko UMKM looping edge-to-edge dengan navbar frosted glass transparan terapung di dalam hero | P0 |
 
 ### 7.6 Fitur Analitik (Data Science, tahap lanjutan)
 
@@ -909,13 +911,14 @@ apps/web/src/
 ```
 
 ### 13.4 Panduan desain UI
-- **Mobile-first**, bottom navigation untuk menu utama (Kasir, Produk, Riwayat, Laporan, Bantuan).
-- Tombol besar (min 44px), jarak antar elemen lega.
-- Format rupiah konsisten (`Rp 15.000`).
-- Warna status jelas: hijau = Tersedia, merah = Habis, kuning = menipis. Selalu disertai teks, tidak hanya warna.
-- Kasir: grid produk dengan foto, nama, harga, sisa stok. Keranjang di panel bawah yang bisa dibuka (bottom sheet).
-- Loading, error, dan empty state ada di setiap halaman.
-- Konfigurasi Tailwind: palet warna merek sederhana (biru es/putih agar kesan frozen food), ukuran font dasar 16px.
+- **Tipografi Poppins Global**: Menggunakan Google Font Poppins di seluruh antarmuka (bobot 300, 400, 500, 600, 700, 800) untuk keterbacaan modern dan ramah pengguna.
+- **Desain Bebas AI Slop**: Menolak gradien neon berlebihan, glow berlebih, atau ikon bintang artifisial. Mengutamakan kartu putih bersih (`bg-white`), garis tepi slate halus (`border-slate-200`), bayangan taktil natural (`shadow-xs`/`shadow-sm`), dan foto produk asli yang menggugah selera.
+- **Navigasi Kapsul Frosted Glass (Inspirasi SAFEGRID)**: Header transparan terapung di atas video hero dengan menu `Home`, `Katalog`, `Tentang Kami`, `Keunggulan`, dan `Kontak & Lokasi`. Menu "Varian" diganti dengan seksi khusus "Tentang Kami".
+- **Hero Video Edge-to-Edge**: Video toko UMKM looping membentang penuh tanpa gutter samping, pencahayaan alami tanpa filter gelap buatan, dan ambient scrim halus untuk kontras teks.
+- **Mobile-first & Widescreen Desktop**: Responsif dari 320px (HP) hingga 1680px (layar desktop lebar), bottom navigation untuk menu operasional kasir.
+- **Format & Warna Status**: Format rupiah konsisten (`Rp 15.000`), status stok jelas (hijau = Tersedia, merah = Habis, kuning = Menipis) selalu disertai teks.
+- **Interactive Grid Background**: Canvas grid dinamis 21st.dev aktif di seluruh body background.
+- **Loading, error, dan empty state** tersedia di setiap halaman.
 
 ### 13.5 Daftar tugas
 
