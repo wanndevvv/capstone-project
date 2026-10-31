@@ -12,8 +12,9 @@ Aplikasi kasir digital berbasis web untuk UMKM Frozen Food Azizah yang mencakup 
 - **Peta Lokasi**: Terintegrasi Google Maps interaktif & WhatsApp direct ordering
 
 ## Stack dan Cara Menjalankan
-- **Frontend**: React 19, Vite 8, Tailwind CSS v4, React Router v7, Lucide React, Oxlint.
+- **Frontend**: React 19, Vite 8, Tailwind CSS v4, React Router v7, Framer Motion, Lucide React, Oxlint.
   - Tipografi Global: **Poppins** (weights 300, 400, 500, 600, 700, 800) untuk seluruh antarmuka.
+  - Animasi Interaktif: **Framer Motion** untuk entrance stagger, viewport reveals, dan hover lift pada seluruh card dan section.
   - Jalankan: `cd frontend && npm install && npm run dev` (default di port 5173).
   - Lint: `npm --prefix frontend run lint` (`oxlint`).
   - Build: `npm --prefix frontend run build` (`vite build`).
@@ -65,12 +66,16 @@ frontend/
 
 ## Alur Utama Aplikasi
 1. **Etalase Publik (`/`)**:
-   - **Hero Section Full-Bleed Video**: Video gerai toko UMKM Toko Azizah berputar otomatis (looping) membentang penuh edge-to-edge dengan kecerahan alami (tidak gelap), scrim ambient lembut, tipografi Poppins besar tebal, serta counter bukti sosial tanpa bintang (`1.000+ Keluarga Kapuas Memilih Toko Azizah`).
-   - **Navigasi Kapsul Frosted Glass (Inspirasi SAFEGRID)**: Header mengambang transparan di dalam hero section dengan menu `Home`, `Katalog`, `Tentang Kami`, `Keunggulan`, dan `Kontak & Lokasi`. Menu "Varian" dilebur karena varian sudah menjadi bagian dari filter katalog.
-   - **Seksi "Tentang Kami" (`#tentang`)**: Profil resmi UMKM Frozen Food Azizah, pemilik Ibu Ratna Wati, komitmen 100% Halal MUI, suhu beku -18°C terjaga, serta harga bersahabat warga Kapuas.
-   - **Katalog Produk Interaktif (`#katalog`)**: Filter kategori olahan, kartu produk bersih bebas AI slop dengan border slate halus, indikator stok, dan tombol direct order WhatsApp.
-   - **Seksi "Keunggulan" (`#keunggulan`)**: Standar mutu rantai dingin, kebersihan, dan pengantaran cepat.
-   - **Seksi "Kontak & Lokasi Toko Kami" (`#kontak`)**: Kartu informasi profil toko lengkap dan peta interaktif Google Maps di Lupak Dalam RT 05.
+   - **Hero Section Full-Bleed Video (#beranda)**: Video gerai toko UMKM Toko Azizah berputar otomatis (looping) membentang penuh edge-to-edge dengan pencahayaan alami asli. Card berlebih dan pill bukti sosial dibersihkan untuk tampilan hero yang bersih, fokus, dan sinematik.
+   - **Navigasi Kapsul Frosted Glass Terpusat**: Header sticky mengambang di tengah layar dengan layout seimbang. Tombol Pesan WA dan Masuk Staf seragam bergaya frosted glass transparan.
+   - **Urutan Menu & Section Selaras**:
+     1. Beranda (`#beranda`)
+     2. Katalog (`#katalog`)
+     3. Keunggulan (`#keunggulan`)
+     4. Tentang Kami (`#tentang`)
+     5. Kontak & Lokasi (`#kontak`)
+   - **Smooth Scrolling & Active State**: Klik menu memicu pergeseran halus dan penanda aktif otomatis saat di-scroll.
+   - **Animasi Framer Motion**: Seluruh kartu kategori, kartu produk, keunggulan, tentang kami, dan peta lokasi dianimasikan dengan fade-in, stagger, dan hover elevation.
 2. **Navigasi Sticky Responsif**:
    - Floating pill header yang selalu mengikuti scroll (`sticky top-3 sm:top-5 z-50`).
    - Tombol hamburger responsif untuk perangkat mobile dengan drawer menu mengambang cerah.

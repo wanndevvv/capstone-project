@@ -18,7 +18,7 @@ export function AppShell({ children }) {
   const isCatalog = location.pathname === '/' || location.pathname === '/katalog';
 
   return (
-    <div className="relative min-h-screen bg-slate-50/60 text-slate-900 flex flex-col font-sans overflow-x-hidden selection:bg-blue-100 selection:text-blue-900">
+    <div className="relative min-h-screen bg-slate-50/60 text-slate-900 flex flex-col font-sans overflow-x-clip selection:bg-blue-100 selection:text-blue-900">
       {/* Background Interactive Grid (Menyala di SELURUH body layar penuh) */}
       <InteractiveGrid
         cellSize={42}
