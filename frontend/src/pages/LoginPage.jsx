@@ -79,7 +79,7 @@ export function LoginPage() {
           </div>
           <div className="relative flex justify-center text-[11px] uppercase">
             <span className="bg-white px-3 text-slate-400 font-semibold tracking-wider">
-              Simulasi Cepat Prototype
+              Akses Cepat Pengujian (Demo)
             </span>
           </div>
         </div>

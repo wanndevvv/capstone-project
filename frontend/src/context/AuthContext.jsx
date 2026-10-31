@@ -9,10 +9,10 @@ const STORAGE_KEY = 'frozen_food_azizah_active_role';
  * Memudahkan pengujian multi-peran (Owner, Kasir, dan Publik) secara lokal.
  */
 export function AuthProvider({ children }) {
-  // Muat role tersimpan di local storage atau default ke 'owner' untuk memudahkan evaluasi
+  // Default ke 'public' agar pengunjung luar melihat etalase toko secara normal
   const [currentRole, setCurrentRole] = useState(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved && MOCK_ROLES[saved.toUpperCase()] ? saved : 'owner';
+    return saved && MOCK_ROLES[saved.toUpperCase()] ? saved : 'public';
   });
 
   useEffect(() => {

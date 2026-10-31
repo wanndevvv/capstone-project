@@ -1,0 +1,107 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { STORE_PROFILE } from '../../data/mockData';
+import { Snowflake, MapPin, Clock, Phone, MessageCircle, ShieldCheck, Heart } from 'lucide-react';
+
+/**
+ * Komponen Footer resmi Frozen Food Azizah bergaya profesional khas industri F&B modern.
+ */
+export function Footer() {
+  return (
+    <footer className="bg-slate-50 border-t border-slate-200 mt-16 text-slate-600 text-xs">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-slate-200">
+          {/* Kolom 1: Profil Brand */}
+          <div className="md:col-span-5 space-y-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-xs">
+                <Snowflake className="w-5 h-5" />
+              </div>
+              <span className="font-bold text-slate-900 text-lg tracking-tight">
+                {STORE_PROFILE.name}
+              </span>
+            </div>
+            <p className="text-slate-500 leading-relaxed max-w-sm">
+              Menyediakan aneka frozen food lezat, praktis, dan 100% halal pilihan keluarga di Bontang. Kualitas terjamin dengan standar rantai pendingin optimal.
+            </p>
+            <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/80 w-fit">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              <span className="font-semibold text-[11px]">100% Halal & Kualitas Beku Terjaga</span>
+            </div>
+          </div>
+
+          {/* Kolom 2: Tautan Menu Cepat */}
+          <div className="md:col-span-3 space-y-3">
+            <h4 className="font-bold text-slate-900 text-sm">Navigasi Halaman</h4>
+            <ul className="space-y-2">
+              <li>
+                <Link to="/" className="hover:text-blue-600 transition-colors">
+                  Beranda & Katalog Produk
+                </Link>
+              </li>
+              <li>
+                <a href="#kategori" className="hover:text-blue-600 transition-colors">
+                  Kategori Frozen Food
+                </a>
+              </li>
+              <li>
+                <a href="#keunggulan" className="hover:text-blue-600 transition-colors">
+                  Keunggulan Belanja
+                </a>
+              </li>
+              <li>
+                <Link to="/masuk" className="hover:text-blue-600 transition-colors">
+                  Masuk Kasir / Staf
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Kolom 3: Kontak & Operasional Toko */}
+          <div className="md:col-span-4 space-y-3">
+            <h4 className="font-bold text-slate-900 text-sm">Hubungi Toko Kami</h4>
+            <div className="space-y-2.5 text-slate-500">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                <span>{STORE_PROFILE.address}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Clock className="w-4 h-4 text-slate-400 shrink-0" />
+                <span>{STORE_PROFILE.operatingHours}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Phone className="w-4 h-4 text-slate-400 shrink-0" />
+                <span>{STORE_PROFILE.phone}</span>
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <a
+                href={STORE_PROFILE.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-semibold text-xs hover:bg-emerald-700 transition-colors shadow-2xs"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Order via WhatsApp Sekarang
+              </a>
+            </div>
+          </div>
+        </div>
+
+        {/* Baris Bawah Copyright */}
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-400 text-[11px]">
+          <div>
+            © 2026 {STORE_PROFILE.name}. Hak Cipta Dilindungi Undang-Undang.
+          </div>
+          <div className="flex items-center gap-1">
+            <span>Dibuat dengan</span>
+            <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
+            <span>untuk UMKM Bontang, Kalimantan Timur</span>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+

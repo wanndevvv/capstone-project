@@ -7,7 +7,6 @@ import { ProductsPage } from '../pages/ProductsPage';
 import { HistoryPage } from '../pages/HistoryPage';
 import { ReportsPage } from '../pages/ReportsPage';
 import { CatalogPage } from '../pages/CatalogPage';
-import { GuidePage } from '../pages/GuidePage';
 import { LoginPage } from '../pages/LoginPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
@@ -19,13 +18,12 @@ export function AppRoutes() {
   return (
     <AppShell>
       <Routes>
-        {/* Rute Publik */}
+        {/* Rute Publik (Etalase & Katalog Konsumen) */}
         <Route path="/" element={<CatalogPage />} />
         <Route path="/katalog" element={<CatalogPage />} />
-        <Route path="/panduan" element={<GuidePage />} />
         <Route path="/masuk" element={<LoginPage />} />
 
-        {/* Rute Operasional (Memerlukan Login Kasir / Owner) */}
+        {/* Rute Operasional Internal (Memerlukan Login Kasir / Owner) */}
         <Route
           path="/kasir"
           element={
@@ -68,4 +66,3 @@ export function AppRoutes() {
     </AppShell>
   );
 }
-

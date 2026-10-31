@@ -6,18 +6,25 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import {
-  Store,
-  MapPin,
-  Clock,
   MessageCircle,
   Search,
   ShieldCheck,
-  CreditCard,
+  Truck,
+  Sparkles,
+  Snowflake,
+  Flame,
+  Clock,
+  MapPin,
+  UtensilsCrossed,
 } from 'lucide-react';
 
 /**
- * Halaman Katalog Publik dan Profil Usaha Frozen Food Azizah.
- * Dapat diakses pelanggan secara bebas tanpa perlu login.
+ * Halaman Beranda & Katalog Publik Frozen Food Azizah.
+ * Terinspirasi dari tata letak modern dan selera visual brand Belfoods (belfoods.com/id):
+ * - Hero banner produk menggugah selera
+ * - Sorotan kategori varian makanan beku
+ * - Galeri produk dengan animasi interaktif
+ * - Nilai keunggulan mutu dan jaminan halal
  */
 export function CatalogPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -33,85 +40,195 @@ export function CatalogPage() {
   });
 
   return (
-    <div className="space-y-6">
-      {/* Banner Profil Usaha UMKM */}
-      <Card className="p-5 sm:p-6 border-slate-200 bg-white">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-          <div className="flex items-start gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-              <Store className="w-7 h-7" />
+    <div className="space-y-12 sm:space-y-16">
+      {/* 1. HERO SECTION MEWAH (Inspirasi Belfoods) */}
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-gradient-to-br from-white via-blue-50/30 to-slate-50 p-6 sm:p-10 lg:p-12 shadow-sm">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          {/* Teks & CTA Hero */}
+          <div className="lg:col-span-7 space-y-6 text-left">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-xs font-bold tracking-tight">
+              <Flame className="w-4 h-4 text-orange-500 fill-orange-500 animate-bounce" />
+              <span>Pilihan No. 1 Makanan Beku Keluarga di Bontang</span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                  {STORE_PROFILE.name}
-                </h1>
-                <Badge variant="success" showDot>
-                  Buka
-                </Badge>
-              </div>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                {STORE_PROFILE.tagline}
+
+            <div className="space-y-3">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-[1.15]">
+                Sajian Lezat, Praktis &{' '}
+                <span className="text-blue-600 underline decoration-blue-300 decoration-wavy decoration-2">
+                  100% Halal
+                </span>{' '}
+                Setiap Saat
+              </h1>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
+                Nikmati aneka nugget krispi, sosis premium, dimsum gurih, dan bakso sapi segar. Dipilih dari merek ternama dan olahan higienis dengan suhu beku terjamin hingga ke meja makan Anda.
               </p>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 mt-2">
-                <span className="flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-slate-400" />
-                  {STORE_PROFILE.operatingHours}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                  Bontang Baru, Bontang, Kaltim
-                </span>
+            </div>
+
+            {/* Tombol CTA Ganda */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <a href="#katalog">
+                <Button
+                  size="lg"
+                  className="bg-blue-600 hover:bg-blue-700 shadow-md hover:shadow-lg font-bold"
+                  icon={<UtensilsCrossed className="w-5 h-5" />}
+                >
+                  Jelajahi Menu Katalog
+                </Button>
+              </a>
+
+              <a
+                href={STORE_PROFILE.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-700 font-bold"
+                  icon={<MessageCircle className="w-5 h-5 text-emerald-600" />}
+                >
+                  Pesan Cepat via WhatsApp
+                </Button>
+              </a>
+            </div>
+
+            {/* Poin Kepercayaan (Trust Proof) */}
+            <div className="pt-3 border-t border-slate-200/80 grid grid-cols-3 gap-3 text-xs text-slate-600">
+              <div className="flex items-center gap-2">
+                <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-[11px] shrink-0">
+                  ✓
+                </div>
+                <span className="font-semibold text-slate-800">100% Halal Resmi</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-[11px] shrink-0">
+                  ✓
+                </div>
+                <span className="font-semibold text-slate-800">Suhu -18°C Terjaga</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-5 h-5 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-[11px] shrink-0">
+                  ✓
+                </div>
+                <span className="font-semibold text-slate-800">Area Kota Bontang</span>
               </div>
             </div>
           </div>
 
-          <div className="flex sm:flex-col gap-2 shrink-0">
-            <a
-              href={STORE_PROFILE.whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-1 sm:flex-none"
-            >
-              <Button
-                variant="primary"
-                isFullWidth
-                icon={<MessageCircle className="w-4 h-4" />}
-                className="bg-emerald-600 hover:bg-emerald-700"
-              >
-                Pesan via WhatsApp
-              </Button>
-            </a>
+          {/* Banner Visual Produk Menggugah Selera */}
+          <div className="lg:col-span-5 relative">
+            <div className="relative mx-auto max-w-md rounded-3xl overflow-hidden shadow-xl border-4 border-white bg-slate-100 aspect-4/3 group">
+              <img
+                src="https://images.unsplash.com/photo-1562967914-608f82629710?w=800&auto=format&fit=crop&q=85"
+                alt="Crispy Chicken Nugget Frozen Food Azizah"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent" />
+
+              <div className="absolute bottom-4 left-4 right-4 text-white">
+                <div className="flex items-center gap-1.5 mb-1">
+                  <Badge variant="warning" showDot>
+                    Best Seller
+                  </Badge>
+                  <span className="text-[11px] font-medium text-slate-200">
+                    Kanzler Crispy Nugget
+                  </span>
+                </div>
+                <div className="text-lg font-black tracking-tight">
+                  Rp 48.000 <span className="text-xs font-normal text-slate-200">/ pack 450gr</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Kartu Mengambang Kiri (Floating Badge) */}
+            <div className="hidden sm:flex absolute -bottom-4 -left-4 bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 shadow-lg items-center gap-3 animate-pulse">
+              <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+                <Snowflake className="w-5 h-5" />
+              </div>
+              <div className="text-left">
+                <div className="text-[11px] font-bold text-slate-900">Rantai Dingin Optimal</div>
+                <div className="text-[10px] text-slate-500">Kualitas & Kesegaran Terjaga</div>
+              </div>
+            </div>
+
+            {/* Kartu Mengambang Kanan (Floating Badge) */}
+            <div className="hidden sm:flex absolute -top-4 -right-4 bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 shadow-lg items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div className="text-left">
+                <div className="text-[11px] font-bold text-slate-900">Sertifikasi Halal</div>
+                <div className="text-[10px] text-slate-500">Aman & Terpercaya</div>
+              </div>
+            </div>
           </div>
         </div>
+      </section>
 
-        {/* Informasi Pembayaran & Garansi Halal */}
-        <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-600">
-          <div className="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-            <CreditCard className="w-4 h-4 text-blue-600 shrink-0" />
-            <span>Menerima Pembayaran QRIS & Transfer Bank BCA</span>
-          </div>
-          <div className="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>100% Halal, Bersih, dan Higienis Terjaga Suhu Beku</span>
-          </div>
-        </div>
-      </Card>
-
-      {/* Katalog Produk Publik */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* 2. PILIHAN KATEGORI POPULER (Inspirasi Menu Varian Belfoods) */}
+      <section id="kategori" className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 text-left">
           <div>
-            <h2 className="text-lg font-bold text-slate-900 tracking-tight">Katalog Produk</h2>
-            <p className="text-xs text-slate-500">
-              Daftar menu frozen food siap masak. Stok terupdate secara otomatis.
+            <span className="text-xs font-bold text-blue-600 uppercase tracking-widest block">
+              Varian Olahan
+            </span>
+            <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
+              Kategori Frozen Food Favorit
+            </h2>
+          </div>
+          <p className="text-xs text-slate-500">
+            Pilih kategori untuk memfilter menu cepat
+          </p>
+        </div>
+
+        {/* Bar Tombol Kategori Bergaya Card Interaktif */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          {CATEGORIES.map((cat) => {
+            const isSelected = selectedCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`p-3.5 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
+                  isSelected
+                    ? 'border-blue-600 bg-blue-600 text-white shadow-md transform -translate-y-0.5'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <Sparkles
+                    className={`w-4 h-4 ${
+                      isSelected ? 'text-blue-200' : 'text-slate-400'
+                    }`}
+                  />
+                  {isSelected && (
+                    <span className="w-2 h-2 rounded-full bg-white" />
+                  )}
+                </div>
+                <div className="font-bold text-xs leading-snug">{cat.name}</div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 3. DAFTAR KATALOG DENGAN ANIMASI INTERAKTIF */}
+      <section id="katalog" className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
+          <div className="text-left">
+            <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+              Koleksi Menu Siap Masak
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Klik tombol 'Pesan via WA' untuk memesan langsung ke toko Frozen Food Azizah
             </p>
           </div>
 
           {/* Kolom Pencarian */}
-          <div className="w-full sm:w-64">
+          <div className="w-full sm:w-80">
             <Input
-              placeholder="Cari makanan beku..."
+              placeholder="Cari nugget, sosis, bakso, dimsum..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               icon={<Search className="w-4 h-4" />}
@@ -119,59 +236,44 @@ export function CatalogPage() {
           </div>
         </div>
 
-        {/* Filter Kategori */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
-                selectedCategory === cat.id
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              {cat.name}
-            </button>
-          ))}
-        </div>
-
-        {/* Grid Produk Publik */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Grid Produk Responsive 4 Kolom di Layar Lebar */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {filteredProducts.map((product) => {
             const status = getStockStatus(product.stock, product.minStock);
             const isOutOfStock = product.stock <= 0;
 
             const orderUrl = `https://wa.me/6281234567890?text=${encodeURIComponent(
-              `Halo Frozen Food Azizah, saya ingin memesan: ${product.name} (${formatRupiah(product.price)})`
+              `Halo Frozen Food Azizah, saya ingin memesan: ${product.name} (${formatRupiah(
+                product.price
+              )}). Apakah stok masih tersedia?`
             )}`;
 
             return (
               <Card
                 key={product.id}
-                className="flex flex-col justify-between group hover:border-slate-300 transition-colors"
+                className="flex flex-col justify-between group hover:border-blue-300 hover:shadow-lg transition-all duration-300 bg-white rounded-3xl overflow-hidden hover:-translate-y-1"
               >
                 <div>
-                  <div className="relative aspect-4/3 overflow-hidden bg-slate-50">
+                  {/* Foto Produk dengan Hover Zoom Halus */}
+                  <div className="relative aspect-4/3 overflow-hidden bg-slate-100">
                     <img
                       src={product.image}
                       alt={product.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-out"
                       loading="lazy"
                     />
-                    <div className="absolute top-2.5 right-2.5">
+                    <div className="absolute top-3 right-3">
                       <Badge variant={status.variant} showDot>
                         {status.label}
                       </Badge>
                     </div>
                   </div>
 
-                  <div className="p-4 space-y-1.5">
-                    <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">
+                  <div className="p-4 space-y-2 text-left">
+                    <span className="text-[10px] text-blue-600 font-bold uppercase tracking-wider block">
                       {product.unit}
                     </span>
-                    <h3 className="text-sm font-semibold text-slate-900 line-clamp-1">
+                    <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1">
                       {product.name}
                     </h3>
                     <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
@@ -181,13 +283,13 @@ export function CatalogPage() {
                 </div>
 
                 <div className="p-4 pt-0">
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <div>
-                      <div className="text-sm font-bold text-slate-900">
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="text-left">
+                      <div className="text-base font-black text-slate-900">
                         {formatRupiah(product.price)}
                       </div>
                       <span className="text-[10px] text-slate-400 font-medium">
-                        {isOutOfStock ? 'Segera Restok' : `Stok: ${product.stock} pack`}
+                        {isOutOfStock ? 'Segera Restok' : `Tersedia: ${product.stock} pack`}
                       </span>
                     </div>
 
@@ -200,8 +302,8 @@ export function CatalogPage() {
                       <Button
                         size="sm"
                         disabled={isOutOfStock}
-                        variant="outline"
-                        icon={<MessageCircle className="w-3.5 h-3.5 text-emerald-600" />}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs"
+                        icon={<MessageCircle className="w-4 h-4" />}
                       >
                         Pesan
                       </Button>
@@ -212,7 +314,156 @@ export function CatalogPage() {
             );
           })}
         </div>
-      </div>
+      </section>
+
+      {/* 4. SECTION KEUNGGULAN (Kenapa Memilih Kami?) */}
+      <section id="keunggulan" className="space-y-6 pt-6">
+        <div className="text-center max-w-2xl mx-auto space-y-2">
+          <Badge variant="info">Standar Kualitas</Badge>
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            Kenapa Memilih Frozen Food Azizah?
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500">
+            Komitmen kami menyajikan kualitas makanan beku terbaik untuk konsumsi sehari-hari keluarga Anda di Bontang.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 text-left">
+          <Card className="p-5 border-slate-200 bg-white space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+              <Snowflake className="w-6 h-6" />
+            </div>
+            <h3 className="font-bold text-slate-900 text-sm">Rantai Dingin Terjaga</h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Disimpan di suhu beku optimal (-18°C) sehingga tekstur, kelezatan, dan kandungan nutrisi tetap terjaga prima.
+            </p>
+          </Card>
+
+          <Card className="p-5 border-slate-200 bg-white space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <h3 className="font-bold text-slate-900 text-sm">100% Halal & Bersih</h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Semua produk memiliki sertifikasi halal resmi dari MUI/Kemenag, terjamin kebersihan kemasan dan bahan bakunya.
+            </p>
+          </Card>
+
+          <Card className="p-5 border-slate-200 bg-white space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
+              <Truck className="w-6 h-6" />
+            </div>
+            <h3 className="font-bold text-slate-900 text-sm">Pengantaran Cepat</h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Siap antar langsung ke rumah Anda di wilayah Kota Bontang. Dikemas rapi agar tidak lumer saat di perjalanan.
+            </p>
+          </Card>
+
+          <Card className="p-5 border-slate-200 bg-white space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <h3 className="font-bold text-slate-900 text-sm">Harga UMKM Bersahabat</h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Harga hemat bersaing, sangat cocok untuk kebutuhan lauk sehari-hari, bekal anak, maupun pasokan usaha kuliner.
+            </p>
+          </Card>
+        </div>
+      </section>
+
+      {/* 5. CARA MUDAH PEMESANAN */}
+      <section className="bg-slate-50 rounded-3xl p-6 sm:p-10 border border-slate-200 text-left">
+        <div className="max-w-4xl mx-auto space-y-6">
+          <div className="text-center space-y-1">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              3 Langkah Mudah Memesan
+            </h2>
+            <p className="text-xs text-slate-500">
+              Belanja frozen food praktis dari kenyamanan rumah Anda
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white font-extrabold flex items-center justify-center shrink-0 shadow-xs">
+                1
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm font-bold text-slate-900">Pilih Menu Favorit</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Cari makanan beku yang Anda inginkan di katalog atas, cek harga dan ketersediaan stoknya.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white font-extrabold flex items-center justify-center shrink-0 shadow-xs">
+                2
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm font-bold text-slate-900">Kirim Pesan WhatsApp</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Klik tombol 'Pesan', format pesanan otomatis terisi. Konfirmasi jumlah dan alamat kirim Anda.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white font-extrabold flex items-center justify-center shrink-0 shadow-xs">
+                3
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm font-bold text-slate-900">Diantar & Bayar Mudah</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Pesanan diantar ke alamat Anda dalam kondisi beku. Bayar praktis via QRIS, Transfer BCA, atau Tunai.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. LOKASI TOKO & KONTAK LANGSUNG */}
+      <section id="kontak" className="p-6 sm:p-8 rounded-3xl border border-slate-200 bg-white text-left shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <Badge variant="success" showDot>
+              Buka Setiap Hari
+            </Badge>
+            <h3 className="text-xl font-bold text-slate-900 tracking-tight">
+              Kunjungi Toko Langsung di Bontang
+            </h3>
+            <p className="text-xs text-slate-500 max-w-lg leading-relaxed">
+              Mau memilih langsung menu frozen food favorit keluarga? Silakan mampir ke toko fisik kami di Bontang Baru.
+            </p>
+            <div className="flex flex-wrap gap-4 text-xs text-slate-600 pt-1">
+              <span className="flex items-center gap-1.5 font-medium">
+                <MapPin className="w-4 h-4 text-blue-600" />
+                {STORE_PROFILE.address}
+              </span>
+              <span className="flex items-center gap-1.5 font-medium">
+                <Clock className="w-4 h-4 text-blue-600" />
+                {STORE_PROFILE.operatingHours}
+              </span>
+            </div>
+          </div>
+
+          <a
+            href={STORE_PROFILE.whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0"
+          >
+            <Button
+              size="lg"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
+              icon={<MessageCircle className="w-5 h-5" />}
+            >
+              Hubungi via WhatsApp
+            </Button>
+          </a>
+        </div>
+      </section>
     </div>
   );
 }

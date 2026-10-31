@@ -22,8 +22,7 @@
 5. [Pengguna dan Hak Akses](#5-pengguna-dan-hak-akses)
 6. [Pembagian Role Tim](#6-pembagian-role-tim)
 7. [Kebutuhan Fungsional](#7-kebutuhan-fungsional)
-8. [Fitur Panduan Membuka Aplikasi](#8-fitur-panduan-membuka-aplikasi)
-9. [Kebutuhan Non-Fungsional](#9-kebutuhan-non-fungsional)
+8. [Kebutuhan Non-Fungsional](#8-kebutuhan-non-fungsional)
 10. [Arsitektur dan Tech Stack](#10-arsitektur-dan-tech-stack)
 11. [Desain Database](#11-desain-database)
 12. [Desain API](#12-desain-api)
@@ -269,99 +268,7 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-AI-06 | Setiap hasil AI diberi label "dibuat oleh AI" dan bisa diedit sebelum dipakai | P2 |
 | FR-AI-07 | Batas penggunaan harian dan pencatatan log permintaan AI | P2 |
 
-### 7.8 Panduan dan Bantuan
-
-Lihat detail lengkap di [Bagian 8](#8-fitur-panduan-membuka-aplikasi).
-
-| ID | Kebutuhan | Prioritas |
-|---|---|:--:|
-| FR-GUIDE-01 | Halaman publik "Cara Membuka Aplikasi" tanpa login | P0 |
-| FR-GUIDE-02 | Panduan terpisah untuk Android (Chrome) dan iOS (Safari) | P0 |
-| FR-GUIDE-03 | Panduan memasang aplikasi ke layar utama HP (PWA) | P0 |
-| FR-GUIDE-04 | Tur interaktif saat pertama kali login | P1 |
-| FR-GUIDE-05 | Menu "Bantuan" permanen di aplikasi | P0 |
-| FR-GUIDE-06 | Panduan per fitur (kasir, tambah produk, restok, lihat laporan) | P1 |
-| FR-GUIDE-07 | QR code ke aplikasi agar mudah dibuka dari HP lain | P1 |
-
----
-
-## 8. Fitur Panduan Membuka Aplikasi
-
-### 8.1 Mengapa fitur ini penting
-Pengguna utama adalah pemilik dan pegawai/keluarga yang tidak semuanya terbiasa dengan aplikasi. Wawancara menyebut perangkat yang dipakai berbeda (Android dan iOS). Tanpa panduan, aplikasi bagus pun bisa tidak terpakai. Jadi panduan dibuat sebagai fitur resmi, bukan sekadar dokumen tambahan.
-
-### 8.2 Komponen fitur
-
-| Komponen | Lokasi | Keterangan |
-|---|---|---|
-| Halaman **Panduan Memulai** | `/panduan` (publik) | Langkah bergambar, ada tab Android dan iOS |
-| **Tur pertama kali** | Setelah login pertama | Tooltip berurutan (kasir, produk, laporan), bisa dilewati dan diulang |
-| Menu **Bantuan** | Menu utama | Akses cepat ke panduan dan FAQ |
-| **QR code** | Halaman panduan dan profil usaha | Memudahkan membuka link dari HP lain |
-| **Banner pasang aplikasi** | Beranda | Muncul bila belum dipasang ke layar utama |
-| **Checklist mulai cepat** | Beranda owner | Tambah produk pertama, coba transaksi, lihat laporan |
-
-### 8.3 Isi panduan: Membuka Aplikasi
-
-**Langkah 1. Buka alamat aplikasi**
-1. Buka browser di HP (Chrome untuk Android, Safari untuk iOS).
-2. Ketik alamat aplikasi yang diberikan pemilik atau tim, atau scan QR code.
-3. Halaman beranda Frozen Food Azizah akan terbuka.
-
-**Langkah 2. Pasang ke layar utama (agar seperti aplikasi biasa)**
-
-*Android (Chrome)*
-1. Buka alamat aplikasi di Chrome.
-2. Ketuk ikon titik tiga di pojok kanan atas.
-3. Pilih **Tambahkan ke layar utama** atau **Instal aplikasi**.
-4. Ketuk **Tambahkan/Instal**.
-5. Ikon Frozen Food Azizah muncul di layar utama.
-
-*iPhone/iPad (Safari)*
-1. Buka alamat aplikasi di **Safari** (bukan browser lain).
-2. Ketuk ikon **Bagikan** (kotak dengan panah ke atas) di bagian bawah.
-3. Gulir lalu pilih **Tambah ke Layar Utama**.
-4. Ketuk **Tambah** di pojok kanan atas.
-5. Ikon muncul di layar utama.
-
-**Langkah 3. Masuk (login)**
-1. Ketuk tombol **Masuk** (pegawai/pemilik).
-2. Isi username dan password dari pemilik.
-3. Ketuk **Masuk**. Jika lupa password, minta pemilik mereset dari menu Pengguna.
-
-**Langkah 4. Kenali halaman utama**
-- **Kasir**: untuk melayani pembeli.
-- **Produk**: melihat dan mengelola produk dan stok.
-- **Riwayat**: melihat transaksi.
-- **Laporan** (pemilik): melihat pendapatan.
-- **Bantuan**: membuka panduan lagi kapan saja.
-
-**Langkah 5. Coba transaksi pertama**
-1. Buka **Kasir**.
-2. Ketuk produk yang dibeli, atur jumlah.
-3. Cek total di bagian bawah.
-4. Ketuk **Bayar**, isi uang diterima, lalu **Simpan**.
-5. Cek stok produk, harusnya sudah berkurang otomatis.
-
-### 8.4 Pemecahan masalah umum (FAQ)
-
-| Masalah | Solusi |
-|---|---|
-| Halaman tidak mau terbuka | Cek sinyal internet, coba muat ulang |
-| Tidak ada tombol "Tambah ke Layar Utama" di iPhone | Pastikan memakai Safari |
-| Lupa password | Minta pemilik reset di menu Pengguna |
-| Harga atau stok belum berubah | Tarik layar ke bawah untuk memuat ulang |
-| Produk tidak muncul di kasir | Cek apakah produk aktif dan stok lebih dari 0 |
-
-### 8.5 Acceptance criteria panduan
-- Pengguna baru (pegawai/keluarga) bisa dari nol sampai transaksi pertama hanya dengan panduan, tanpa bantuan lisan, dalam kurang dari 10 menit.
-- Teks memakai bahasa sederhana, tanpa istilah teknis.
-- Tampil benar di layar kecil (320px) dan mudah dibaca (ukuran font minimal 16px).
-- Panduan Android dan iOS tidak tercampur.
-
----
-
-## 9. Kebutuhan Non-Fungsional
+## 8. Kebutuhan Non-Fungsional
 
 | Kategori | Kebutuhan |
 |---|---|
@@ -1029,9 +936,7 @@ apps/web/src/
 | F-07 | Restok dan riwayat pergerakan stok | P0 |
 | F-08 | Riwayat transaksi dan detail | P0 |
 | F-09 | Laporan pendapatan, filter periode, grafik | P0 |
-| F-10 | Profil usaha dan katalog publik (dengan SEO dasar dan meta tag share) | P0 |
-| F-11 | Halaman Panduan Memulai (tab Android dan iOS, gambar langkah) | P0 |
-| F-12 | Tur pertama kali + checklist mulai cepat + menu Bantuan | P1 |
+| F-10 | Profil usaha dan katalog publik (dengan inspirasi desain Belfoods) | P0 |
 | F-13 | Konfigurasi PWA (manifest, ikon, service worker, banner pasang) | P0 |
 | F-14 | Kelola pengguna (owner) | P0 |
 | F-15 | Halaman Insight (saran restok, produk terlaris) | P2 |
