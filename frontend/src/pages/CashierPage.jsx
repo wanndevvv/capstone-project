@@ -5,22 +5,34 @@ import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Search, ShoppingBag, Plus, Minus, Trash2, CheckCircle2 } from 'lucide-react';
+import {
+  Search,
+  ShoppingBag,
+  Plus,
+  Minus,
+  Trash2,
+  CheckCircle2,
+  CreditCard,
+  Banknote,
+  Receipt,
+} from 'lucide-react';
 
 /**
- * Halaman Kasir (Point of Sale) Frozen Food Azizah.
- * Memuat katalog cepat produk, filter kategori, dan panel keranjang interaktif.
+ * Halaman Kasir (POS) versi UI/UX Pro Max dengan tata letak desktop lebar
+ * dan panel pembayaran terintegrasi yang ergonomis.
  */
 export function CashierPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('TUNAI');
+  const [cashGiven, setCashGiven] = useState('');
   const [cart, setCart] = useState([
     { ...MOCK_PRODUCTS[0], qty: 2 },
     { ...MOCK_PRODUCTS[1], qty: 1 },
   ]);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
 
-  // Filter produk berdasarkan kategori dan pencarian
+  // Filter produk
   const filteredProducts = MOCK_PRODUCTS.filter((product) => {
     const matchCategory =
       selectedCategory === 'all' || product.category === selectedCategory;
@@ -62,50 +74,77 @@ export function CashierPage() {
     setCart((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const clearCart = () => setCart([]);
+  const clearCart = () => {
+    setCart([]);
+    setCashGiven('');
+  };
 
   const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
   const totalAmount = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const numericCashGiven = Number(cashGiven) || 0;
+  const change = Math.max(0, numericCashGiven - totalAmount);
+
+  const handleQuickCash = (amount) => {
+    setCashGiven(String(amount));
+  };
 
   return (
-    <div className="space-y-5">
-      {/* Header Halaman Kasir */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+    <div className="space-y-6">
+      {/* Header Kasir Desktop */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Kasir Digital (POS)</h1>
-          <p className="text-xs text-slate-500">
-            Pilih produk untuk menambahkan ke pesanan kasir
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              Sistem Kasir Digital (POS)
+            </h1>
+            <Badge variant="info">Operasional Toko</Badge>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            Pencatatan transaksi kasir, kalkulasi instan, dan integrasi stok otomatis
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="info">Mode Siap Transaksi</Badge>
-          <span className="text-xs text-slate-400">•</span>
-          <span className="text-xs text-slate-500 font-medium">Bontang (WITA)</span>
+
+        <div className="flex items-center gap-3">
+          <div className="text-right hidden sm:block">
+            <span className="text-[11px] text-slate-400 font-medium block">Lokasi Kasir</span>
+            <span className="text-xs font-semibold text-slate-800">
+              Frozen Food Azizah (Bontang)
+            </span>
+          </div>
+          <div className="h-8 w-px bg-slate-200 hidden sm:block" />
+          <Badge variant="success" showDot>
+            Kasir Online
+          </Badge>
         </div>
       </div>
 
+      {/* Grid Utama POS: Katalog Kiri + Panel Pesanan Kanan */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Kolom Kiri: Katalog Produk (8 Kolom di Layar Lebar) */}
-        <div className="lg:col-span-7 space-y-4">
-          {/* Kolom Pencarian */}
-          <Input
-            placeholder="Cari nama frozen food atau SKU..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            icon={<Search className="w-4 h-4" />}
-          />
+        <div className="lg:col-span-8 space-y-5">
+          {/* Bar Kontrol Pencarian & Filter */}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex-1">
+              <Input
+                placeholder="Cari nama makanan beku, nugget, sosis, bakso, atau SKU..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                icon={<Search className="w-4 h-4" />}
+              />
+            </div>
+          </div>
 
-          {/* Filter Kategori Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          {/* Tab Kategori */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
+                className={`px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
                   selectedCategory === cat.id
-                    ? 'bg-blue-600 text-white shadow-2xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
                 {cat.name}
@@ -113,8 +152,8 @@ export function CashierPage() {
             ))}
           </div>
 
-          {/* Grid Produk */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {/* Grid Produk Responsif (4 Kolom di Layar Lebar) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
             {filteredProducts.map((product) => {
               const status = getStockStatus(product.stock, product.minStock);
               const isOutOfStock = product.stock <= 0;
@@ -122,39 +161,39 @@ export function CashierPage() {
               return (
                 <Card
                   key={product.id}
-                  className="flex flex-col justify-between group hover:border-blue-200 transition-colors"
+                  className="flex flex-col justify-between group hover:border-blue-300 hover:shadow-md transition-all duration-200 bg-white"
                 >
-                  <div className="relative aspect-4/3 overflow-hidden bg-slate-50">
+                  <div className="relative aspect-4/3 overflow-hidden bg-slate-100">
                     <img
                       src={product.image}
                       alt={product.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       loading="lazy"
                     />
-                    <div className="absolute top-2 right-2">
+                    <div className="absolute top-2.5 right-2.5">
                       <Badge variant={status.variant} showDot>
                         {status.label}
                       </Badge>
                     </div>
                   </div>
 
-                  <div className="p-3 flex-1 flex flex-col justify-between space-y-2">
+                  <div className="p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
                     <div>
-                      <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wider block">
+                      <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block">
                         {product.unit}
                       </span>
-                      <h3 className="text-xs font-semibold text-slate-900 line-clamp-2 leading-snug">
+                      <h3 className="text-xs font-semibold text-slate-900 line-clamp-2 leading-snug mt-0.5">
                         {product.name}
                       </h3>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
+                    <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-1">
                       <div>
-                        <div className="text-xs font-bold text-slate-900">
+                        <div className="text-xs sm:text-sm font-bold text-slate-900">
                           {formatRupiah(product.price)}
                         </div>
                         <div className="text-[10px] text-slate-500">
-                          Stok: {product.stock}
+                          Sisa: <span className="font-semibold text-slate-700">{product.stock}</span>
                         </div>
                       </div>
 
@@ -162,10 +201,10 @@ export function CashierPage() {
                         size="sm"
                         disabled={isOutOfStock}
                         onClick={() => addToCart(product)}
-                        className="h-8 px-2.5 rounded-lg"
-                        title={isOutOfStock ? 'Stok habis' : 'Tambah ke pesanan'}
+                        className="h-9 w-9 p-0 rounded-xl"
+                        title={isOutOfStock ? 'Stok habis' : 'Tambah ke keranjang'}
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-4 h-4" />
                       </Button>
                     </div>
                   </div>
@@ -175,14 +214,18 @@ export function CashierPage() {
           </div>
         </div>
 
-        {/* Kolom Kanan: Keranjang Kasir (5 Kolom di Layar Lebar) */}
-        <div className="lg:col-span-5">
-          <Card className="p-4 sm:p-5 sticky top-20 border-slate-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        {/* Kolom Kanan: Panel Kasir & Tagihan (4 Kolom di Layar Lebar) */}
+        <div className="lg:col-span-4">
+          <Card className="p-5 sticky top-20 border-slate-200 bg-white shadow-sm space-y-4">
+            <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <ShoppingBag className="w-5 h-5 text-blue-600" />
-                <h2 className="text-sm font-bold text-slate-900">Pesanan Aktif</h2>
-                <Badge variant="neutral">{totalItems} item</Badge>
+                <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+                  <ShoppingBag className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Pesanan Aktif</h2>
+                  <span className="text-[11px] text-slate-500">{totalItems} item dipilih</span>
+                </div>
               </div>
               {cart.length > 0 && (
                 <button
@@ -195,25 +238,26 @@ export function CashierPage() {
               )}
             </div>
 
-            {/* List Item Keranjang */}
-            <div className="divide-y divide-slate-100 my-3 max-h-72 overflow-y-auto pr-1">
+            {/* Daftar Produk di Keranjang */}
+            <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto pr-1">
               {cart.length === 0 ? (
-                <div className="py-10 text-center text-slate-400 text-xs">
-                  Belum ada produk di keranjang. Klik tanda (+) pada produk untuk menambahkan.
+                <div className="py-12 text-center text-slate-400 text-xs">
+                  <ShoppingBag className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                  Keranjang kosong. Klik (+) pada produk untuk menambahkan.
                 </div>
               ) : (
                 cart.map((item) => (
                   <div key={item.id} className="py-2.5 flex items-center justify-between gap-3">
                     <div className="flex-1 min-w-0">
-                      <h4 className="text-xs font-medium text-slate-900 truncate">
+                      <h4 className="text-xs font-semibold text-slate-900 truncate">
                         {item.name}
                       </h4>
-                      <p className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-slate-500 mt-0.5">
                         {formatRupiah(item.price)} × {item.qty} ={' '}
-                        <span className="font-semibold text-slate-800">
+                        <span className="font-bold text-slate-900">
                           {formatRupiah(item.price * item.qty)}
                         </span>
-                      </p>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -224,7 +268,7 @@ export function CashierPage() {
                       >
                         <Minus className="w-3 h-3" />
                       </button>
-                      <span className="w-6 text-center text-xs font-semibold text-slate-900">
+                      <span className="w-6 text-center text-xs font-bold text-slate-900">
                         {item.qty}
                       </span>
                       <button
@@ -248,29 +292,106 @@ export function CashierPage() {
               )}
             </div>
 
-            {/* Ringkasan Pembayaran */}
-            <div className="pt-3 border-t border-slate-100 space-y-2">
-              <div className="flex justify-between text-xs text-slate-500">
+            {/* Metode Pembayaran */}
+            <div className="pt-3 border-t border-slate-100 space-y-2.5">
+              <span className="text-xs font-bold text-slate-700 block">Metode Pembayaran</span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('TUNAI')}
+                  className={`p-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-all ${
+                    paymentMethod === 'TUNAI'
+                      ? 'border-blue-600 bg-blue-50/60 text-blue-700 shadow-2xs'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <Banknote className="w-4 h-4" />
+                  Tunai (Cash)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('QRIS')}
+                  className={`p-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-all ${
+                    paymentMethod === 'QRIS'
+                      ? 'border-blue-600 bg-blue-50/60 text-blue-700 shadow-2xs'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <CreditCard className="w-4 h-4" />
+                  QRIS / Transfer
+                </button>
+              </div>
+
+              {/* Opsi Uang Tunai Cepat */}
+              {paymentMethod === 'TUNAI' && (
+                <div className="space-y-2 pt-1">
+                  <Input
+                    label="Uang Diterima dari Pembeli"
+                    type="number"
+                    placeholder="Contoh: 100000"
+                    value={cashGiven}
+                    onChange={(e) => setCashGiven(e.target.value)}
+                  />
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleQuickCash(totalAmount)}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700"
+                    >
+                      Uang Pas
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickCash(50000)}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700"
+                    >
+                      Rp 50.000
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickCash(100000)}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700"
+                    >
+                      Rp 100.000
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickCash(200000)}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700"
+                    >
+                      Rp 200.000
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Rincian Total & Kembalian */}
+            <div className="pt-3 border-t border-slate-100 space-y-2 text-xs">
+              <div className="flex justify-between text-slate-500">
                 <span>Subtotal ({totalItems} item)</span>
                 <span>{formatRupiah(totalAmount)}</span>
               </div>
-              <div className="flex justify-between text-xs text-slate-500">
-                <span>Pajak (0% UMKM)</span>
-                <span>Rp 0</span>
-              </div>
-              <div className="flex justify-between text-base font-bold text-slate-900 pt-1 border-t border-slate-100">
-                <span>Total Bayar</span>
-                <span className="text-blue-600">{formatRupiah(totalAmount)}</span>
+              {paymentMethod === 'TUNAI' && numericCashGiven > 0 && (
+                <div className="flex justify-between font-medium text-emerald-700">
+                  <span>Kembalian</span>
+                  <span>{formatRupiah(change)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-100">
+                <span>Total Akhir</span>
+                <span className="text-blue-600 text-lg">{formatRupiah(totalAmount)}</span>
               </div>
 
-              <div className="pt-3">
+              <div className="pt-2">
                 <Button
                   isFullWidth
                   size="lg"
                   disabled={cart.length === 0}
                   onClick={() => setIsSuccessModalOpen(true)}
+                  icon={<Receipt className="w-5 h-5" />}
                 >
-                  Proses Pembayaran ({formatRupiah(totalAmount)})
+                  Selesaikan Transaksi ({formatRupiah(totalAmount)})
                 </Button>
               </div>
             </div>
@@ -281,39 +402,57 @@ export function CashierPage() {
       {/* Modal Simulasi Transaksi Sukses */}
       {isSuccessModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <Card className="max-w-sm w-full p-6 text-center space-y-4">
-            <div className="w-14 h-14 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="w-8 h-8" />
+          <Card className="max-w-md w-full p-6 text-center space-y-4">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shadow-xs">
+              <CheckCircle2 className="w-9 h-9" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Pembayaran Berhasil!</h3>
+              <h3 className="text-lg font-bold text-slate-900">Transaksi Kasir Berhasil!</h3>
               <p className="text-xs text-slate-500 mt-1">
-                Simulasi transaksi selesai. Total {formatRupiah(totalAmount)} tercatat di sistem kasir.
+                Struk transaksi kasir telah tercatat dan stok produk otomatis terpotong.
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs text-left space-y-1 text-slate-600">
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 text-xs text-left space-y-2 text-slate-700">
               <div className="flex justify-between">
-                <span>ID Transaksi:</span>
-                <span className="font-mono font-semibold text-slate-800">TRX-DEMO-991</span>
+                <span>No. Struk Transaksi:</span>
+                <span className="font-mono font-bold text-slate-900">TRX-20261031-099</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Total Belanja:</span>
+                <span className="font-bold text-slate-900">{formatRupiah(totalAmount)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Metode:</span>
-                <span className="font-semibold text-slate-800">TUNAI / QRIS</span>
+                <span className="font-semibold text-slate-800">{paymentMethod}</span>
               </div>
+              {paymentMethod === 'TUNAI' && (
+                <div className="flex justify-between">
+                  <span>Kembalian:</span>
+                  <span className="font-bold text-emerald-600">{formatRupiah(change)}</span>
+                </div>
+              )}
             </div>
-            <Button
-              isFullWidth
-              onClick={() => {
-                setIsSuccessModalOpen(false);
-                clearCart();
-              }}
-            >
-              Transaksi Baru
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                isFullWidth
+                onClick={() => alert('Mencetak struk kasir Bluetooth...')}
+              >
+                Cetak Struk
+              </Button>
+              <Button
+                isFullWidth
+                onClick={() => {
+                  setIsSuccessModalOpen(false);
+                  clearCart();
+                }}
+              >
+                Transaksi Baru
+              </Button>
+            </div>
           </Card>
         </div>
       )}
     </div>
   );
 }
-

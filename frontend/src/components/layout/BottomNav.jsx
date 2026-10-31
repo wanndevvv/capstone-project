@@ -4,13 +4,12 @@ import { useAuth } from '../../context/useAuth';
 import { ShoppingBag, Package, History, BarChart3, Store } from 'lucide-react';
 
 /**
- * Navigasi bawah (Bottom Navigation) mobile-first sesuai PRD Bagian 13.4.
- * Didesain ergonomis dengan target sentuh tinggi dan status aktif yang jelas.
+ * Navigasi bawah (Bottom Navigation) khusus perangkat mobile (md:hidden).
+ * Pada layar desktop, navigasi telah dipindahkan secara elegan ke bagian Header atas.
  */
 export function BottomNav() {
   const { isOwner, isPublic } = useAuth();
 
-  // Daftar item navigasi dinamis berdasarkan peran
   const navItems = [
     {
       to: '/kasir',
@@ -51,7 +50,7 @@ export function BottomNav() {
   });
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 pb-safe shadow-[0_-4px_16px_rgba(0,0,0,0.03)]">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 pb-safe shadow-[0_-4px_16px_rgba(0,0,0,0.04)]">
       <div className="max-w-md mx-auto px-2 h-16 flex items-center justify-around">
         {visibleItems.map((item) => {
           const Icon = item.icon;
