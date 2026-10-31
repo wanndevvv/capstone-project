@@ -1,77 +1,51 @@
 # Project Context — Frozen Food Azizah
 
 ## Tujuan Proyek
-
-Aplikasi kasir digital berbasis web (PWA) untuk UMKM Frozen Food Azizah. Mencakup kasir, manajemen produk & stok, laporan pendapatan, katalog publik, serta fitur cerdas (Data Science & Gen AI). Dikembangkan sebagai capstone Asah 2026 (Dicoding × GoTo).
+Aplikasi kasir digital berbasis web (PWA) untuk UMKM Frozen Food Azizah yang mencakup kasir, manajemen produk/stok, laporan pendapatan, katalog publik, serta fitur Data Science & Gen AI (capstone Asah 2026).
 
 ## Stack dan Cara Menjalankan
-
-| Lapisan    | Teknologi                                |
-|------------|------------------------------------------|
-| Frontend   | React JS (Vite), Tailwind CSS, React Router, TanStack Query, Zustand |
-| Backend    | Node.js, Express, Prisma ORM             |
-| Database   | PostgreSQL                               |
-| Auth       | JWT + bcrypt                             |
-| Analitik   | Python (pandas, scikit-learn, FastAPI)    |
-| Gen AI     | LLM API (Claude / Gemini) via backend    |
-| Deploy     | Frontend: Vercel/Netlify — Backend: Railway/Render |
-
-**Belum bisa dijalankan** — proyek masih di tahap perencanaan, belum ada kode aplikasi.
+- **Frontend**: React 19, Vite 8, Tailwind CSS v4, Oxlint.
+  - Jalankan: `cd frontend && npm install && npm run dev` (default di port 5173).
+- **Backend & DB**: Node.js, Express, Prisma ORM, PostgreSQL (belum diinisialisasi).
+- **Analitik & AI**: Python (FastAPI/EDA), LLM API (belum diinisialisasi).
 
 ## Struktur Folder
-
 ```
 capstone-project/
-├── backend/          # Kode backend (Node.js + Express) — masih kosong
-├── frontend/         # Kode frontend (React + Vite) — masih kosong
-└── docs/
-    ├── PRD_Frozen_Food_Azizah.md   # PRD lengkap (~1564 baris)
-    ├── README.md                   # Kosong, belum diisi
-    └── PROJECT_CONTEXT.md          # File ini
+├── backend/          # Node.js + Express API (masih kosong, hanya .gitkeep)
+├── frontend/         # React 19 + Vite + Tailwind CSS v4 (starter template)
+│   ├── src/          # Entry point (main.jsx, App.jsx, index.css)
+│   └── package.json  # Script dev, build, lint (oxlint)
+└── docs/             # PRD_Frozen_Food_Azizah.md & PROJECT_CONTEXT.md
 ```
 
-## Alur Utama (dari PRD)
+## Alur Utama (Rencana PRD)
+1. **Kasir**: pilih item → kalkulasi total otomatis → konfirmasi bayar → stok terpotong.
+2. **Manajemen Produk**: CRUD produk & stok via dashboard pemilik.
+3. **Laporan & Katalog**: kalkulasi pendapatan per periode & katalog publik tanpa login.
+4. **Fitur Cerdas (P2)**: rekomendasi restok (DS) dan asisten tanya-jawab / insight (Gen AI).
 
-1. **Kasir**: pegawai pilih produk → harga otomatis → hitung total → bayar → stok berkurang otomatis.
-2. **Manajemen produk**: pemilik CRUD produk (nama, harga, foto, stok) tanpa ubah kode.
-3. **Laporan**: pendapatan tercatat dari transaksi, bisa difilter per periode.
-4. **Katalog publik**: pelanggan lihat produk, harga, dan status stok tanpa login.
-5. **Panduan**: halaman publik cara buka & pasang PWA, tur pertama kali login.
-6. **Fitur cerdas** (P2): rekomendasi produk terlaris, saran restok (DS), ringkasan laporan & asisten tanya-jawab (Gen AI).
-
-## Pembagian Role Tim
-
-| Role | Tanggung Jawab |
-|------|---------------|
-| Role 1A — Frontend Developer | React, UI kasir, katalog, dashboard |
-| Role 1B — Backend Developer  | Express API, Prisma, auth, transaksi |
-| Role 2 — Data Science        | Analitik penjualan, saran restok, model |
-| Role 3 — Gen AI Engineer     | Ringkasan AI, asisten tanya-jawab, deskripsi produk |
+## Modul / Fungsi Penting
+- `frontend/src/App.jsx`: Tampilan counter default Vite starter (belum ada UI bisnis).
+- `frontend/src/index.css`: Injeksi styling `@import "tailwindcss";`.
+- `frontend/vite.config.js`: Konfigurasi plugin React & Tailwind CSS v4.
 
 ## Konvensi yang Dipakai
-
-- Bahasa dokumen: Indonesia.
-- PRD memakai format Markdown dengan tabel dan Mermaid ERD.
-- Arsitektur: monorepo dengan pemisahan `frontend/`, `backend/`, `docs/`.
-- Mata uang disimpan integer (rupiah). Waktu disimpan UTC, tampilkan WITA.
+- Monorepo folder terpisah: `frontend/`, `backend/`, `docs/`.
+- Styling frontend memakai utility Tailwind CSS v4. Linter menggunakan `oxlint`.
+- Nominal uang disimpan integer (IDR). Waktu disimpan UTC, ditampilkan format WITA.
 
 ## Hal yang Belum Jelas atau Berisiko
-
-- **Belum ada kode sama sekali** — semua folder masih kosong.
-- `docs/README.md` kosong, belum ada panduan untuk kontributor.
-- Struktur di PRD menyebut `apps/web/`, `apps/api/`, `apps/analytics/` (monorepo), tapi folder aktual pakai `frontend/` dan `backend/`. Perlu disepakati mana yang dipakai.
-- Belum ada `package.json`, konfigurasi lint, atau setup CI/CD.
-- Platform deploy dan database hosting belum ditentukan final.
+- Frontend belum dipasang React Router, Zustand, atau TanStack Query sesuai PRD.
+- Backend dan skema database (Prisma) belum dibuat sama sekali.
+- Layanan hosting (Vercel/Railway/Render) dan database belum dikonfigurasi.
 
 ## Pekerjaan Terakhir dan TODO
-
-- Commit terakhir: push PRD Frozen Food Azizah.
-- TODO: inisialisasi proyek frontend (Vite + React), backend (Express + Prisma), setup database, dan CI/CD.
+- **Pekerjaan terakhir**: Setup boilerplate frontend React 19 + Vite + Tailwind CSS v4.
+- **TODO**: Setup routing dan komponen dasar UI frontend, inisialisasi Express & Prisma di `backend/`, konfigurasi koneksi database.
 
 ## Commit Terakhir
-
-`197b569` — push file prd froozen food azizah
+`3ebf4a5` — setup frontend React + Vite + Tailwind CSS v4
 
 ## Tanggal Pembaruan
-
-2026-10-27
+2026-10-31
