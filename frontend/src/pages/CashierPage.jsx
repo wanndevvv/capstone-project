@@ -108,7 +108,7 @@ export function CashierPage() {
           <div className="text-right hidden sm:block">
             <span className="text-[11px] text-slate-400 font-medium block">Lokasi Kasir</span>
             <span className="text-xs font-semibold text-slate-800">
-              Frozen Food Azizah (Bontang)
+              Frozen Food Azizah (Kapuas)
             </span>
           </div>
           <div className="h-8 w-px bg-slate-200 hidden sm:block" />

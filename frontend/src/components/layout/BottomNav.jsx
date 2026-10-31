@@ -36,8 +36,8 @@ export function BottomNav() {
       requiresOwner: true,
     },
     {
-      to: '/katalog',
-      label: 'Katalog',
+      to: '/',
+      label: 'Etalase',
       icon: Store,
       requiresAuth: false,
     },

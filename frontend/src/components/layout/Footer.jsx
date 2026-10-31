@@ -26,7 +26,7 @@ export function Footer() {
               </span>
             </div>
             <p className="text-slate-500 leading-relaxed max-w-sm">
-              Menyediakan aneka frozen food lezat, praktis, dan 100% halal pilihan keluarga di Bontang. Kualitas terjamin dengan standar rantai pendingin optimal.
+              Menyediakan aneka frozen food lezat, praktis, dan 100% halal pilihan keluarga di Kapuas Kuala, Kalimantan Tengah. Kualitas terjamin dengan standar rantai pendingin optimal.
             </p>
             <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/80 w-fit">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -101,7 +101,7 @@ export function Footer() {
           <div className="flex items-center gap-1">
             <span>Dibuat dengan</span>
             <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
-            <span>untuk UMKM Bontang, Kalimantan Timur</span>
+            <span>untuk UMKM Frozen Food Azizah, Kapuas Kuala, Kalteng</span>
           </div>
         </div>
       </div>

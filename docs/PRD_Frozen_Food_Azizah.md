@@ -6,10 +6,12 @@
 | Program | Capstone Asah 2026 (Dicoding x GoTo) |
 | UMKM Mitra | Frozen Food Azizah |
 | PIC UMKM | Ibu Ratna Wati (Pemilik) |
+| Lokasi Gerai | Jl. Keramat No.RT.05, Lupak Dalam, Kec. Kapuas Kuala, Kabupaten Kapuas, Kalimantan Tengah 73583 |
+| Zona Waktu | WIB (UTC+7) |
 | Sumber | Hasil wawancara terkonfirmasi, 7 Oktober 2026 |
-| Versi | 1.0 (draf awal untuk review tim) |
-| Status | Draft |
-| Jenis produk | Aplikasi web responsif (PWA) untuk HP Android dan iOS |
+| Versi | 1.1 (Revisi Widescreen, Belfoods Layout, Video Hero & Peta Lokasi) |
+| Status | Draf Aktif |
+| Jenis produk | Aplikasi web responsif modern untuk Desktop, Tablet, dan HP (Android/iOS) |
 
 ---
 
@@ -45,8 +47,7 @@ Aplikasi ini adalah sistem berbasis web yang membantu Frozen Food Azizah menjala
 - **Kasir digital**: harga muncul otomatis, total dihitung otomatis, tidak perlu buku harga dan kalkulator.
 - **Manajemen produk dan stok**: pemilik dan pegawai bisa tambah atau ubah produk, harga, foto, dan stok sendiri tanpa mengubah kode.
 - **Riwayat dan laporan pendapatan**: pendapatan tercatat otomatis dari transaksi, bisa dilihat per periode.
-- **Katalog publik**: pelanggan dari media sosial dan warga sekitar bisa melihat produk, harga, dan status Tersedia/Habis tanpa login.
-- **Panduan membuka aplikasi**: langkah demi langkah cara membuka, memasang di layar utama HP, login, dan mulai memakai aplikasi.
+- **Katalog publik & showcase interaktif**: etalase menu modern terinspirasi Belfoods, looping video showcase gerai toko, kartu kontak interaktif terintegrasi Google Maps, dan tombol pemesanan cepat via WhatsApp tanpa login.
 - **Fitur cerdas (tahap lanjutan)**: rekomendasi produk terlaris dan saran restok (Data Science), serta ringkasan laporan dan asisten tanya-jawab dalam bahasa Indonesia (Gen AI).
 
 Produk diposisikan sebagai **prototipe/MVP capstone** yang opsional untuk diadopsi UMKM. Tim tidak menjanjikan implementasi penuh atau integrasi operasional.
@@ -108,18 +109,18 @@ Pemilik dan pegawai/keluarga Frozen Food Azizah membutuhkan sistem terpusat di H
 - Restok dan riwayat pergerakan stok.
 - Sinkronisasi stok otomatis, stok tidak boleh negatif.
 - Riwayat transaksi dan ringkasan pendapatan berdasarkan rentang waktu.
-- Profil usaha dan katalog publik tanpa login pelanggan.
-- Panduan membuka dan memakai aplikasi (onboarding).
-- Tampilan responsif untuk HP Android dan iOS (web, bisa dipasang ke layar utama).
+- Profil usaha dan katalog publik tanpa login pelanggan (dilengkapi showcase video gerai toko & kartu kontak interaktif terintegrasi Google Maps).
+- Tampilan responsif modern untuk Desktop lebar, Tablet, dan HP Android/iOS.
 - Modul analitik (Data Science) dan modul Gen AI sebagai tahap lanjutan setelah data transaksi dasar terkumpul.
 
 ### 4.2 Tidak termasuk (Out of Scope)
 - Pembayaran online atau payment gateway.
-- Pemesanan dan checkout oleh pelanggan di katalog publik (katalog hanya informasi).
+- Pemesanan dan checkout langsung oleh pelanggan di katalog publik (katalog hanya informasi dan pemesanan via direct chat WhatsApp).
 - Akun pelanggan dan pengumpulan data pribadi pelanggan.
 - Aplikasi native Android/iOS (store publish).
+- Panduan PWA terpisah (ditiadakan demi kesederhanaan dan kepraktisan akses web langsung).
 - Integrasi otomatis dengan pemasok, ekspedisi, atau marketplace.
-- Mode offline penuh (hanya cache aset dasar untuk PWA).
+- Mode offline penuh.
 
 ---
 
@@ -131,7 +132,7 @@ Pemilik dan pegawai/keluarga Frozen Food Azizah membutuhkan sistem terpusat di H
 |---|---|---|
 | **Pemilik (owner)** | Ibu Ratna Wati | Semua fitur: kasir, produk, stok, laporan, kelola pegawai, profil usaha, analitik, AI |
 | **Pegawai (staff)** | Pegawai/anggota keluarga | Kasir, lihat produk dan stok, restok (opsional sesuai pengaturan), riwayat transaksi sendiri. Tidak bisa hapus data, kelola pengguna, atau ubah profil usaha |
-| **Pelanggan (publik)** | Warga sekitar dan pembeli media sosial | Hanya halaman katalog publik dan panduan. Tanpa login, tanpa data pribadi |
+| **Pelanggan (publik)** | Warga sekitar dan pembeli online | Halaman katalog publik, showcase video toko, dan kontak lokasi via Google Maps & WhatsApp. Tanpa login, tanpa data pribadi |
 
 ### 5.2 Matriks hak akses
 
@@ -300,7 +301,7 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 ┌───────────────────▼──────────────────────────┐
 │  Backend: Node.js + Express                  │
 │  Auth, Produk, Stok, Transaksi, Laporan,     │
-│  Katalog Publik, Panduan, AI Gateway         │
+│  Katalog Publik, Profil & Peta, AI Gateway   │
 └───────┬───────────────┬──────────────┬───────┘
         │               │              │
 ┌───────▼──────┐ ┌──────▼───────┐ ┌────▼──────────────┐
@@ -315,14 +316,14 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 
 | Lapisan | Teknologi | Alasan singkat |
 |---|---|---|
-| Frontend | **React JS** (Vite) | Cepat dibangun dan banyak referensi |
-| Styling | **Tailwind CSS** | Cepat membuat UI mobile-first yang konsisten |
-| Routing | React Router | Navigasi antar halaman |
-| State & data fetching | TanStack Query (server state) + Context/Zustand (state ringan seperti keranjang) | Sinkron dengan API dan cache |
-| Form & validasi | React Hook Form + Zod | Validasi form rapi |
-| Grafik | Recharts | Grafik pendapatan di dashboard |
-| PWA | vite-plugin-pwa | Bisa dipasang di layar utama |
-| Panduan interaktif | react-joyride (atau komponen buatan sendiri) | Tur pertama kali |
+| Frontend | **React JS** (Vite) | Cepat dibangun dan performa tinggi |
+| Styling | **Tailwind CSS v4** | Cepat membuat UI modern responsif |
+| Routing | React Router v7 | Navigasi antar halaman |
+| State & data fetching | Context API (Mock Prototype) / TanStack Query (fase integrasi backend) | Sinkronisasi data dan otentikasi role |
+| Form & validasi | Input terstandarisasi + formatters | Validasi input rapi |
+| Peta & Lokasi | Google Maps Embed API | Peta lokasi gerai toko interaktif |
+| Background FX | 21st.dev Interactive Grid | Efek grid dinamis responsif kursor |
+| Ikon | Lucide React | Ikonografi modern dan konsisten |
 | Backend | **Node.js + Express** | Sesuai ketentuan tim |
 | ORM | Prisma | Skema dan migrasi terstruktur |
 | Database | **PostgreSQL** | Transaksi ACID, constraint kuat, cocok untuk data keuangan sederhana |
@@ -833,16 +834,9 @@ Base URL: `/api/v1`. Format: JSON. Auth: `Authorization: Bearer <token>` kecuali
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
-| GET | `/public/store` | Publik | Profil usaha |
+| GET | `/public/store` | Publik | Profil usaha (nama, alamat Lupak Dalam Kapuas Kuala, jam operasional, link peta, rekening) |
 | GET | `/public/products` | Publik | Katalog (nama, foto, harga, status Tersedia/Habis) |
-| GET | `/public/guide` | Publik | Konten panduan (opsional, bisa statis di frontend) |
-
-### 12.5 Panduan
-
-| Method | Endpoint | Akses | Fungsi |
-|---|---|---|---|
-| GET | `/guide/progress` | Login | Status tur dan checklist |
-| PUT | `/guide/progress/:key` | Login | Tandai selesai/diulang |
+| GET | `/public/categories` | Publik | Daftar kategori makanan beku (nugget, sosis, dimsum, bakso, kentang) |
 
 ### 12.6 Analitik dan AI
 
@@ -1457,7 +1451,7 @@ Titik kendali (checkpoint) yang disarankan:
 - [ ] Data produk asli (nama, harga, foto) sudah dimasukkan.
 - [ ] Akun owner dan minimal satu akun pegawai dibuat.
 - [ ] Link aplikasi dan QR code siap dibagikan.
-- [ ] Panduan Android dan iOS sudah diuji di HP nyata.
+- [ ] Tampilan responsif web (desktop lebar, tablet, HP Android dan iOS) sudah diuji di berbagai perangkat.
 - [ ] Skenario UAT-01 sampai UAT-08 sudah dicoba tim.
 - [ ] Backup database aktif.
 - [ ] Tim menyampaikan bahwa aplikasi adalah prototipe dan adopsinya opsional.

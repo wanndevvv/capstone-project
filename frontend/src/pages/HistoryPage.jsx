@@ -103,7 +103,7 @@ export function HistoryPage() {
           <div className="space-y-4 text-xs">
             <div className="text-center pb-3 border-b border-dashed border-slate-200">
               <h4 className="font-bold text-slate-900 text-sm">FROZEN FOOD AZIZAH</h4>
-              <p className="text-slate-500">Bontang Baru, Kota Bontang, Kaltim</p>
+              <p className="text-slate-500">Lupak Dalam, Kapuas Kuala, Kalteng</p>
               <div className="mt-2 font-mono text-[11px] text-slate-600">
                 {selectedTrx.id} • {formatTanggal(selectedTrx.date)}
               </div>

@@ -178,7 +178,7 @@ export function ReportsPage() {
                   <BarChart2 className="w-5 h-5 text-blue-600" />
                   Tren Penjualan 7 Hari Terakhir
                 </h3>
-                <p className="text-xs text-slate-500">Volume transaksi harian toko di Bontang</p>
+                <p className="text-xs text-slate-500">Volume transaksi harian gerai toko di Kapuas Kuala, Kalteng</p>
               </div>
               <span className="text-xs text-slate-400 flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5" />
