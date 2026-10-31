@@ -41,7 +41,7 @@ export function Header() {
   });
 
   return (
-    <div className="sticky top-3 sm:top-5 z-50 w-full px-3 sm:px-6 max-w-6xl mx-auto transition-all">
+    <div className="sticky top-3 sm:top-5 z-50 w-full px-3 sm:px-6 max-w-[1440px] 2xl:max-w-[1580px] mx-auto transition-all">
       <header className="rounded-full bg-slate-900/95 backdrop-blur-md border border-slate-800 shadow-2xl px-3 sm:px-4 py-2 flex items-center justify-between gap-2 text-white">
         {/* Sisi Kiri: Logo Resmi Toko Azizah */}
         <Link

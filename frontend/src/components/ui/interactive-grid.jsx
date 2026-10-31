@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Komponen kisi interaktif (InteractiveGrid) dari 21st.dev.
- * Sel kisi akan menyala terang mengikuti lintasan pointer kursor mouse dan memudar secara halus.
+ * Memenuhi SELURUH body layar penuh (full viewport) tanpa terpotong mask,
+ * dan menyala terang mengikuti lintasan pointer kursor mouse di mana saja.
  * @param {Object} props
  * @param {number} [props.cellSize=40] - Ukuran tiap kotak kisi dalam piksel.
  */
@@ -17,11 +18,10 @@ export function InteractiveGrid({
   const [active, setActive] = React.useState(null);
 
   React.useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg) return;
-
+    // Ukur ukuran viewport layar window agar selalu memenuhi seluruh body
     const updateSize = () => {
-      const { width, height } = svg.getBoundingClientRect();
+      const width = window.innerWidth;
+      const height = window.innerHeight;
       if (width > 0 && height > 0) {
         setSize({
           columns: Math.ceil(width / cellSize),
@@ -31,25 +31,19 @@ export function InteractiveGrid({
     };
 
     updateSize();
-    const resizeObserver = new ResizeObserver(updateSize);
-    resizeObserver.observe(svg);
+    window.addEventListener("resize", updateSize);
 
     function onPointerMove(event) {
-      if (!svg) return;
-      const bounds = svg.getBoundingClientRect();
-      const x = event.clientX - bounds.left;
-      const y = event.clientY - bounds.top;
+      const x = event.clientX;
+      const y = event.clientY;
 
-      if (x < 0 || y < 0 || x > bounds.width || y > bounds.height) {
-        setActive(null);
-        return;
-      }
+      const columns = Math.ceil(window.innerWidth / cellSize);
+      const rows = Math.ceil(window.innerHeight / cellSize);
 
       const column = Math.floor(x / cellSize);
       const row = Math.floor(y / cellSize);
-      const columns = Math.ceil(bounds.width / cellSize);
 
-      if (column >= 0 && row >= 0 && column < columns) {
+      if (column >= 0 && row >= 0 && column < columns && row < rows) {
         setActive(row * columns + column);
       } else {
         setActive(null);
@@ -60,12 +54,12 @@ export function InteractiveGrid({
       setActive(null);
     }
 
-    // Dengarkan gerakan mouse di seluruh layar (window) agar responsif di seluruh halaman
+    // Dengarkan gerakan kursor mouse di seluruh layar penuh
     window.addEventListener("pointermove", onPointerMove);
     document.addEventListener("pointerleave", onPointerLeave);
 
     return () => {
-      resizeObserver.disconnect();
+      window.removeEventListener("resize", updateSize);
       window.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerleave", onPointerLeave);
     };
@@ -77,7 +71,7 @@ export function InteractiveGrid({
       data-slot="interactive-grid"
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-0 h-full w-full text-blue-500",
+        "pointer-events-none fixed inset-0 h-screen w-screen text-blue-500/40",
         className,
       )}
       {...props}
@@ -92,11 +86,11 @@ export function InteractiveGrid({
             height={cellSize}
             fill="currentColor"
             stroke="currentColor"
-            strokeOpacity={0.12}
+            strokeOpacity={0.14}
             className={cn(
               "transition-[fill-opacity] ease-out motion-reduce:transition-none",
               index === active
-                ? "duration-0 [fill-opacity:0.35]"
+                ? "duration-0 [fill-opacity:0.45]"
                 : "duration-1000 [fill-opacity:0]",
             )}
           />

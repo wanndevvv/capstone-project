@@ -42,43 +42,43 @@ export function CatalogPage() {
   return (
     <div className="space-y-12 sm:space-y-16">
       {/* 1. HERO SECTION MEWAH (Inspirasi Belfoods & Toko Azizah) */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white/80 backdrop-blur-md p-6 sm:p-10 lg:p-12 shadow-sm">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white/80 backdrop-blur-md p-6 sm:p-10 lg:p-14 shadow-sm">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
           {/* Teks & CTA Hero */}
           <div className="lg:col-span-7 space-y-6 text-left">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="bg-white rounded-2xl p-2 border border-slate-200/90 shadow-2xs">
+              <div className="bg-white rounded-2xl p-2.5 border border-slate-200/90 shadow-2xs">
                 <img
                   src="/logo-azizah.png"
                   alt="Toko Azizah Frozen Food"
                   className="h-10 sm:h-12 w-auto object-contain"
                 />
               </div>
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-xs font-bold tracking-tight">
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-xs font-bold tracking-tight">
                 <Flame className="w-4 h-4 text-orange-500 fill-orange-500 animate-bounce" />
                 <span>Makanan Beku Pilihan Keluarga di Bontang</span>
               </div>
             </div>
 
-            <div className="space-y-3">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-[1.15]">
+            <div className="space-y-4">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-black text-slate-900 tracking-tight leading-[1.12]">
                 Sajian Lezat, Praktis &{' '}
                 <span className="text-blue-600 underline decoration-blue-300 decoration-wavy decoration-2">
                   100% Halal
                 </span>{' '}
                 Setiap Saat
               </h1>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
+              <p className="text-sm sm:text-base lg:text-lg text-slate-600 leading-relaxed max-w-2xl">
                 Nikmati aneka nugget krispi, sosis premium, dimsum gurih, dan bakso sapi segar. Dipilih dari merek ternama dan olahan higienis dengan suhu beku terjamin hingga ke meja makan Anda.
               </p>
             </div>
 
             {/* Tombol CTA Ganda */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-3.5 pt-1">
               <a href="#katalog">
                 <Button
                   size="lg"
-                  className="bg-blue-600 hover:bg-blue-700 shadow-md hover:shadow-lg font-bold"
+                  className="bg-blue-600 hover:bg-blue-700 shadow-md hover:shadow-lg font-bold text-sm sm:text-base px-6 py-3"
                   icon={<UtensilsCrossed className="w-5 h-5" />}
                 >
                   Jelajahi Menu Katalog
@@ -93,7 +93,7 @@ export function CatalogPage() {
                 <Button
                   variant="outline"
                   size="lg"
-                  className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-700 font-bold"
+                  className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-700 font-bold text-sm sm:text-base px-6 py-3"
                   icon={<MessageCircle className="w-5 h-5 text-emerald-600" />}
                 >
                   Pesan Cepat via WhatsApp
@@ -102,7 +102,7 @@ export function CatalogPage() {
             </div>
 
             {/* Poin Kepercayaan (Trust Proof) */}
-            <div className="pt-3 border-t border-slate-200/80 grid grid-cols-3 gap-3 text-xs text-slate-600">
+            <div className="pt-4 border-t border-slate-200/80 grid grid-cols-3 gap-4 text-xs sm:text-sm text-slate-600">
               <div className="flex items-center gap-2">
                 <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-[11px] shrink-0">
                   ✓
@@ -126,7 +126,7 @@ export function CatalogPage() {
 
           {/* Banner Visual Produk Menggugah Selera */}
           <div className="lg:col-span-5 relative">
-            <div className="relative mx-auto max-w-md rounded-3xl overflow-hidden shadow-xl border-4 border-white bg-slate-100 aspect-4/3 group">
+            <div className="relative mx-auto w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl border-4 border-white bg-slate-100 aspect-4/3 group">
               <img
                 src="https://images.unsplash.com/photo-1562967914-608f82629710?w=800&auto=format&fit=crop&q=85"
                 alt="Crispy Chicken Nugget Frozen Food Azizah"

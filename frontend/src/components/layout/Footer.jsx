@@ -8,8 +8,8 @@ import { MapPin, Clock, Phone, MessageCircle, ShieldCheck, Heart } from 'lucide-
  */
 export function Footer() {
   return (
-    <footer className="bg-slate-50 border-t border-slate-200 mt-16 text-slate-600 text-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <footer className="bg-slate-50/90 backdrop-blur-md border-t border-slate-200 mt-16 text-slate-600 text-xs">
+      <div className="max-w-[1536px] 2xl:max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 py-12">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-slate-200">
           {/* Kolom 1: Profil Brand */}
           <div className="md:col-span-5 space-y-3.5">
