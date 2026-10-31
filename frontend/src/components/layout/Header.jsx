@@ -2,9 +2,8 @@ import React from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { STORE_PROFILE } from '../../data/mockData';
 import { useAuth } from '../../context/useAuth';
-import { Badge } from '../ui/Badge';
 import {
-  Snowflake,
+  Home,
   ShoppingBag,
   Package,
   History,
@@ -13,18 +12,21 @@ import {
   MessageCircle,
   LogOut,
   User,
+  Sparkles,
+  ShieldCheck,
+  MapPin,
 } from 'lucide-react';
 
 /**
- * Header navigasi utama Frozen Food Azizah.
- * Memisahkan secara elegan antara pengunjung publik (katalog web F&B)
- * dan staf internal toko (kasir & dashboard manajemen).
+ * Header Navigasi Mengambang (Floating Pill Navbar) sesuai referensi desain pengguna.
+ * Menampilkan logo resmi Toko Azizah Frozen Food, tombol navigasi berbentuk kapsul,
+ * dan tombol aksi cepat pemesanan serta login staf.
  */
 export function Header() {
-  const { currentRole, activeUser, isAuthenticated, isOwner, logout } = useAuth();
+  const { activeUser, isAuthenticated, isOwner, logout } = useAuth();
   const location = useLocation();
 
-  // Item navigasi internal khusus pegawai / pemilik yang sudah masuk
+  // Menu untuk staf / pemilik yang sudah masuk
   const internalNavItems = [
     { to: '/kasir', label: 'Kasir POS', icon: ShoppingBag, requiresAuth: true },
     { to: '/produk', label: 'Produk & Stok', icon: Package, requiresAuth: true },
@@ -39,128 +41,126 @@ export function Header() {
   });
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 transition-all shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4">
-        {/* Brand / Logo */}
-        <Link to="/" className="flex items-center gap-3 group shrink-0">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform duration-200">
-            <Snowflake className="w-6 h-6 animate-pulse" />
-          </div>
-          <div className="flex flex-col text-left">
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-slate-900 text-lg leading-tight tracking-tight">
-                {STORE_PROFILE.name}
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80">
-                Bontang
-              </span>
-            </div>
-            <span className="text-[11px] text-slate-500 font-medium line-clamp-1">
-              {STORE_PROFILE.tagline}
-            </span>
-          </div>
+    <div className="sticky top-3 sm:top-5 z-50 w-full px-3 sm:px-6 max-w-6xl mx-auto transition-all">
+      <header className="rounded-full bg-slate-900/95 backdrop-blur-md border border-slate-800 shadow-2xl px-3 sm:px-4 py-2 flex items-center justify-between gap-2 text-white">
+        {/* Sisi Kiri: Logo Resmi Toko Azizah */}
+        <Link
+          to="/"
+          className="flex items-center gap-2 shrink-0 bg-white rounded-full px-2.5 py-1 shadow-xs hover:scale-105 transition-transform"
+          title="Toko Azizah Frozen Food"
+        >
+          <img
+            src="/logo-azizah.png"
+            alt="Toko Azizah Frozen Food"
+            className="h-7 sm:h-8 w-auto object-contain"
+          />
         </Link>
 
-        {/* Navigasi Tengah Desktop */}
-        <nav className="hidden md:flex items-center gap-1.5">
+        {/* Sisi Tengah: Menu Navigasi Berbentuk Kapsul */}
+        <nav className="hidden md:flex items-center gap-1 text-xs">
           {isAuthenticated ? (
-            // Navigasi untuk Staf / Pemilik yang Login
+            // Navigasi Khusus Staf / Owner yang Login
             visibleInternalItems.map((item) => {
               const Icon = item.icon;
+              const isActive = location.pathname === item.to;
               return (
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
-                      isActive && location.pathname === item.to
-                        ? 'bg-blue-50 text-blue-700 shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                    }`
-                  }
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold transition-all ${
+                    isActive
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                  }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-3.5 h-3.5" />
                   <span>{item.label}</span>
                 </NavLink>
               );
             })
           ) : (
-            // Navigasi Publik Bergaya Belfoods
-            <div className="flex items-center gap-1 text-xs font-semibold text-slate-700">
+            // Navigasi Publik Beranda & Katalog
+            <div className="flex items-center gap-1">
               <Link
                 to="/"
-                className="px-3.5 py-2 rounded-xl hover:text-blue-600 hover:bg-slate-50 transition-colors"
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-bold transition-all ${
+                  location.pathname === '/'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                }`}
               >
-                Beranda
+                <Home className="w-3.5 h-3.5" />
+                <span>Home</span>
               </Link>
               <a
                 href="#katalog"
-                className="px-3.5 py-2 rounded-xl hover:text-blue-600 hover:bg-slate-50 transition-colors"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
               >
-                Katalog Menu
+                <Store className="w-3.5 h-3.5" />
+                <span>Katalog</span>
               </a>
               <a
                 href="#kategori"
-                className="px-3.5 py-2 rounded-xl hover:text-blue-600 hover:bg-slate-50 transition-colors"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
               >
-                Pilihan Varian
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Varian</span>
               </a>
               <a
                 href="#keunggulan"
-                className="px-3.5 py-2 rounded-xl hover:text-blue-600 hover:bg-slate-50 transition-colors"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
               >
-                Keunggulan
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Keunggulan</span>
+              </a>
+              <a
+                href="#kontak"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Lokasi</span>
               </a>
             </div>
           )}
         </nav>
 
-        {/* Tombol Aksi Kanan */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          {/* Tombol WhatsApp Toko (Selalu Tersedia untuk Konsumen) */}
+        {/* Sisi Kanan: Tombol Aksi Kapsul & Login */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Tombol Pesan WhatsApp (Kapsul Hijau Menonjol) */}
           <a
             href={STORE_PROFILE.whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all shadow-xs active:scale-95"
-            title="Hubungi WhatsApp Toko"
+            className="flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-all shadow-sm active:scale-95"
+            title="Pesan via WhatsApp Toko"
           >
-            <MessageCircle className="w-4 h-4" />
-            <span className="hidden sm:inline">Pesan via WA</span>
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Pesan WA</span>
           </a>
 
-          {/* Status Akun & Tombol Masuk */}
+          {/* Tombol Masuk / Keluar */}
           {isAuthenticated ? (
-            <div className="flex items-center gap-2">
-              <Badge
-                variant={currentRole === 'owner' ? 'info' : 'warning'}
-                showDot
-                className="hidden lg:inline-flex"
-              >
-                {activeUser.name} ({activeUser.badge})
-              </Badge>
-              <button
-                type="button"
-                onClick={logout}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 transition-colors"
-                title="Keluar dari akun kasir"
-              >
-                <LogOut className="w-4 h-4" />
-                <span className="hidden sm:inline">Keluar</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={logout}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-rose-300 hover:text-rose-200 bg-rose-950/60 border border-rose-800/60 hover:bg-rose-900/80 transition-colors"
+              title="Keluar dari akun kasir"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Keluar ({activeUser.badge})</span>
+            </button>
           ) : (
             <Link
               to="/masuk"
-              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 transition-colors border border-slate-200/80"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors border border-slate-700"
               title="Khusus Pegawai / Pemilik Toko"
             >
-              <User className="w-4 h-4 text-slate-500" />
+              <User className="w-3.5 h-3.5 text-slate-400" />
               <span>Masuk Staf</span>
             </Link>
           )}
         </div>
-      </div>
-    </header>
+      </header>
+    </div>
   );
 }

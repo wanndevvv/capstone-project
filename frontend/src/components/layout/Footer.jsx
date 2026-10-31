@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { STORE_PROFILE } from '../../data/mockData';
-import { Snowflake, MapPin, Clock, Phone, MessageCircle, ShieldCheck, Heart } from 'lucide-react';
+import { MapPin, Clock, Phone, MessageCircle, ShieldCheck, Heart } from 'lucide-react';
 
 /**
  * Komponen Footer resmi Frozen Food Azizah bergaya profesional khas industri F&B modern.
@@ -13,11 +13,15 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-slate-200">
           {/* Kolom 1: Profil Brand */}
           <div className="md:col-span-5 space-y-3.5">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-xs">
-                <Snowflake className="w-5 h-5" />
+            <div className="flex items-center gap-3">
+              <div className="bg-white rounded-2xl p-2 border border-slate-200/90 shadow-2xs">
+                <img
+                  src="/logo-azizah.png"
+                  alt="Toko Azizah Frozen Food"
+                  className="h-9 w-auto object-contain"
+                />
               </div>
-              <span className="font-bold text-slate-900 text-lg tracking-tight">
+              <span className="font-extrabold text-slate-900 text-lg tracking-tight">
                 {STORE_PROFILE.name}
               </span>
             </div>

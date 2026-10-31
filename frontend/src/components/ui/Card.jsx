@@ -1,7 +1,8 @@
 import React from 'react';
 
 /**
- * Komponen kartu konten dengan latar putih bersih dan bayangan lembut.
+ * Komponen kartu konten standar dengan latar putih bersih semi-transparan
+ * sehingga efek kisi interaktif kursor (InteractiveGrid) tetap terlihat di baliknya.
  * @param {Object} props
  * @param {boolean} [props.isInteractive=false] - Tambahkan efek interaktif hover jika kartu dapat diklik.
  */
@@ -19,11 +20,10 @@ export function Card({
   return (
     <div
       onClick={onClick}
-      className={`bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden ${interactiveStyles} ${className}`}
+      className={`bg-white/90 backdrop-blur-xs rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden ${interactiveStyles} ${className}`}
       {...rest}
     >
       {children}
     </div>
   );
 }
-

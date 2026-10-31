@@ -41,14 +41,23 @@ export function CatalogPage() {
 
   return (
     <div className="space-y-12 sm:space-y-16">
-      {/* 1. HERO SECTION MEWAH (Inspirasi Belfoods) */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-gradient-to-br from-white via-blue-50/30 to-slate-50 p-6 sm:p-10 lg:p-12 shadow-sm">
+      {/* 1. HERO SECTION MEWAH (Inspirasi Belfoods & Toko Azizah) */}
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white/80 backdrop-blur-md p-6 sm:p-10 lg:p-12 shadow-sm">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Teks & CTA Hero */}
           <div className="lg:col-span-7 space-y-6 text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-xs font-bold tracking-tight">
-              <Flame className="w-4 h-4 text-orange-500 fill-orange-500 animate-bounce" />
-              <span>Pilihan No. 1 Makanan Beku Keluarga di Bontang</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="bg-white rounded-2xl p-2 border border-slate-200/90 shadow-2xs">
+                <img
+                  src="/logo-azizah.png"
+                  alt="Toko Azizah Frozen Food"
+                  className="h-10 sm:h-12 w-auto object-contain"
+                />
+              </div>
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-xs font-bold tracking-tight">
+                <Flame className="w-4 h-4 text-orange-500 fill-orange-500 animate-bounce" />
+                <span>Makanan Beku Pilihan Keluarga di Bontang</span>
+              </div>
             </div>
 
             <div className="space-y-3">
@@ -190,17 +199,15 @@ export function CatalogPage() {
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`p-3.5 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
-                  isSelected
+                className={`p-3.5 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${isSelected
                     ? 'border-blue-600 bg-blue-600 text-white shadow-md transform -translate-y-0.5'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <Sparkles
-                    className={`w-4 h-4 ${
-                      isSelected ? 'text-blue-200' : 'text-slate-400'
-                    }`}
+                    className={`w-4 h-4 ${isSelected ? 'text-blue-200' : 'text-slate-400'
+                      }`}
                   />
                   {isSelected && (
                     <span className="w-2 h-2 rounded-full bg-white" />
@@ -372,7 +379,7 @@ export function CatalogPage() {
       </section>
 
       {/* 5. CARA MUDAH PEMESANAN */}
-      <section className="bg-slate-50 rounded-3xl p-6 sm:p-10 border border-slate-200 text-left">
+      <section className="bg-white/80 backdrop-blur-md rounded-3xl p-6 sm:p-10 border border-slate-200 text-left shadow-xs">
         <div className="max-w-4xl mx-auto space-y-6">
           <div className="text-center space-y-1">
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
