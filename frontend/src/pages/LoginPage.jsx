@@ -5,7 +5,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
-import { Lock, Mail, Snowflake, ShieldCheck, UserCheck, ArrowLeft } from 'lucide-react';
+import { Lock, Mail, ShieldCheck, UserCheck, ArrowLeft } from 'lucide-react';
 
 /**
  * Halaman Masuk (Login) Aplikasi Frozen Food Azizah.
@@ -49,9 +49,13 @@ export function LoginPage() {
       </div>
 
       <Card className="p-6 sm:p-8 border-slate-200 shadow-sm text-center">
-        {/* Logo */}
-        <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center mx-auto mb-4 shadow-sm">
-          <Snowflake className="w-7 h-7" />
+        {/* Logo Resmi Frozen Food Azizah */}
+        <div className="flex justify-center mx-auto mb-4">
+          <img
+            src="/logo-azizah.png"
+            alt="Logo Resmi Toko Frozen Food Azizah"
+            className="h-16 sm:h-20 w-auto object-contain drop-shadow-sm hover:scale-105 transition-transform duration-300"
+          />
         </div>
 
         <h1 className="text-xl font-bold text-slate-900 tracking-tight">

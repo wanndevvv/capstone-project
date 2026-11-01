@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { STORE_PROFILE, CATEGORIES, MOCK_PRODUCTS } from '../data/mockData';
-import { FROZEN_FOOD_CONVEYOR_DISHES, FROZEN_BELT_LEGEND } from '../data/conveyorDishes';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { EmptyState } from '../components/ui/EmptyState';
-import { SushiConveyorMenu } from '../components/ui/sushi-conveyor-menu';
 import { TestimonialsSection } from '../components/ui/testimonials-6';
 import {
   MessageCircle,
@@ -162,40 +160,6 @@ export function CatalogPage() {
 
       {/* Konten Halaman Terbungkus Container Widescreen */}
       <div className="max-w-[1536px] 2xl:max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 space-y-16 py-8">
-        {/* SECTION INTERAKTIF CONVEYOR BELT SLIDER MAKANAN BEKU */}
-        <motion.section
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="w-full bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden"
-        >
-          <SushiConveyorMenu
-            items={FROZEN_FOOD_CONVEYOR_DISHES}
-            legend={FROZEN_BELT_LEGEND}
-            eyebrow="Menu Siap Masak · Berputar Otomatis"
-            heading="Piring Sajian Frozen Food Pilihan"
-            caption="Geser atau usap belt untuk memutar piring sajian. Klik piring untuk info detail & pesan langsung via WhatsApp."
-            autoplay={true}
-            onAdd={(item) => {
-              const waUrl = `https://wa.me/6281234567890?text=${encodeURIComponent(
-                `Halo Frozen Food Azizah, saya ingin memesan menu conveyor: ${item.name} (${item.price}). Apakah stok tersedia?`
-              )}`;
-              window.open(waUrl, '_blank');
-            }}
-            action={
-              <a href="#katalog">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full text-xs font-semibold px-5 py-2 border-slate-300 hover:border-blue-600 hover:text-blue-600"
-                >
-                  Lihat Semua Menu di Galeri Katalog ↓
-                </Button>
-              </a>
-            }
-          />
-        </motion.section>
         {/* 2. SECTION KATALOG PRODUK (#katalog) */}
         <section id="katalog" className="space-y-8 scroll-mt-24">
           {/* Bar Filter Kategori */}
@@ -556,20 +520,23 @@ export function CatalogPage() {
                   ))}
                 </div>
 
-                {/* Banner Mini Gerai Fisik */}
+                {/* Banner Gerai Fisik Toko Azizah (Video Fasad Toko Asli) */}
                 <div className="pt-2">
-                  <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-xs aspect-21/9 bg-slate-100 group">
-                    <img
-                      src="https://images.unsplash.com/photo-1556740758-90de374c12ad?w=800&auto=format&fit=crop&q=80"
-                      alt="Pelayanan Ramah Toko Frozen Food Azizah"
+                  <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-xs aspect-21/9 bg-slate-900 group">
+                    <video
+                      src="/toko_azizah_hero.mp4"
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute bottom-2 left-2 right-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-xs text-left flex items-center justify-between">
                       <div className="text-xs font-bold text-slate-900">
-                        Gerai Resmi Lupak Dalam
+                        Gerai Fisik Toko Azizah
                       </div>
-                      <div className="text-[10px] text-slate-500">
-                        Buka Setiap Hari 08:00 - 21:00 WITA
+                      <div className="text-[10px] text-slate-500 font-medium">
+                        Jl. Keramat RT.05, Lupak Dalam
                       </div>
                     </div>
                   </div>
@@ -617,65 +584,85 @@ export function CatalogPage() {
           </motion.div>
         </section>
 
-        {/* 5. CARA MUDAH PEMESANAN */}
+        {/* 5. CARA MUDAH PEMESANAN — Tata Letak Proporsional Seimbang Kiri-Kanan & Atas-Bawah */}
         <motion.section
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5 }}
-          className="bg-white/80 backdrop-blur-md rounded-3xl p-6 sm:p-10 border border-slate-200 text-left shadow-xs"
+          className="bg-white rounded-3xl py-10 sm:py-14 px-6 sm:px-10 lg:px-14 border border-slate-200/90 text-left shadow-xs space-y-8"
         >
-          <div className="max-w-4xl mx-auto space-y-6">
-            <div className="text-center space-y-1">
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                3 Langkah Mudah Memesan
-              </h2>
-              <p className="text-xs text-slate-500">
-                Belanja frozen food praktis dari kenyamanan rumah Anda
-              </p>
-            </div>
+          {/* Header Seksi Terpusat & Rapi */}
+          <div className="text-center max-w-2xl mx-auto space-y-2">
+            <Badge variant="info">Panduan Praktis</Badge>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              3 Langkah Mudah Memesan
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed font-normal">
+              Belanja frozen food praktis dan higienis dari kenyamanan rumah Anda, siap diantar dalam suhu beku terjaga.
+            </p>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
-              {[
-                {
-                  num: '1',
-                  title: 'Pilih Menu Favorit',
-                  desc: 'Cari makanan beku yang Anda inginkan di katalog atas, cek harga dan ketersediaan stoknya.',
-                },
-                {
-                  num: '2',
-                  title: 'Kirim Pesan WhatsApp',
-                  desc: "Klik tombol 'Pesan', format pesanan otomatis terisi. Konfirmasi jumlah dan alamat kirim Anda.",
-                },
-                {
-                  num: '3',
-                  title: 'Diantar & Bayar Mudah',
-                  desc: 'Pesanan diantar ke alamat Anda dalam kondisi beku. Bayar praktis via QRIS, Transfer BCA, atau Tunai.',
-                },
-              ].map((step, idx) => (
-                <motion.div
-                  key={idx}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.4, delay: idx * 0.12 }}
-                  whileHover={{ y: -4 }}
-                  className="flex items-start gap-4 p-3 rounded-2xl hover:bg-slate-50/80 transition-all"
-                >
-                  <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white font-extrabold flex items-center justify-center shrink-0 shadow-xs">
-                    {step.num}
+          {/* Grid 3 Kartu Langkah Pemesanan Proporsional Penuh */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 pt-2">
+            {[
+              {
+                num: '1',
+                icon: <Search className="w-5 h-5 text-blue-600" />,
+                title: 'Pilih Menu Favorit',
+                desc: 'Jelajahi pilihan nugget krispi, sosis lezat, dimsum gurih, dan bakso di katalog. Cek harga dan ketersediaan stok terupdate.',
+                badge: 'Tersedia 10+ Menu',
+              },
+              {
+                num: '2',
+                icon: <MessageCircle className="w-5 h-5 text-emerald-600" />,
+                title: 'Kirim Pesan WhatsApp',
+                desc: "Klik tombol 'Pesan via WhatsApp', format pesanan otomatis terisi rapi. Konfirmasikan jumlah pesanan dan alamat pengantaran Anda.",
+                badge: 'Format Otomatis',
+              },
+              {
+                num: '3',
+                icon: <Truck className="w-5 h-5 text-blue-600" />,
+                title: 'Diantar & Bayar Mudah',
+                desc: 'Pesanan dikemas higienis dengan standar -18°C dan diantar ke alamat Anda. Bayar aman via QRIS, Transfer BCA, atau Tunai di tempat.',
+                badge: 'Suhu Terjaga -18°C',
+              },
+            ].map((step, idx) => (
+              <motion.div
+                key={idx}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.4, delay: idx * 0.12 }}
+                whileHover={{ y: -5 }}
+                className="bg-slate-50/70 hover:bg-white p-6 sm:p-7 rounded-2xl border border-slate-200/80 hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between space-y-4 group"
+              >
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-sm shadow-xs group-hover:scale-110 transition-transform">
+                      {step.num}
+                    </div>
+                    <div className="p-2 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+                      {step.icon}
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <h4 className="text-sm font-bold text-slate-900">
+
+                  <div className="space-y-1.5">
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
                       {step.title}
-                    </h4>
-                    <p className="text-xs text-slate-500 leading-relaxed">
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
                       {step.desc}
                     </p>
                   </div>
-                </motion.div>
-              ))}
-            </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                  <span>Tahap {step.num}</span>
+                  <span className="text-blue-600 font-semibold">{step.badge}</span>
+                </div>
+              </motion.div>
+            ))}
           </div>
         </motion.section>
 

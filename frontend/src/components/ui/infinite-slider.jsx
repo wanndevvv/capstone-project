@@ -74,3 +74,4 @@ export function InfiniteSlider({
 }
 
 export default InfiniteSlider;
+

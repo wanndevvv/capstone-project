@@ -45,7 +45,6 @@ frontend/
 │   │       ├── avatar.jsx       # Avatar Radix UI untuk profil pengguna & pemberi ulasan
 │   │       ├── infinite-slider.jsx  # Slider vertikal loop tak hingga untuk testimoni
 │   │       ├── testimonials-6.jsx   # Seksi testimoni pelanggan autentik Kapuas
-│   │       ├── sushi-conveyor-menu.tsx # 3D conveyor belt menu interaktif makanan beku
 │   │       └── Modal.jsx        # Dialog modal restok & struk
 │   ├── context/
 │   │   ├── AuthContext.jsx      # Provider otentikasi mock
@@ -55,10 +54,9 @@ frontend/
 │   │   ├── transaction-context-def.js # Definisi konteks transaksi
 │   │   └── useTransactions.js   # Custom hook useTransactions
 │   ├── data/
-│   │   ├── mockData.js          # Mock data resmi UMKM Kapuas, produk, dan transaksi
-│   │   └── conveyorDishes.js    # Data menu conveyor belt sajian makanan beku
+│   │   └── mockData.js          # Mock data resmi UMKM Kapuas, produk, dan transaksi
 │   ├── pages/
-│   │   ├── CatalogPage.jsx      # Beranda publik: Hero video adaptif mobile/tablet, Conveyor Menu, Katalog, Keunggulan, Tentang Kami (2 Kolom: Profil & Testimoni), Kontak & Maps
+│   │   ├── CatalogPage.jsx      # Beranda publik: Hero video adaptif mobile/tablet, Katalog, Keunggulan, Tentang Kami (2 Kolom: Profil & Testimoni), 3 Langkah Memesan Proporsional, Kontak & Maps
 │   │   ├── CashierPage.jsx      # Kasir POS digital
 │   │   ├── ProductsPage.jsx     # Manajemen produk & stok
 │   │   ├── HistoryPage.jsx      # Riwayat transaksi CRUD & cetak struk

@@ -150,3 +150,4 @@ export function TestimonialsSection({ className }) {
 }
 
 export default TestimonialsSection;
+

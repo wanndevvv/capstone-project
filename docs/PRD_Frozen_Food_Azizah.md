@@ -244,13 +244,13 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-PUB-07 | Link katalog bisa dibagikan ke media sosial dengan preview (judul, gambar) | P1 |
 | FR-PUB-08 | Produk nonaktif tidak tampil di katalog | P0 |
 | FR-PUB-09 | Jumlah stok pasti tidak ditampilkan ke publik (hanya Tersedia/Habis, opsional "Sisa sedikit") | P1 |
-| FR-PUB-10 | Seksi Profil Usaha "Tentang Kami" (profil pemilik Ibu Ratna Wati, sejarah UMKM di Lupak Dalam RT 05, komitmen halal MUI & rantai dingin -18°C) | P0 |
+| FR-PUB-10 | Seksi Profil Usaha "Tentang Kami" (profil pemilik Ibu Ratna Wati, sejarah UMKM di Lupak Dalam RT 05, komitmen mutu, dan video fasad gerai fisik Toko Azizah asli) | P0 |
 | FR-PUB-11 | Hero section video toko UMKM looping edge-to-edge dengan navbar frosted glass transparan terapung di dalam hero | P0 |
-| FR-PUB-12 | Interactive Conveyor Belt Menu Slider (`sushi-conveyor-menu`) piring makanan beku berputar otomatis, interaktif geser/putar, dialog detail piring, dan pesan cepat WhatsApp | P0 |
-| FR-PUB-13 | Kolom kanan Seksi Tentang Kami memuat Testimoni Pelanggan Setia menggunakan Infinite Vertical Slider (`testimonials-6`) berbasis Radix UI Avatar | P0 |
-| FR-PUB-14 | Desain badge status stok alami non-AI (kapsul putih bersih, titik status kontras, bebas neon pastel artifisial) | P0 |
-| FR-PUB-15 | Halaman masuk (login) bersih tanpa navbar publik, dilengkapi tombol kembali ke beranda untuk navigasi keluar yang nyaman | P0 |
-| FR-PUB-16 | Hero section responsif adaptif mobile & tablet: video toko UMKM tampil utuh (`object-contain md:object-cover`) dengan ambient backdrop sehingga fasad toko tidak terpotong | P0 |
+| FR-PUB-12 | Kolom kanan Seksi Tentang Kami memuat Testimoni Pelanggan Setia menggunakan Infinite Vertical Slider (`testimonials-6`) berbasis Radix UI Avatar | P0 |
+| FR-PUB-13 | Desain badge status stok alami non-AI (kapsul putih bersih, titik status kontras, bebas neon pastel artifisial) | P0 |
+| FR-PUB-14 | Halaman masuk (login) bersih tanpa navbar publik, dilengkapi logo resmi Toko Frozen Food Azizah dan tombol kembali ke beranda | P0 |
+| FR-PUB-15 | Hero section responsif adaptif mobile & tablet: video toko UMKM tampil utuh (`object-contain md:object-cover`) dengan ambient backdrop sehingga fasad toko tidak terpotong | P0 |
+| FR-PUB-16 | Panduan 3 Langkah Memesan dengan tata letak proporsional seimbang penuh (kiri, kanan, atas, bawah) tanpa ruang kosong canggung | P0 |
 
 ### 7.6 Fitur Analitik (Data Science, tahap lanjutan)
 
@@ -918,10 +918,10 @@ apps/web/src/
 ### 13.4 Panduan desain UI
 - **Tipografi Poppins Global**: Menggunakan Google Font Poppins di seluruh antarmuka (bobot 300, 400, 500, 600, 700, 800) untuk keterbacaan modern dan ramah pengguna.
 - **Desain Bebas AI Slop**: Menolak gradien neon berlebihan, glow berlebih, border mint pastel palsu, atau ikon bintang artifisial. Mengutamakan kartu putih bersih (`bg-white`), garis tepi slate halus (`border-slate-200`), bayangan taktil natural (`shadow-xs`/`shadow-sm`), badge status kapsul putih berkontras tinggi dengan indikator titik solid alami, dan foto produk asli yang menggugah selera.
-- **Navigasi Kapsul Frosted Glass (Inspirasi SAFEGRID)**: Header transparan terapung di atas video hero dengan menu `Home`, `Katalog`, `Tentang Kami`, `Keunggulan`, dan `Kontak & Lokasi`. Menu "Varian" diganti dengan seksi khusus "Tentang Kami". Navbar disembunyikan khusus di halaman `/masuk` (login) agar fokus dan rapi, disertai tombol kembali ke beranda.
+- **Navigasi Kapsul Frosted Glass (Inspirasi SAFEGRID)**: Header transparan terapung di atas video hero dengan menu `Home`, `Katalog`, `Tentang Kami`, `Keunggulan`, dan `Kontak & Lokasi`. Menu "Varian" diganti dengan seksi khusus "Tentang Kami". Navbar disembunyikan khusus di halaman `/masuk` (login) agar fokus dan rapi, disertai logo resmi Frozen Food Azizah dan tombol kembali ke beranda.
 - **Hero Video Edge-to-Edge & Adaptif Mobile/Tablet**: Video toko UMKM looping membentang penuh tanpa gutter samping. Pada mobile & tablet, video ditampilkan proporsional utuh (`object-contain md:object-cover`) dengan ambient backdrop video blur di belakangnya sehingga fasad toko fisik terlihat penuh tanpa terpotong.
-- **Interactive Conveyor Belt Menu**: Slider 3D conveyor interaktif (`sushi-conveyor-menu`) yang menampilkan piring-piring sajian makanan beku (Kanzler Nugget, Beef Sausage, Dimsum Udang, Bakso Urat, French Fries) berputar mulus, dapat digeser/diusap bebas, dilengkapi dialog detail piring dan integrasi pemesanan cepat via WhatsApp.
-- **Tata Letak 2 Kolom "Tentang Kami"**: Seksi profil usaha disusun berdampingan; kolom kiri memuat profil Ibu Ratna Wati & 3 komitmen mutu, kolom kanan memuat Testimoni Pelanggan Setia menggunakan Infinite Vertical Slider (`testimonials-6`) dengan avatar Radix UI.
+- **Tata Letak 2 Kolom "Tentang Kami"**: Seksi profil usaha disusun berdampingan; kolom kiri memuat profil Ibu Ratna Wati, 3 komitmen mutu, dan video fasad fisik gerai Toko Azizah asli, kolom kanan memuat Testimoni Pelanggan Setia menggunakan Infinite Vertical Slider (`testimonials-6`) dengan avatar Radix UI.
+- **Panduan 3 Langkah Memesan Proporsional**: Tata letak grid 3 kartu langkah terdistribusi seimbang penuh tanpa bottleneck lebar, dengan padding dan margin presisi atas-bawah dan kiri-kanan.
 - **Mobile-first & Widescreen Desktop**: Responsif dari 320px (HP) hingga 1680px (layar desktop lebar), bottom navigation untuk menu operasional kasir.
 - **Format & Warna Status**: Format rupiah konsisten (`Rp 15.000`), status stok jelas (hijau = Tersedia, merah = Habis, kuning = Menipis) selalu disertai teks.
 - **Interactive Grid Background**: Canvas grid dinamis 21st.dev aktif di seluruh body background.
