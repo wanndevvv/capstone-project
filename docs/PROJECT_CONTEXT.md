@@ -46,7 +46,10 @@ frontend/
 │   ├── context/
 │   │   ├── AuthContext.jsx      # Provider otentikasi mock
 │   │   ├── auth-context-def.js  # Definisi konteks otentikasi
-│   │   └── useAuth.js           # Custom hook useAuth
+│   │   ├── useAuth.js           # Custom hook useAuth
+│   │   ├── TransactionContext.jsx # Provider state CRUD riwayat transaksi kasir
+│   │   ├── transaction-context-def.js # Definisi konteks transaksi
+│   │   └── useTransactions.js   # Custom hook useTransactions
 │   ├── data/
 │   │   └── mockData.js          # Mock data resmi UMKM Kapuas, produk, dan transaksi
 │   ├── pages/
@@ -78,11 +81,16 @@ frontend/
    - **Animasi Framer Motion**: Seluruh kartu kategori, kartu produk, keunggulan, tentang kami, dan peta lokasi dianimasikan dengan fade-in, stagger, dan hover elevation.
 2. **Navigasi Sticky Responsif**:
    - Floating pill header yang selalu mengikuti scroll (`sticky top-3 sm:top-5 z-50`).
+   - Desain navbar kasir dan owner dibuat identik sama persis (Kasir POS, Produk & Stok, Riwayat Transaksi, Laporan Omset, Etalase Toko) dalam 1 baris tanpa wrapping teks.
    - Tombol hamburger responsif untuk perangkat mobile dengan drawer menu mengambang cerah.
-3. **Kasir POS (`/kasir`)**: Pilih item → kalkulasi total otomatis → konfirmasi bayar QRIS/Tunai/BCA → stok terpotong.
+3. **Kasir POS (`/kasir`)**:
+   - Pilih item → kalkulasi total otomatis → kolom uang yang diterima **WAJIB DIISI** oleh kasir maupun owner sebelum transaksi bisa diselesaikan.
+   - Validasi ketat uang kurang dan kembalian otomatis.
+   - Transaksi tersimpan langsung ke riwayat penjualan.
 4. **Manajemen Produk (`/produk`)**: CRUD produk & stok, peringatan stok menipis/habis, modal restok cepat.
-5. **Riwayat Transaksi (`/riwayat`)**: Log transaksi kasir, filter metode bayar, struk belanja cetak/modal.
-6. **Laporan & Omset (`/laporan`)**: Khusus Owner — rekap pendapatan harian, mingguan, bulanan, margin laba, dan grafik tren penjualan.
+5. **Riwayat Transaksi (`/riwayat`)**:
+   - CRUD Lengkap riwayat transaksi (Create manual, Read/detail struk, Update/edit koreksi salah pencet, dan Delete dengan dialog konfirmasi aman).
+6. **Laporan & Omset (`/laporan`)**: Rekap pendapatan harian, mingguan, bulanan, margin laba, dan grafik tren penjualan.
 
 ## Konvensi Desain UI/UX & Gaya Bebas AI Slop
 - **Tipografi**: Poppins di seluruh elemen antarmuka (`font-family: 'Poppins', sans-serif`).
@@ -92,11 +100,11 @@ frontend/
 
 ## Pekerjaan Terakhir dan Status
 - **Pekerjaan yang telah diselesaikan**:
-  - Hero Section full-bleed edge-to-edge dengan video natural tanpa dark filter.
-  - Floating pill header frosted glass transparan terinspirasi SAFEGRID dengan menu "Tentang Kami".
-  - Seksi baru "Tentang Kami" lengkap dengan profil UMKM Ibu Ratna Wati di Lupak Dalam.
-  - Standardisasi tipografi Poppins di seluruh aplikasi.
-  - Perbaikan dan pembersihan kode (0 warning, 0 error pada Oxlint dan Vite build).
+  - Penyeragaman desain navbar Owner dan Kasir (layout 1 baris tanpa teks patah, 5 modul operasional seragam).
+  - Validasi wajib isi untuk kolom uang diterima di Kasir POS (Owner & Kasir) sebelum transaksi diselesaikan.
+  - Implementasi CRUD lengkap pada Riwayat Transaksi (Edit koreksi salah pencet, Hapus dengan modal konfirmasi proteksi, Tambah manual).
+  - Manajemen state transaksi persisten via `TransactionContext`.
+  - Kode bersih: 0 warning pada Oxlint dan build Vite sukses.
 - **Status Branch**:
   - Dikerjakan secara independen di branch `feat/frontend-foundation`.
   - Tidak mengganggu folder backend, data science, atau AI. Siap dimerge oleh user ke repository utama.
