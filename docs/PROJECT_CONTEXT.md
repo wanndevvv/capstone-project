@@ -103,6 +103,7 @@ frontend/
 
 ## Pekerjaan Terakhir dan Status
 - **Pekerjaan yang telah diselesaikan**:
+  - Pemisahan tegas kapsul navbar mengambang (Floating Pill Navbar): Logo, Nav Menu, Pesan WA, dan Masuk Staf/Keluar dipisah secara mandiri dengan layout flex balanced (`flex-1` di kiri dan kanan) serta lebar kontainer lebar (`max-w-[1536px]`). Memastikan tombol Pesan WA dan menu operasional Owner/Kasir memiliki jarak renggang yang lega, tidak saling menempel atau bertubrukan (overlap).
   - Penyeragaman desain navbar Owner dan Kasir (layout 1 baris tanpa teks patah, 5 modul operasional seragam).
   - Posisi navbar desktop dipusatkan secara presisi (Dead-Center di tengah viewport) independen dari logo kiri dan tombol kanan, sehingga tidak lagi tampak miring/tertarik ke kiri.
   - Perbaikan navigasi Footer dengan dukungan tautan interaktif lengkap ke seluruh seksi etalase (`#beranda`, `#katalog`, `#keunggulan`, `#tentang`, `#kontak`) dan rute staf, dilengkapi auto smooth-scroll dan penanganan navigasi lintas-halaman yang handal.
