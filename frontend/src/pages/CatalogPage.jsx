@@ -717,24 +717,24 @@ export function CatalogPage() {
                   </p>
                 </div>
 
-                <div className="space-y-3.5 pt-2 text-xs text-slate-600 border-t border-slate-100">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
-                      <MapPin className="w-4 h-4" />
+                <div className="space-y-3 pt-3 text-xs text-slate-600 border-t border-slate-100">
+                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-slate-50/70 hover:bg-slate-50 border border-slate-200/70 transition-colors">
+                    <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                      <MapPin className="w-4 h-4 text-slate-700" />
                     </div>
-                    <div>
-                      <div className="font-bold text-slate-900">Alamat Resmi:</div>
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900">Alamat Resmi Toko:</div>
                       <p className="text-slate-600 leading-relaxed mt-0.5">
                         {STORE_PROFILE.address}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
-                      <Clock className="w-4 h-4" />
+                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-slate-50/70 hover:bg-slate-50 border border-slate-200/70 transition-colors">
+                    <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                      <Clock className="w-4 h-4 text-slate-700" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-bold text-slate-900">Jam Operasional:</div>
                       <p className="text-slate-600 leading-relaxed mt-0.5">
                         {STORE_PROFILE.operatingHours} (Buka Setiap Hari)
@@ -742,11 +742,11 @@ export function CatalogPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 mt-0.5">
-                      <PhoneCall className="w-4 h-4" />
+                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-slate-50/70 hover:bg-slate-50 border border-slate-200/70 transition-colors">
+                    <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                      <PhoneCall className="w-4 h-4 text-slate-700" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-bold text-slate-900">Kontak Telepon / WhatsApp:</div>
                       <p className="text-slate-600 leading-relaxed mt-0.5">
                         {STORE_PROFILE.phone} (a.n {STORE_PROFILE.owner})
@@ -796,8 +796,8 @@ export function CatalogPage() {
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start sm:items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-blue-600/30 border border-blue-500/40 text-blue-400 flex items-center justify-center shrink-0">
-                    <MapPin className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-2xl bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center shrink-0 shadow-2xs">
+                    <MapPin className="w-5 h-5 text-slate-200" />
                   </div>
                   <div>
                     <h3 className="font-extrabold text-base sm:text-lg text-white tracking-tight">

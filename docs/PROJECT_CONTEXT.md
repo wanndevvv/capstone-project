@@ -104,6 +104,9 @@ frontend/
 ## Pekerjaan Terakhir dan Status
 - **Pekerjaan yang telah diselesaikan**:
   - Penyeragaman desain navbar Owner dan Kasir (layout 1 baris tanpa teks patah, 5 modul operasional seragam).
+  - Posisi navbar desktop dipusatkan secara presisi (Dead-Center di tengah viewport) independen dari logo kiri dan tombol kanan, sehingga tidak lagi tampak miring/tertarik ke kiri.
+  - Perbaikan navigasi Footer dengan dukungan tautan interaktif lengkap ke seluruh seksi etalase (`#beranda`, `#katalog`, `#keunggulan`, `#tentang`, `#kontak`) dan rute staf, dilengkapi auto smooth-scroll dan penanganan navigasi lintas-halaman yang handal.
+  - Redesain ikon dan kartu informasi kontak di section Kontak & Lokasi: mengganti kotak pastel warna-warni AI slop (biru, hijau, ungu pastel) dengan badge putih taktil yang natural, grounded, dan elegan (`bg-white border-slate-200 text-slate-700 shadow-2xs`).
   - Validasi wajib isi untuk kolom uang diterima di Kasir POS (Owner & Kasir) sebelum transaksi diselesaikan.
   - Implementasi CRUD lengkap pada Riwayat Transaksi (Edit koreksi salah pencet, Hapus dengan modal konfirmasi proteksi, Tambah manual).
   - Manajemen state transaksi persisten via `TransactionContext`.

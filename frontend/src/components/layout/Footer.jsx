@@ -1,12 +1,36 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { STORE_PROFILE } from '../../data/mockData';
-import { MapPin, Clock, Phone, MessageCircle, ShieldCheck, Heart } from 'lucide-react';
+import { MapPin, Clock, Phone, MessageCircle, ShieldCheck } from 'lucide-react';
 
 /**
  * Komponen Footer resmi Frozen Food Azizah bergaya profesional khas industri F&B modern.
+ * Mendukung navigasi interaktif dengan perutean mulus (smooth scroll) ke seluruh section.
  */
 export function Footer() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isPublicPage = location.pathname === '/' || location.pathname === '/katalog';
+
+  // Handler navigasi footer: smooth-scroll jika di halaman utama, redirect jika di rute lain
+  const handleFooterNav = (e, targetId) => {
+    e.preventDefault();
+    if (isPublicPage) {
+      if (targetId === 'beranda') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.history.pushState(null, '', '/');
+      } else {
+        const element = document.getElementById(targetId);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          window.history.pushState(null, '', `#${targetId}`);
+        }
+      }
+    } else {
+      navigate(targetId === 'beranda' ? '/' : `/#${targetId}`);
+    }
+  };
+
   return (
     <footer className="bg-slate-50/90 backdrop-blur-md border-t border-slate-200 mt-16 text-slate-600 text-xs">
       <div className="max-w-[1536px] 2xl:max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 py-12">
@@ -39,18 +63,48 @@ export function Footer() {
             <h4 className="font-bold text-slate-900 text-sm">Navigasi Halaman</h4>
             <ul className="space-y-2">
               <li>
-                <Link to="/" className="hover:text-blue-600 transition-colors">
-                  Beranda & Katalog Produk
-                </Link>
-              </li>
-              <li>
-                <a href="#kategori" className="hover:text-blue-600 transition-colors">
-                  Kategori Frozen Food
+                <a
+                  href="#beranda"
+                  onClick={(e) => handleFooterNav(e, 'beranda')}
+                  className="hover:text-blue-600 transition-colors cursor-pointer"
+                >
+                  Beranda Utama
                 </a>
               </li>
               <li>
-                <a href="#keunggulan" className="hover:text-blue-600 transition-colors">
+                <a
+                  href="#katalog"
+                  onClick={(e) => handleFooterNav(e, 'katalog')}
+                  className="hover:text-blue-600 transition-colors cursor-pointer"
+                >
+                  Katalog Frozen Food
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#keunggulan"
+                  onClick={(e) => handleFooterNav(e, 'keunggulan')}
+                  className="hover:text-blue-600 transition-colors cursor-pointer"
+                >
                   Keunggulan Belanja
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#tentang"
+                  onClick={(e) => handleFooterNav(e, 'tentang')}
+                  className="hover:text-blue-600 transition-colors cursor-pointer"
+                >
+                  Tentang Toko Azizah
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#kontak"
+                  onClick={(e) => handleFooterNav(e, 'kontak')}
+                  className="hover:text-blue-600 transition-colors cursor-pointer"
+                >
+                  Kontak & Lokasi Toko
                 </a>
               </li>
               <li>
@@ -99,9 +153,7 @@ export function Footer() {
             © 2026 {STORE_PROFILE.name}. Hak Cipta Dilindungi Undang-Undang.
           </div>
           <div className="flex items-center gap-1">
-            <span>Dibuat dengan</span>
-            <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
-            <span>untuk UMKM Frozen Food Azizah, Kapuas Kuala, Kalteng</span>
+            <span>Dibuat untuk UMKM Frozen Food Azizah, Kapuas Kuala, Kalteng</span>
           </div>
         </div>
       </div>

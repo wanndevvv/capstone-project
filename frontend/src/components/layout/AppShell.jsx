@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Header } from './Header';
 import { Footer } from './Footer';
@@ -11,12 +11,27 @@ import { useAuth } from '../../context/useAuth';
  * - Pada katalog publik: hero section membentang penuh edge-to-edge tanpa gutter samping.
  * - Pada halaman operasional internal: tata letak widescreen ergonomis dengan padding presisi.
  * - Background InteractiveGrid aktif penuh di seluruh viewport.
+ * - Pengarah otomatis smooth-scroll ketika ada hash navigasi (#katalog, #tentang, dll).
  */
 export function AppShell({ children }) {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
   const isCatalog = location.pathname === '/' || location.pathname === '/katalog';
   const isLoginPage = location.pathname === '/masuk';
+
+  // Otomatis smooth scroll ke section yang dituju saat navigasi lintas-rute atau ada hash di URL
+  useEffect(() => {
+    if (location.hash) {
+      const targetId = location.hash.replace('#', '');
+      const timer = setTimeout(() => {
+        const element = document.getElementById(targetId);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [location.pathname, location.hash]);
 
   return (
     <div className="relative min-h-screen bg-slate-50/60 text-slate-900 flex flex-col font-sans overflow-x-clip selection:bg-blue-100 selection:text-blue-900">
