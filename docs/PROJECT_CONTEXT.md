@@ -36,12 +36,16 @@ frontend/
 │   │   │   ├── Footer.jsx       # Footer profesional F&B dan identitas UMKM Kapuas
 │   │   │   └── BottomNav.jsx    # Navigasi bawah khusus kasir mobile
 │   │   └── ui/
-│   │       ├── Badge.jsx        # Komponen badge status
+│   │       ├── Badge.jsx        # Komponen badge status (desain natural non-AI, kapsul putih kontras)
 │   │       ├── Button.jsx       # Tombol varian & ukuran
 │   │       ├── Card.jsx         # Kontainer card modern berestetika bersih (bebas AI slop)
 │   │       ├── EmptyState.jsx   # Status kosong pencarian produk
 │   │       ├── Input.jsx        # Field input pencarian & form
 │   │       ├── interactive-grid.jsx # 21st.dev interactive canvas grid background
+│   │       ├── avatar.jsx       # Avatar Radix UI untuk profil pengguna & pemberi ulasan
+│   │       ├── infinite-slider.jsx  # Slider vertikal loop tak hingga untuk testimoni
+│   │       ├── testimonials-6.jsx   # Seksi testimoni pelanggan autentik Kapuas
+│   │       ├── sushi-conveyor-menu.tsx # 3D conveyor belt menu interaktif makanan beku
 │   │       └── Modal.jsx        # Dialog modal restok & struk
 │   ├── context/
 │   │   ├── AuthContext.jsx      # Provider otentikasi mock
@@ -51,14 +55,15 @@ frontend/
 │   │   ├── transaction-context-def.js # Definisi konteks transaksi
 │   │   └── useTransactions.js   # Custom hook useTransactions
 │   ├── data/
-│   │   └── mockData.js          # Mock data resmi UMKM Kapuas, produk, dan transaksi
+│   │   ├── mockData.js          # Mock data resmi UMKM Kapuas, produk, dan transaksi
+│   │   └── conveyorDishes.js    # Data menu conveyor belt sajian makanan beku
 │   ├── pages/
-│   │   ├── CatalogPage.jsx      # Beranda publik: Hero video full-bleed, Tentang Kami, Katalog, Keunggulan, Kontak & Maps
+│   │   ├── CatalogPage.jsx      # Beranda publik: Hero video adaptif mobile/tablet, Conveyor Menu, Katalog, Keunggulan, Tentang Kami (2 Kolom: Profil & Testimoni), Kontak & Maps
 │   │   ├── CashierPage.jsx      # Kasir POS digital
 │   │   ├── ProductsPage.jsx     # Manajemen produk & stok
-│   │   ├── HistoryPage.jsx      # Riwayat transaksi & cetak struk
+│   │   ├── HistoryPage.jsx      # Riwayat transaksi CRUD & cetak struk
 │   │   ├── ReportsPage.jsx      # Laporan pendapatan & omset toko
-│   │   ├── LoginPage.jsx        # Login simulasi staf & pemilik
+│   │   ├── LoginPage.jsx        # Login simulasi staf & pemilik (bersih bebas navbar, tombol kembali ke beranda)
 │   │   └── NotFoundPage.jsx     # Halaman 404
 │   ├── routes/
 │   │   ├── AppRoutes.jsx        # Router aplikasi

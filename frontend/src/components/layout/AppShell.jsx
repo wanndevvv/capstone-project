@@ -16,6 +16,7 @@ export function AppShell({ children }) {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
   const isCatalog = location.pathname === '/' || location.pathname === '/katalog';
+  const isLoginPage = location.pathname === '/masuk';
 
   return (
     <div className="relative min-h-screen bg-slate-50/60 text-slate-900 flex flex-col font-sans overflow-x-clip selection:bg-blue-100 selection:text-blue-900">
@@ -27,8 +28,8 @@ export function AppShell({ children }) {
 
       {/* Lapisan Konten Utama */}
       <div className="relative z-10 flex flex-col min-h-screen">
-        {/* Floating Pill Header */}
-        <Header />
+        {/* Floating Pill Header (Disembunyikan khusus di halaman masuk login) */}
+        {!isLoginPage && <Header />}
 
         {/* Area Konten Utama */}
         {isCatalog ? (

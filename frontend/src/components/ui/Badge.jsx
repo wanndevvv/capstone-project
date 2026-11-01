@@ -13,18 +13,18 @@ export function Badge({
   className = '',
 }) {
   const variantStyles = {
-    success: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
-    warning: 'bg-amber-50 text-amber-800 border-amber-200/80',
-    danger: 'bg-rose-50 text-rose-800 border-rose-200/80',
-    info: 'bg-blue-50 text-blue-800 border-blue-200/80',
+    success: 'bg-white/95 text-slate-800 border-slate-200/90 shadow-2xs backdrop-blur-xs',
+    warning: 'bg-white/95 text-slate-800 border-slate-200/90 shadow-2xs backdrop-blur-xs',
+    danger: 'bg-white/95 text-rose-700 border-rose-200 shadow-2xs backdrop-blur-xs',
+    info: 'bg-white/95 text-blue-700 border-blue-200 shadow-2xs backdrop-blur-xs',
     neutral: 'bg-slate-100 text-slate-700 border-slate-200',
   };
 
   const dotStyles = {
-    success: 'bg-emerald-500',
+    success: 'bg-emerald-600',
     warning: 'bg-amber-500',
-    danger: 'bg-rose-500',
-    info: 'bg-blue-500',
+    danger: 'bg-rose-600',
+    info: 'bg-blue-600',
     neutral: 'bg-slate-400',
   };
 

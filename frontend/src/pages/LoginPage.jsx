@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
-import { Lock, Mail, Snowflake, ShieldCheck, UserCheck } from 'lucide-react';
+import { Lock, Mail, Snowflake, ShieldCheck, UserCheck, ArrowLeft } from 'lucide-react';
 
 /**
  * Halaman Masuk (Login) Aplikasi Frozen Food Azizah.
@@ -33,7 +33,21 @@ export function LoginPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto py-6 sm:py-12">
+    <div className="max-w-md mx-auto py-4 sm:py-10">
+      {/* Tombol Navigasi Keluar / Kembali ke Beranda Publik */}
+      <div className="mb-4 flex items-center justify-between">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 hover:text-blue-600 px-3.5 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-slate-200/90 shadow-xs hover:border-blue-300 transition-all active:scale-95"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Kembali ke Beranda</span>
+        </Link>
+        <span className="text-[11px] text-slate-500 font-medium">
+          Frozen Food Azizah
+        </span>
+      </div>
+
       <Card className="p-6 sm:p-8 border-slate-200 shadow-sm text-center">
         {/* Logo */}
         <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center mx-auto mb-4 shadow-sm">
