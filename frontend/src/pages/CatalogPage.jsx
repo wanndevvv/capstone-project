@@ -51,30 +51,20 @@ export function CatalogPage() {
       {/* 1. SECTION BERANDA — HERO VIDEO FULL-BLEED ALAMI */}
       <section
         id="beranda"
-        className="relative w-full -mt-16 sm:-mt-20 pt-24 sm:pt-32 pb-14 sm:pb-20 px-4 sm:px-8 lg:px-14 min-h-[480px] sm:min-h-[580px] md:min-h-[660px] lg:min-h-[720px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-center text-center bg-slate-900 border-b border-slate-200/80"
+        className="relative w-full -mt-16 sm:-mt-20 pt-24 sm:pt-32 pb-14 sm:pb-20 px-4 sm:px-8 lg:px-14 min-h-[480px] sm:min-h-[560px] lg:min-h-[660px] xl:min-h-[720px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-center text-center bg-slate-950 border-b border-slate-200/80"
       >
-        {/* Layer 1: Ambient Backdrop Video (Khusus Layar Mobile & Tablet agar tidak ada ruang kosong saat video mengecil proporsional) */}
+        {/* Video Latar Full Penuh di SEMUA Ukuran Layar (HP, Tablet, dan Desktop) */}
         <video
           src="/toko_azizah_hero.mp4"
           autoPlay
           loop
           muted
           playsInline
-          className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-40 lg:hidden pointer-events-none"
-        />
-
-        {/* Layer 2: Video Utama Toko UMKM (object-contain di mobile/tablet agar SELURUH toko terlihat penuh tanpa terpotong, object-cover di desktop) */}
-        <video
-          src="/toko_azizah_hero.mp4"
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="absolute inset-0 w-full h-full object-contain lg:object-cover object-center"
+          className="absolute inset-0 w-full h-full object-cover object-center"
         />
 
         {/* Ambient Scrim Halus agar Video Tetap Cerah dan Teks Terbaca Kontras */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/40 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-black/45 pointer-events-none" />
 
         {/* Konten Utama Hero di Tengah dengan Animasi Framer Motion */}
         <motion.div

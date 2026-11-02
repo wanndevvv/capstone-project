@@ -320,11 +320,10 @@ export function ProductsPage() {
         <button
           type="button"
           onClick={() => setActiveTab('products')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-            activeTab === 'products'
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === 'products'
               ? 'bg-white text-slate-900 shadow-2xs font-bold'
               : 'text-slate-600 hover:text-slate-900'
-          }`}
+            }`}
         >
           <Package className="w-4 h-4 text-blue-600" />
           <span>Katalog Produk ({products.length})</span>
@@ -333,11 +332,10 @@ export function ProductsPage() {
         <button
           type="button"
           onClick={() => setActiveTab('movements')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-            activeTab === 'movements'
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === 'movements'
               ? 'bg-white text-slate-900 shadow-2xs font-bold'
               : 'text-slate-600 hover:text-slate-900'
-          }`}
+            }`}
         >
           <History className="w-4 h-4 text-emerald-600" />
           <span>Riwayat Pergerakan Stok ({movements.length})</span>
@@ -347,11 +345,10 @@ export function ProductsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('categories')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-              activeTab === 'categories'
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === 'categories'
                 ? 'bg-white text-slate-900 shadow-2xs font-bold'
                 : 'text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <Tag className="w-4 h-4 text-purple-600" />
             <span>Kategori ({categories.length - 1})</span>
@@ -426,11 +423,10 @@ export function ProductsPage() {
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
-                    selectedCategory === cat.id
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${selectedCategory === cat.id
                       ? 'bg-blue-600 text-white shadow-xs'
                       : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
-                  }`}
+                    }`}
                 >
                   {cat.name}
                 </button>
@@ -527,13 +523,12 @@ export function ProductsPage() {
               >
                 <div className="flex items-center gap-3">
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                      log.type === 'IN'
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${log.type === 'IN'
                         ? 'bg-emerald-50 text-emerald-600'
                         : log.type === 'OUT'
-                        ? 'bg-blue-50 text-blue-600'
-                        : 'bg-amber-50 text-amber-600'
-                    }`}
+                          ? 'bg-blue-50 text-blue-600'
+                          : 'bg-amber-50 text-amber-600'
+                      }`}
                   >
                     {log.type === 'IN' ? (
                       <ArrowUpRight className="w-5 h-5" />
@@ -549,8 +544,8 @@ export function ProductsPage() {
                           log.type === 'IN'
                             ? 'success'
                             : log.type === 'OUT'
-                            ? 'info'
-                            : 'warning'
+                              ? 'info'
+                              : 'warning'
                         }
                       >
                         {log.typeName}
@@ -564,9 +559,8 @@ export function ProductsPage() {
 
                 <div className="text-right shrink-0">
                   <div
-                    className={`text-sm font-black ${
-                      log.quantity > 0 ? 'text-emerald-600' : 'text-slate-800'
-                    }`}
+                    className={`text-sm font-black ${log.quantity > 0 ? 'text-emerald-600' : 'text-slate-800'
+                      }`}
                   >
                     {log.quantity > 0 ? `+${log.quantity}` : log.quantity} unit
                   </div>
