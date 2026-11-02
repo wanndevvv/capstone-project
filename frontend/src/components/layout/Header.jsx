@@ -44,12 +44,14 @@ export function Header() {
     { id: 'kontak', label: 'Kontak & Lokasi', icon: MapPin, href: '#kontak' },
   ];
 
-  // Menu operasional internal (Desain sama persis untuk Owner dan Kasir)
+  const isOwner = activeUser?.role === 'owner';
+
+  // Menu operasional internal (Kasir 4 modul operasional, Owner 5 modul termasuk Laporan Omset)
   const internalNavItems = [
     { to: '/kasir', label: 'Kasir POS', icon: ShoppingBag },
     { to: '/produk', label: 'Produk & Stok', icon: Package },
     { to: '/riwayat', label: 'Riwayat Transaksi', icon: History },
-    { to: '/laporan', label: 'Laporan Omset', icon: BarChart3 },
+    ...(isOwner ? [{ to: '/laporan', label: 'Laporan Omset', icon: BarChart3 }] : []),
     { to: '/', label: 'Etalase Toko', icon: Store },
   ];
 
@@ -105,8 +107,9 @@ export function Header() {
 
   return (
     <div className="sticky top-3 sm:top-5 z-50 w-full px-3 sm:px-6 lg:px-10 max-w-[1536px] 2xl:max-w-[1680px] mx-auto transition-all">
-      <header className="flex items-center justify-between gap-3 sm:gap-4 lg:gap-6 text-slate-800 transition-all min-h-[44px]">
-        {/* Sisi Kiri: Logo Toko Azizah dalam Kapsul Frosted Glass Terpisah */}
+      {/* Container Header: Flex di Mobile/Tablet, 3-Column Grid di Desktop agar Menu Tengah DEAD-CENTER */}
+      <header className="flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 text-slate-800 transition-all min-h-[44px]">
+        {/* Sisi Kiri (Col 1 di Desktop: 1fr): Logo Toko Azizah */}
         <div className="flex items-center justify-start shrink-0">
           <Link
             to="/"
@@ -122,57 +125,59 @@ export function Header() {
           </Link>
         </div>
 
-        {/* Sisi Tengah: Menu Navigasi Desktop (Khusus Layar Desktop lg: 1024px ke Atas) */}
-        <nav className="hidden lg:flex items-center justify-center shrink-0 text-xs xl:text-sm bg-white/50 hover:bg-white/60 backdrop-blur-2xl border border-white/70 px-2.5 xl:px-3.5 py-1.5 rounded-full shadow-[0_8px_32px_rgba(0,0,0,0.08)] text-slate-800 font-semibold transition-all">
-          {isAuthenticated ? (
-            // Navigasi Khusus Staf & Owner (5 Modul Operasional Seragam)
-            <div className="flex items-center gap-1 whitespace-nowrap">
-              {internalNavItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = location.pathname === item.to;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={`flex items-center gap-1.5 px-2.5 xl:px-3.5 py-1.5 rounded-full font-semibold transition-all whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? 'bg-blue-600 text-white shadow-xs font-bold'
-                        : 'text-slate-800 hover:text-blue-600 hover:bg-white/50'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </div>
-          ) : (
-            // Navigasi Publik: 1. Beranda, 2. Katalog, 3. Keunggulan, 4. Tentang Kami, 5. Kontak & Lokasi
-            <div className="flex items-center gap-1 whitespace-nowrap">
-              {publicNavItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeSection === item.id;
-                return (
-                  <a
-                    key={item.id}
-                    href={item.href}
-                    onClick={(e) => handleMenuClick(e, item.id)}
-                    className={`flex items-center gap-1.5 px-2.5 xl:px-3.5 py-1.5 rounded-full transition-all whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? 'bg-blue-600 text-white shadow-xs font-bold'
-                        : 'text-slate-800 hover:text-blue-600 hover:bg-white/50 font-semibold'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{item.label}</span>
-                  </a>
-                );
-              })}
-            </div>
-          )}
-        </nav>
+        {/* Sisi Tengah (Col 2 di Desktop: auto): Menu Navigasi Presisi di Tengah Layar (Dead-Center) */}
+        <div className="hidden lg:flex items-center justify-center">
+          <nav className="flex items-center justify-center shrink-0 text-xs xl:text-sm bg-white/50 hover:bg-white/60 backdrop-blur-2xl border border-white/70 px-2.5 xl:px-3.5 py-1.5 rounded-full shadow-[0_8px_32px_rgba(0,0,0,0.08)] text-slate-800 font-semibold transition-all">
+            {isAuthenticated ? (
+              // Navigasi Khusus Staf & Owner
+              <div className="flex items-center gap-1 whitespace-nowrap">
+                {internalNavItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = location.pathname === item.to;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      className={`flex items-center gap-1.5 px-2.5 xl:px-3.5 py-1.5 rounded-full font-semibold transition-all whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'bg-blue-600 text-white shadow-xs font-bold'
+                          : 'text-slate-800 hover:text-blue-600 hover:bg-white/50'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            ) : (
+              // Navigasi Publik: 1. Beranda, 2. Katalog, 3. Keunggulan, 4. Tentang Kami, 5. Kontak & Lokasi
+              <div className="flex items-center gap-1 whitespace-nowrap">
+                {publicNavItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeSection === item.id;
+                  return (
+                    <a
+                      key={item.id}
+                      href={item.href}
+                      onClick={(e) => handleMenuClick(e, item.id)}
+                      className={`flex items-center gap-1.5 px-2.5 xl:px-3.5 py-1.5 rounded-full transition-all whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'bg-blue-600 text-white shadow-xs font-bold'
+                          : 'text-slate-800 hover:text-blue-600 hover:bg-white/50 font-semibold'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+          </nav>
+        </div>
 
-        {/* Sisi Kanan: Tombol Aksi Kapsul Frosted Glass Terpisah (Pesan WA & Masuk Staf / Keluar) */}
+        {/* Sisi Kanan (Col 3 di Desktop: 1fr): Tombol Aksi Rata Kanan */}
         <div className="flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
           {/* Tombol Pesan WhatsApp */}
           <a
@@ -210,7 +215,7 @@ export function Header() {
             )}
           </div>
 
-          {/* Tombol Hamburger Menu (Aktif di Tablet & Mobile < 1024px agar Tidak Numpuk) */}
+          {/* Tombol Hamburger Menu (Aktif di Layar < 1024px: Tablet & HP) */}
           <button
             type="button"
             onClick={toggleMobileMenu}

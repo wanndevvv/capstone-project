@@ -279,7 +279,7 @@ export function CashierPage() {
         </div>
 
         {/* Kolom Kanan: Panel Kasir & Keranjang (4 Kolom di Layar Lebar) */}
-        <div className="lg:col-span-4">
+        <div className="md:col-span-5 lg:col-span-4">
           <Card className="p-5 border-slate-200 bg-white shadow-xs space-y-4 sticky top-24">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
