@@ -60,7 +60,7 @@ export function CatalogPage() {
           loop
           muted
           playsInline
-          className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-40 md:hidden pointer-events-none"
+          className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-40 lg:hidden pointer-events-none"
         />
 
         {/* Layer 2: Video Utama Toko UMKM (object-contain di mobile/tablet agar SELURUH toko terlihat penuh tanpa terpotong, object-cover di desktop) */}
@@ -70,7 +70,7 @@ export function CatalogPage() {
           loop
           muted
           playsInline
-          className="absolute inset-0 w-full h-full object-contain md:object-cover object-center"
+          className="absolute inset-0 w-full h-full object-contain lg:object-cover object-center"
         />
 
         {/* Ambient Scrim Halus agar Video Tetap Cerah dan Teks Terbaca Kontras */}
@@ -249,7 +249,7 @@ export function CatalogPage() {
           </motion.div>
 
           {/* Grid Kartu Produk dengan Animasi Framer Motion */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {filteredProducts.length === 0 ? (
               <div className="col-span-full py-6">
                 <EmptyState

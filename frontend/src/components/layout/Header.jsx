@@ -104,8 +104,8 @@ export function Header() {
   };
 
   return (
-    <div className="sticky top-3 sm:top-5 z-50 w-full px-4 sm:px-8 lg:px-12 max-w-[1536px] 2xl:max-w-[1680px] mx-auto transition-all">
-      <header className="flex items-center justify-between gap-4 sm:gap-6 lg:gap-8 text-slate-800 transition-all min-h-[44px]">
+    <div className="sticky top-3 sm:top-5 z-50 w-full px-3 sm:px-6 lg:px-12 max-w-[1536px] 2xl:max-w-[1680px] mx-auto transition-all">
+      <header className="flex items-center justify-between gap-2 sm:gap-4 lg:gap-8 text-slate-800 transition-all min-h-[44px]">
         {/* Sisi Kiri: Logo Toko Azizah dalam Kapsul Frosted Glass Terpisah */}
         <div className="flex-1 flex items-center justify-start shrink-0 min-w-0">
           <Link
@@ -123,7 +123,7 @@ export function Header() {
         </div>
 
         {/* Sisi Tengah: Menu Navigasi Desktop Kapsul Frosted Glass Terpisah & Terpusat (Bebas Bentrok) */}
-        <nav className="hidden md:flex items-center justify-center shrink-0 text-xs lg:text-sm bg-white/45 hover:bg-white/55 backdrop-blur-2xl border border-white/70 px-3 py-1.5 rounded-full shadow-[0_8px_32px_rgba(0,0,0,0.08)] text-slate-800 font-semibold transition-all">
+        <nav className="hidden md:flex items-center justify-center shrink-0 text-xs lg:text-sm bg-white/45 hover:bg-white/55 backdrop-blur-2xl border border-white/70 px-2 lg:px-3 py-1 sm:py-1.5 rounded-full shadow-[0_8px_32px_rgba(0,0,0,0.08)] text-slate-800 font-semibold transition-all">
           {isAuthenticated ? (
             // Navigasi Khusus Staf & Owner (5 Modul Operasional Seragam)
             <div className="flex items-center gap-1 whitespace-nowrap">
@@ -173,7 +173,7 @@ export function Header() {
         </nav>
 
         {/* Sisi Kanan: Tombol Aksi Kapsul Frosted Glass Terpisah (Pesan WA & Masuk Staf / Keluar) */}
-        <div className="flex-1 flex items-center justify-end gap-2.5 sm:gap-3 shrink-0 min-w-0">
+        <div className="flex-1 flex items-center justify-end gap-1.5 sm:gap-2.5 lg:gap-3 shrink-0 min-w-0">
           {/* Tombol Pesan WhatsApp (Kapsul Frosted Glass Terpisah Mandiri) */}
           <a
             href={STORE_PROFILE.whatsappUrl}

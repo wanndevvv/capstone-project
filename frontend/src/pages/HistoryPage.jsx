@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTransactions } from '../context/useTransactions';
 import { useAuth } from '../context/useAuth';
 import { formatRupiah, formatTanggal } from '../utils/formatters';
+import { exportToCsv } from '../utils/csvExport';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -18,6 +19,7 @@ import {
   Search,
   AlertTriangle,
   User,
+  Download,
 } from 'lucide-react';
 
 function generateManualTrxId() {
@@ -175,6 +177,34 @@ export function HistoryPage() {
     });
   };
 
+  // Handler Ekspor Riwayat Transaksi ke CSV (FR-RPT-07)
+  const handleExportCsv = () => {
+    const columns = [
+      { key: 'id', label: 'ID Transaksi' },
+      { key: 'date', label: 'Waktu Transaksi', formatter: (val) => formatTanggal(val) },
+      { key: 'cashierName', label: 'Petugas Kasir' },
+      { key: 'paymentMethod', label: 'Metode Pembayaran' },
+      { key: 'totalAmount', label: 'Total Belanja (Rp)' },
+      { key: 'cashGiven', label: 'Uang Diterima (Rp)' },
+      { key: 'change', label: 'Kembalian (Rp)' },
+      { key: 'status', label: 'Status' },
+      {
+        key: 'items',
+        label: 'Daftar Item Dibeli',
+        formatter: (items) =>
+          Array.isArray(items)
+            ? items.map((i) => `${i.name} (${i.qty}x)`).join('; ')
+            : '',
+      },
+    ];
+
+    exportToCsv(
+      `riwayat-transaksi-azizah-${new Date().toISOString().slice(0, 10)}.csv`,
+      filteredTransactions,
+      columns
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Header Halaman Riwayat */}
@@ -191,7 +221,16 @@ export function HistoryPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleExportCsv}
+            icon={<Download className="w-4 h-4" />}
+            className="border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold rounded-xl"
+          >
+            Ekspor CSV
+          </Button>
           <Button
             size="sm"
             onClick={() => setIsAddModalOpen(true)}

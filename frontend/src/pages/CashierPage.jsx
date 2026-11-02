@@ -173,9 +173,9 @@ export function CashierPage() {
       </div>
 
       {/* Grid Utama POS: Katalog Kiri + Panel Pesanan Kanan */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
         {/* Kolom Kiri: Katalog Produk (8 Kolom di Layar Lebar) */}
-        <div className="lg:col-span-8 space-y-5">
+        <div className="md:col-span-7 lg:col-span-8 space-y-5">
           {/* Bar Kontrol Pencarian & Filter */}
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1">
@@ -207,7 +207,7 @@ export function CashierPage() {
           </div>
 
           {/* Grid Produk POS */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
             {filteredProducts.map((product) => {
               const status = getStockStatus(product.stock, product.minStock);
               const isOutOfStock = product.stock <= 0;

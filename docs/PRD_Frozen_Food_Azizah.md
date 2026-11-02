@@ -9,7 +9,7 @@
 | Lokasi Gerai | Jl. Keramat No.RT.05, Lupak Dalam, Kec. Kapuas Kuala, Kabupaten Kapuas, Kalimantan Tengah 73583 |
 | Zona Waktu | WIB (UTC+7) |
 | Sumber | Hasil wawancara terkonfirmasi, 7 Oktober 2026 |
-| Versi | 1.3 (Conveyor Belt Menu Makanan Beku, Slider Testimoni Pelanggan Vertikal, Hero Responsif Mobile/Tablet, Desain Badge Stok Natural Non-AI, & Halaman Login Bersih) |
+| Versi | 1.4 (PWA, Ekspor CSV Transaksi & Laporan, Riwayat Mutasi Stok, Manajemen Pegawai/Kasir, Tambah Produk & Kategori, serta Responsivitas Tablet Menyeluruh) |
 | Status | Draf Aktif |
 | Jenis produk | Aplikasi web responsif modern untuk Desktop, Tablet, dan HP (Android/iOS) |
 
