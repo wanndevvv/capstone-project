@@ -6,10 +6,12 @@
 | Program | Capstone Asah 2026 (Dicoding x GoTo) |
 | UMKM Mitra | Frozen Food Azizah |
 | PIC UMKM | Ibu Ratna Wati (Pemilik) |
+| Lokasi Gerai | Jl. Keramat No.RT.05, Lupak Dalam, Kec. Kapuas Kuala, Kabupaten Kapuas, Kalimantan Tengah 73583 |
+| Zona Waktu | WIB (UTC+7) |
 | Sumber | Hasil wawancara terkonfirmasi, 7 Oktober 2026 |
-| Versi | 1.0 (draf awal untuk review tim) |
-| Status | Draft |
-| Jenis produk | Aplikasi web responsif (PWA) untuk HP Android dan iOS |
+| Versi | 1.3 (Conveyor Belt Menu Makanan Beku, Slider Testimoni Pelanggan Vertikal, Hero Responsif Mobile/Tablet, Desain Badge Stok Natural Non-AI, & Halaman Login Bersih) |
+| Status | Draf Aktif |
+| Jenis produk | Aplikasi web responsif modern untuk Desktop, Tablet, dan HP (Android/iOS) |
 
 ---
 
@@ -22,8 +24,7 @@
 5. [Pengguna dan Hak Akses](#5-pengguna-dan-hak-akses)
 6. [Pembagian Role Tim](#6-pembagian-role-tim)
 7. [Kebutuhan Fungsional](#7-kebutuhan-fungsional)
-8. [Fitur Panduan Membuka Aplikasi](#8-fitur-panduan-membuka-aplikasi)
-9. [Kebutuhan Non-Fungsional](#9-kebutuhan-non-fungsional)
+8. [Kebutuhan Non-Fungsional](#8-kebutuhan-non-fungsional)
 10. [Arsitektur dan Tech Stack](#10-arsitektur-dan-tech-stack)
 11. [Desain Database](#11-desain-database)
 12. [Desain API](#12-desain-api)
@@ -46,8 +47,7 @@ Aplikasi ini adalah sistem berbasis web yang membantu Frozen Food Azizah menjala
 - **Kasir digital**: harga muncul otomatis, total dihitung otomatis, tidak perlu buku harga dan kalkulator.
 - **Manajemen produk dan stok**: pemilik dan pegawai bisa tambah atau ubah produk, harga, foto, dan stok sendiri tanpa mengubah kode.
 - **Riwayat dan laporan pendapatan**: pendapatan tercatat otomatis dari transaksi, bisa dilihat per periode.
-- **Katalog publik**: pelanggan dari media sosial dan warga sekitar bisa melihat produk, harga, dan status Tersedia/Habis tanpa login.
-- **Panduan membuka aplikasi**: langkah demi langkah cara membuka, memasang di layar utama HP, login, dan mulai memakai aplikasi.
+- **Katalog publik & showcase interaktif**: etalase menu modern terinspirasi Belfoods, looping video showcase gerai toko, kartu kontak interaktif terintegrasi Google Maps, dan tombol pemesanan cepat via WhatsApp tanpa login.
 - **Fitur cerdas (tahap lanjutan)**: rekomendasi produk terlaris dan saran restok (Data Science), serta ringkasan laporan dan asisten tanya-jawab dalam bahasa Indonesia (Gen AI).
 
 Produk diposisikan sebagai **prototipe/MVP capstone** yang opsional untuk diadopsi UMKM. Tim tidak menjanjikan implementasi penuh atau integrasi operasional.
@@ -109,18 +109,18 @@ Pemilik dan pegawai/keluarga Frozen Food Azizah membutuhkan sistem terpusat di H
 - Restok dan riwayat pergerakan stok.
 - Sinkronisasi stok otomatis, stok tidak boleh negatif.
 - Riwayat transaksi dan ringkasan pendapatan berdasarkan rentang waktu.
-- Profil usaha dan katalog publik tanpa login pelanggan.
-- Panduan membuka dan memakai aplikasi (onboarding).
-- Tampilan responsif untuk HP Android dan iOS (web, bisa dipasang ke layar utama).
+- Profil usaha dan katalog publik tanpa login pelanggan (dilengkapi showcase video gerai toko & kartu kontak interaktif terintegrasi Google Maps).
+- Tampilan responsif modern untuk Desktop lebar, Tablet, dan HP Android/iOS.
 - Modul analitik (Data Science) dan modul Gen AI sebagai tahap lanjutan setelah data transaksi dasar terkumpul.
 
 ### 4.2 Tidak termasuk (Out of Scope)
 - Pembayaran online atau payment gateway.
-- Pemesanan dan checkout oleh pelanggan di katalog publik (katalog hanya informasi).
+- Pemesanan dan checkout langsung oleh pelanggan di katalog publik (katalog hanya informasi dan pemesanan via direct chat WhatsApp).
 - Akun pelanggan dan pengumpulan data pribadi pelanggan.
 - Aplikasi native Android/iOS (store publish).
+- Panduan PWA terpisah (ditiadakan demi kesederhanaan dan kepraktisan akses web langsung).
 - Integrasi otomatis dengan pemasok, ekspedisi, atau marketplace.
-- Mode offline penuh (hanya cache aset dasar untuk PWA).
+- Mode offline penuh.
 
 ---
 
@@ -132,7 +132,7 @@ Pemilik dan pegawai/keluarga Frozen Food Azizah membutuhkan sistem terpusat di H
 |---|---|---|
 | **Pemilik (owner)** | Ibu Ratna Wati | Semua fitur: kasir, produk, stok, laporan, kelola pegawai, profil usaha, analitik, AI |
 | **Pegawai (staff)** | Pegawai/anggota keluarga | Kasir, lihat produk dan stok, restok (opsional sesuai pengaturan), riwayat transaksi sendiri. Tidak bisa hapus data, kelola pengguna, atau ubah profil usaha |
-| **Pelanggan (publik)** | Warga sekitar dan pembeli media sosial | Hanya halaman katalog publik dan panduan. Tanpa login, tanpa data pribadi |
+| **Pelanggan (publik)** | Warga sekitar dan pembeli online | Halaman katalog publik, showcase video toko, dan kontak lokasi via Google Maps & WhatsApp. Tanpa login, tanpa data pribadi |
 
 ### 5.2 Matriks hak akses
 
@@ -244,6 +244,13 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-PUB-07 | Link katalog bisa dibagikan ke media sosial dengan preview (judul, gambar) | P1 |
 | FR-PUB-08 | Produk nonaktif tidak tampil di katalog | P0 |
 | FR-PUB-09 | Jumlah stok pasti tidak ditampilkan ke publik (hanya Tersedia/Habis, opsional "Sisa sedikit") | P1 |
+| FR-PUB-10 | Seksi Profil Usaha "Tentang Kami" (profil pemilik Ibu Ratna Wati, sejarah UMKM di Lupak Dalam RT 05, komitmen mutu, dan video fasad gerai fisik Toko Azizah asli) | P0 |
+| FR-PUB-11 | Hero section video toko UMKM looping edge-to-edge dengan navbar frosted glass transparan terapung di dalam hero | P0 |
+| FR-PUB-12 | Kolom kanan Seksi Tentang Kami memuat Testimoni Pelanggan Setia menggunakan Infinite Vertical Slider (`testimonials-6`) berbasis Radix UI Avatar | P0 |
+| FR-PUB-13 | Desain badge status stok alami non-AI (kapsul putih bersih, titik status kontras, bebas neon pastel artifisial) | P0 |
+| FR-PUB-14 | Halaman masuk (login) bersih tanpa navbar publik, dilengkapi logo resmi Toko Frozen Food Azizah dan tombol kembali ke beranda | P0 |
+| FR-PUB-15 | Hero section responsif adaptif mobile & tablet: video toko UMKM tampil utuh (`object-contain md:object-cover`) dengan ambient backdrop sehingga fasad toko tidak terpotong | P0 |
+| FR-PUB-16 | Panduan 3 Langkah Memesan dengan tata letak proporsional seimbang penuh (kiri, kanan, atas, bawah) tanpa ruang kosong canggung | P0 |
 
 ### 7.6 Fitur Analitik (Data Science, tahap lanjutan)
 
@@ -269,99 +276,7 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-AI-06 | Setiap hasil AI diberi label "dibuat oleh AI" dan bisa diedit sebelum dipakai | P2 |
 | FR-AI-07 | Batas penggunaan harian dan pencatatan log permintaan AI | P2 |
 
-### 7.8 Panduan dan Bantuan
-
-Lihat detail lengkap di [Bagian 8](#8-fitur-panduan-membuka-aplikasi).
-
-| ID | Kebutuhan | Prioritas |
-|---|---|:--:|
-| FR-GUIDE-01 | Halaman publik "Cara Membuka Aplikasi" tanpa login | P0 |
-| FR-GUIDE-02 | Panduan terpisah untuk Android (Chrome) dan iOS (Safari) | P0 |
-| FR-GUIDE-03 | Panduan memasang aplikasi ke layar utama HP (PWA) | P0 |
-| FR-GUIDE-04 | Tur interaktif saat pertama kali login | P1 |
-| FR-GUIDE-05 | Menu "Bantuan" permanen di aplikasi | P0 |
-| FR-GUIDE-06 | Panduan per fitur (kasir, tambah produk, restok, lihat laporan) | P1 |
-| FR-GUIDE-07 | QR code ke aplikasi agar mudah dibuka dari HP lain | P1 |
-
----
-
-## 8. Fitur Panduan Membuka Aplikasi
-
-### 8.1 Mengapa fitur ini penting
-Pengguna utama adalah pemilik dan pegawai/keluarga yang tidak semuanya terbiasa dengan aplikasi. Wawancara menyebut perangkat yang dipakai berbeda (Android dan iOS). Tanpa panduan, aplikasi bagus pun bisa tidak terpakai. Jadi panduan dibuat sebagai fitur resmi, bukan sekadar dokumen tambahan.
-
-### 8.2 Komponen fitur
-
-| Komponen | Lokasi | Keterangan |
-|---|---|---|
-| Halaman **Panduan Memulai** | `/panduan` (publik) | Langkah bergambar, ada tab Android dan iOS |
-| **Tur pertama kali** | Setelah login pertama | Tooltip berurutan (kasir, produk, laporan), bisa dilewati dan diulang |
-| Menu **Bantuan** | Menu utama | Akses cepat ke panduan dan FAQ |
-| **QR code** | Halaman panduan dan profil usaha | Memudahkan membuka link dari HP lain |
-| **Banner pasang aplikasi** | Beranda | Muncul bila belum dipasang ke layar utama |
-| **Checklist mulai cepat** | Beranda owner | Tambah produk pertama, coba transaksi, lihat laporan |
-
-### 8.3 Isi panduan: Membuka Aplikasi
-
-**Langkah 1. Buka alamat aplikasi**
-1. Buka browser di HP (Chrome untuk Android, Safari untuk iOS).
-2. Ketik alamat aplikasi yang diberikan pemilik atau tim, atau scan QR code.
-3. Halaman beranda Frozen Food Azizah akan terbuka.
-
-**Langkah 2. Pasang ke layar utama (agar seperti aplikasi biasa)**
-
-*Android (Chrome)*
-1. Buka alamat aplikasi di Chrome.
-2. Ketuk ikon titik tiga di pojok kanan atas.
-3. Pilih **Tambahkan ke layar utama** atau **Instal aplikasi**.
-4. Ketuk **Tambahkan/Instal**.
-5. Ikon Frozen Food Azizah muncul di layar utama.
-
-*iPhone/iPad (Safari)*
-1. Buka alamat aplikasi di **Safari** (bukan browser lain).
-2. Ketuk ikon **Bagikan** (kotak dengan panah ke atas) di bagian bawah.
-3. Gulir lalu pilih **Tambah ke Layar Utama**.
-4. Ketuk **Tambah** di pojok kanan atas.
-5. Ikon muncul di layar utama.
-
-**Langkah 3. Masuk (login)**
-1. Ketuk tombol **Masuk** (pegawai/pemilik).
-2. Isi username dan password dari pemilik.
-3. Ketuk **Masuk**. Jika lupa password, minta pemilik mereset dari menu Pengguna.
-
-**Langkah 4. Kenali halaman utama**
-- **Kasir**: untuk melayani pembeli.
-- **Produk**: melihat dan mengelola produk dan stok.
-- **Riwayat**: melihat transaksi.
-- **Laporan** (pemilik): melihat pendapatan.
-- **Bantuan**: membuka panduan lagi kapan saja.
-
-**Langkah 5. Coba transaksi pertama**
-1. Buka **Kasir**.
-2. Ketuk produk yang dibeli, atur jumlah.
-3. Cek total di bagian bawah.
-4. Ketuk **Bayar**, isi uang diterima, lalu **Simpan**.
-5. Cek stok produk, harusnya sudah berkurang otomatis.
-
-### 8.4 Pemecahan masalah umum (FAQ)
-
-| Masalah | Solusi |
-|---|---|
-| Halaman tidak mau terbuka | Cek sinyal internet, coba muat ulang |
-| Tidak ada tombol "Tambah ke Layar Utama" di iPhone | Pastikan memakai Safari |
-| Lupa password | Minta pemilik reset di menu Pengguna |
-| Harga atau stok belum berubah | Tarik layar ke bawah untuk memuat ulang |
-| Produk tidak muncul di kasir | Cek apakah produk aktif dan stok lebih dari 0 |
-
-### 8.5 Acceptance criteria panduan
-- Pengguna baru (pegawai/keluarga) bisa dari nol sampai transaksi pertama hanya dengan panduan, tanpa bantuan lisan, dalam kurang dari 10 menit.
-- Teks memakai bahasa sederhana, tanpa istilah teknis.
-- Tampil benar di layar kecil (320px) dan mudah dibaca (ukuran font minimal 16px).
-- Panduan Android dan iOS tidak tercampur.
-
----
-
-## 9. Kebutuhan Non-Fungsional
+## 8. Kebutuhan Non-Fungsional
 
 | Kategori | Kebutuhan |
 |---|---|
@@ -393,7 +308,7 @@ Pengguna utama adalah pemilik dan pegawai/keluarga yang tidak semuanya terbiasa 
 ┌───────────────────▼──────────────────────────┐
 │  Backend: Node.js + Express                  │
 │  Auth, Produk, Stok, Transaksi, Laporan,     │
-│  Katalog Publik, Panduan, AI Gateway         │
+│  Katalog Publik, Profil & Peta, AI Gateway   │
 └───────┬───────────────┬──────────────┬───────┘
         │               │              │
 ┌───────▼──────┐ ┌──────▼───────┐ ┌────▼──────────────┐
@@ -408,14 +323,14 @@ Pengguna utama adalah pemilik dan pegawai/keluarga yang tidak semuanya terbiasa 
 
 | Lapisan | Teknologi | Alasan singkat |
 |---|---|---|
-| Frontend | **React JS** (Vite) | Cepat dibangun dan banyak referensi |
-| Styling | **Tailwind CSS** | Cepat membuat UI mobile-first yang konsisten |
-| Routing | React Router | Navigasi antar halaman |
-| State & data fetching | TanStack Query (server state) + Context/Zustand (state ringan seperti keranjang) | Sinkron dengan API dan cache |
-| Form & validasi | React Hook Form + Zod | Validasi form rapi |
-| Grafik | Recharts | Grafik pendapatan di dashboard |
-| PWA | vite-plugin-pwa | Bisa dipasang di layar utama |
-| Panduan interaktif | react-joyride (atau komponen buatan sendiri) | Tur pertama kali |
+| Frontend | **React JS** (Vite) | Cepat dibangun dan performa tinggi |
+| Styling | **Tailwind CSS v4** | Cepat membuat UI modern responsif |
+| Routing | React Router v7 | Navigasi antar halaman |
+| State & data fetching | Context API (Mock Prototype) / TanStack Query (fase integrasi backend) | Sinkronisasi data dan otentikasi role |
+| Form & validasi | Input terstandarisasi + formatters | Validasi input rapi |
+| Peta & Lokasi | Google Maps Embed API | Peta lokasi gerai toko interaktif |
+| Background FX | 21st.dev Interactive Grid | Efek grid dinamis responsif kursor |
+| Ikon | Lucide React | Ikonografi modern dan konsisten |
 | Backend | **Node.js + Express** | Sesuai ketentuan tim |
 | ORM | Prisma | Skema dan migrasi terstruktur |
 | Database | **PostgreSQL** | Transaksi ACID, constraint kuat, cocok untuk data keuangan sederhana |
@@ -926,16 +841,9 @@ Base URL: `/api/v1`. Format: JSON. Auth: `Authorization: Bearer <token>` kecuali
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
-| GET | `/public/store` | Publik | Profil usaha |
+| GET | `/public/store` | Publik | Profil usaha (nama, alamat Lupak Dalam Kapuas Kuala, jam operasional, link peta, rekening) |
 | GET | `/public/products` | Publik | Katalog (nama, foto, harga, status Tersedia/Habis) |
-| GET | `/public/guide` | Publik | Konten panduan (opsional, bisa statis di frontend) |
-
-### 12.5 Panduan
-
-| Method | Endpoint | Akses | Fungsi |
-|---|---|---|---|
-| GET | `/guide/progress` | Login | Status tur dan checklist |
-| PUT | `/guide/progress/:key` | Login | Tandai selesai/diulang |
+| GET | `/public/categories` | Publik | Daftar kategori makanan beku (nugget, sosis, dimsum, bakso, kentang) |
 
 ### 12.6 Analitik dan AI
 
@@ -1008,13 +916,18 @@ apps/web/src/
 ```
 
 ### 13.4 Panduan desain UI
-- **Mobile-first**, bottom navigation untuk menu utama (Kasir, Produk, Riwayat, Laporan, Bantuan).
-- Tombol besar (min 44px), jarak antar elemen lega.
-- Format rupiah konsisten (`Rp 15.000`).
-- Warna status jelas: hijau = Tersedia, merah = Habis, kuning = menipis. Selalu disertai teks, tidak hanya warna.
-- Kasir: grid produk dengan foto, nama, harga, sisa stok. Keranjang di panel bawah yang bisa dibuka (bottom sheet).
-- Loading, error, dan empty state ada di setiap halaman.
-- Konfigurasi Tailwind: palet warna merek sederhana (biru es/putih agar kesan frozen food), ukuran font dasar 16px.
+- **Tipografi Poppins Global**: Menggunakan Google Font Poppins di seluruh antarmuka (bobot 300, 400, 500, 600, 700, 800) untuk keterbacaan modern dan ramah pengguna.
+- **Desain Bebas AI Slop**: Menolak gradien neon berlebihan, glow berlebih, border mint pastel palsu, atau ikon bintang artifisial. Mengutamakan kartu putih bersih (`bg-white`), garis tepi slate halus (`border-slate-200`), bayangan taktil natural (`shadow-xs`/`shadow-sm`), badge status kapsul putih berkontras tinggi dengan indikator titik solid alami, dan foto produk asli yang menggugah selera.
+- **Navigasi Kapsul Frosted Glass Terpusat (Inspirasi SAFEGRID)**: Header transparan terapung di atas video hero dengan menu `Beranda`, `Katalog`, `Keunggulan`, `Tentang Kami`, dan `Kontak & Lokasi`. Menu diposisikan presisi di tengah geometris viewport (Dead-Center) tanpa tertarik ke kiri/kanan oleh perbedaan lebar logo dan tombol aksi. Dilengkapi hamburger menu responsif pada layar mobile. Navbar disembunyikan khusus di halaman `/masuk` (login) agar fokus dan rapi, disertai logo resmi Frozen Food Azizah dan tombol kembali ke beranda.
+- **Navigasi Footer Responsif Lintas-Rute**: Footer dilengkapi tautan lengkap ke 5 seksi utama dan rute staf dengan fungsi perutean otomatis (smooth scrolling saat di etalase beranda, auto-redirect + scroll saat berada di halaman lain).
+- **Desain Kartu Kontak Alami (Bebas AI Slop)**: Menghindari ikon pastel kotak warna-warni generik AI slop (kotak biru, hijau, ungu pastel). Menggunakan badge putih taktil elegan bertekstur netral (`bg-white border-slate-200 text-slate-700 shadow-2xs`) yang konsisten, bersih, dan profesional.
+- **Hero Video Edge-to-Edge & Adaptif Mobile/Tablet**: Video toko UMKM looping membentang penuh tanpa gutter samping. Pada mobile & tablet, video ditampilkan proporsional utuh (`object-contain md:object-cover`) dengan ambient backdrop video blur di belakangnya sehingga fasad toko fisik terlihat penuh tanpa terpotong.
+- **Tata Letak 2 Kolom "Tentang Kami"**: Seksi profil usaha disusun berdampingan; kolom kiri memuat profil Ibu Ratna Wati, 3 komitmen mutu, dan video fasad fisik gerai Toko Azizah asli, kolom kanan memuat Testimoni Pelanggan Setia menggunakan Infinite Vertical Slider (`testimonials-6`) dengan avatar Radix UI.
+- **Panduan 3 Langkah Memesan Proporsional**: Tata letak grid 3 kartu langkah terdistribusi seimbang penuh tanpa bottleneck lebar, dengan padding dan margin presisi atas-bawah dan kiri-kanan.
+- **Mobile-first & Widescreen Desktop**: Responsif dari 320px (HP) hingga 1680px (layar desktop lebar), bottom navigation untuk menu operasional kasir.
+- **Format & Warna Status**: Format rupiah konsisten (`Rp 15.000`), status stok jelas (hijau = Tersedia, merah = Habis, kuning = Menipis) selalu disertai teks.
+- **Interactive Grid Background**: Canvas grid dinamis 21st.dev aktif di seluruh body background.
+- **Loading, error, dan empty state** tersedia di setiap halaman.
 
 ### 13.5 Daftar tugas
 
@@ -1029,9 +942,7 @@ apps/web/src/
 | F-07 | Restok dan riwayat pergerakan stok | P0 |
 | F-08 | Riwayat transaksi dan detail | P0 |
 | F-09 | Laporan pendapatan, filter periode, grafik | P0 |
-| F-10 | Profil usaha dan katalog publik (dengan SEO dasar dan meta tag share) | P0 |
-| F-11 | Halaman Panduan Memulai (tab Android dan iOS, gambar langkah) | P0 |
-| F-12 | Tur pertama kali + checklist mulai cepat + menu Bantuan | P1 |
+| F-10 | Profil usaha dan katalog publik (dengan inspirasi desain Belfoods) | P0 |
 | F-13 | Konfigurasi PWA (manifest, ikon, service worker, banner pasang) | P0 |
 | F-14 | Kelola pengguna (owner) | P0 |
 | F-15 | Halaman Insight (saran restok, produk terlaris) | P2 |
@@ -1552,7 +1463,7 @@ Titik kendali (checkpoint) yang disarankan:
 - [ ] Data produk asli (nama, harga, foto) sudah dimasukkan.
 - [ ] Akun owner dan minimal satu akun pegawai dibuat.
 - [ ] Link aplikasi dan QR code siap dibagikan.
-- [ ] Panduan Android dan iOS sudah diuji di HP nyata.
+- [ ] Tampilan responsif web (desktop lebar, tablet, HP Android dan iOS) sudah diuji di berbagai perangkat.
 - [ ] Skenario UAT-01 sampai UAT-08 sudah dicoba tim.
 - [ ] Backup database aktif.
 - [ ] Tim menyampaikan bahwa aplikasi adalah prototipe dan adopsinya opsional.

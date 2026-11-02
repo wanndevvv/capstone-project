@@ -1,0 +1,666 @@
+import React, { useState } from 'react';
+import { useTransactions } from '../context/useTransactions';
+import { useAuth } from '../context/useAuth';
+import { formatRupiah, formatTanggal } from '../utils/formatters';
+import { Card } from '../components/ui/Card';
+import { Badge } from '../components/ui/Badge';
+import { Button } from '../components/ui/Button';
+import { Modal } from '../components/ui/Modal';
+import { Input } from '../components/ui/Input';
+import {
+  Receipt,
+  Calendar,
+  ChevronRight,
+  Printer,
+  Edit3,
+  Trash2,
+  Plus,
+  Search,
+  AlertTriangle,
+  User,
+} from 'lucide-react';
+
+function generateManualTrxId() {
+  return `TRX-${Date.now().toString().slice(-8)}`;
+}
+
+function getIsoTimestamp() {
+  return new Date().toISOString();
+}
+
+/**
+ * Halaman Riwayat Transaksi Penjualan Frozen Food Azizah.
+ * Dilengkapi fitur CRUD Lengkap:
+ * - Read: Pencarian, filter metode bayar, dan rincian struk belanja
+ * - Update: Edit data transaksi kasir (metode bayar, uang diterima, kasir, status) jika salah pencet
+ * - Delete: Hapus transaksi aman dengan dialog konfirmasi pencegah salah pencet
+ * - Create: Tambah pencatatan transaksi manual jika ada transaksi luar sistem
+ */
+export function HistoryPage() {
+  const { transactions, updateTransaction, deleteTransaction, addTransaction } = useTransactions();
+  const { activeUser } = useAuth();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [methodFilter, setMethodFilter] = useState('ALL');
+  const [selectedTrx, setSelectedTrx] = useState(null);
+
+  // State untuk Update / Edit Transaksi
+  const [editingTrx, setEditingTrx] = useState(null);
+  const [editForm, setEditForm] = useState({
+    cashierName: '',
+    paymentMethod: 'TUNAI',
+    totalAmount: '',
+    cashGiven: '',
+    status: 'SUKSES',
+    note: '',
+  });
+
+  // State untuk Konfirmasi Hapus Transaksi (Mencegah Salah Pencet)
+  const [deletingTrx, setDeletingTrx] = useState(null);
+
+  // State untuk Tambah Transaksi Manual
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [addForm, setAddForm] = useState({
+    cashierName: activeUser?.name || 'Kasir',
+    itemName: 'Paket Frozen Food Campur',
+    totalAmount: '',
+    cashGiven: '',
+    paymentMethod: 'TUNAI',
+  });
+
+  // Filter transaksi
+  const filteredTransactions = transactions.filter((trx) => {
+    const matchSearch =
+      trx.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      trx.cashierName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      trx.items.some((i) => i.name.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    const matchMethod = methodFilter === 'ALL' || trx.paymentMethod === methodFilter;
+
+    return matchSearch && matchMethod;
+  });
+
+  // Handler Buka Edit Modal
+  const handleOpenEdit = (trx, e) => {
+    if (e) e.stopPropagation();
+    setEditingTrx(trx);
+    setEditForm({
+      cashierName: trx.cashierName || '',
+      paymentMethod: trx.paymentMethod || 'TUNAI',
+      totalAmount: String(trx.totalAmount || 0),
+      cashGiven: String(trx.cashGiven || trx.totalAmount || 0),
+      status: trx.status || 'SUKSES',
+      note: trx.note || '',
+    });
+  };
+
+  // Handler Simpan Perubahan Edit
+  const handleSaveEdit = (e) => {
+    e.preventDefault();
+    if (!editingTrx) return;
+
+    const numericTotal = Number(editForm.totalAmount) || 0;
+    const numericCash = Number(editForm.cashGiven) || 0;
+    const calculatedChange = Math.max(0, numericCash - numericTotal);
+
+    updateTransaction(editingTrx.id, {
+      cashierName: editForm.cashierName,
+      paymentMethod: editForm.paymentMethod,
+      totalAmount: numericTotal,
+      cashGiven: numericCash,
+      change: calculatedChange,
+      status: editForm.status,
+      note: editForm.note,
+    });
+
+    setEditingTrx(null);
+  };
+
+  // Handler Buka Konfirmasi Hapus
+  const handleOpenDeleteConfirm = (trx, e) => {
+    if (e) e.stopPropagation();
+    setDeletingTrx(trx);
+  };
+
+  // Handler Eksekusi Hapus Transaksi
+  const handleConfirmDelete = () => {
+    if (deletingTrx) {
+      deleteTransaction(deletingTrx.id);
+      if (selectedTrx?.id === deletingTrx.id) {
+        setSelectedTrx(null);
+      }
+      setDeletingTrx(null);
+    }
+  };
+
+  // Handler Tambah Transaksi Manual
+  const handleSaveManualTrx = (e) => {
+    e.preventDefault();
+    const numericTotal = Number(addForm.totalAmount) || 0;
+    const numericCash = Number(addForm.cashGiven) || 0;
+
+    if (numericTotal <= 0 || numericCash < numericTotal) {
+      alert('Nominal uang diterima harus sama dengan atau lebih besar dari total belanja!');
+      return;
+    }
+
+    const newTrx = {
+      id: generateManualTrxId(),
+      cashierName: addForm.cashierName || 'Kasir',
+      date: getIsoTimestamp(),
+      itemsCount: 1,
+      totalAmount: numericTotal,
+      paymentMethod: addForm.paymentMethod,
+      cashGiven: numericCash,
+      change: Math.max(0, numericCash - numericTotal),
+      status: 'SUKSES',
+      items: [
+        {
+          name: addForm.itemName || 'Pembelian Frozen Food',
+          qty: 1,
+          price: numericTotal,
+          subtotal: numericTotal,
+        },
+      ],
+    };
+
+    addTransaction(newTrx);
+    setIsAddModalOpen(false);
+    setAddForm({
+      cashierName: activeUser?.name || 'Kasir',
+      itemName: 'Paket Frozen Food Campur',
+      totalAmount: '',
+      cashGiven: '',
+      paymentMethod: 'TUNAI',
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Halaman Riwayat */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              Riwayat Transaksi Kasir
+            </h1>
+            <Badge variant="info">Manajemen Penjualan</Badge>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            Audit rekaman kasir, update data transaksi jika keliru, dan hapus dengan proteksi konfirmasi
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <Button
+            size="sm"
+            onClick={() => setIsAddModalOpen(true)}
+            icon={<Plus className="w-4 h-4" />}
+            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl"
+          >
+            Tambah Transaksi Manual
+          </Button>
+        </div>
+      </div>
+
+      {/* Bar Pencarian & Filter */}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div className="w-full sm:w-96">
+          <Input
+            placeholder="Cari ID transaksi (TRX-...), kasir, atau nama produk..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            icon={<Search className="w-4 h-4" />}
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          {['ALL', 'TUNAI', 'QRIS'].map((method) => (
+            <button
+              key={method}
+              type="button"
+              onClick={() => setMethodFilter(method)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                methodFilter === method
+                  ? 'bg-blue-600 text-white shadow-2xs'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {method === 'ALL' ? 'Semua Metode' : method}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Daftar Kartu Transaksi */}
+      <div className="space-y-3">
+        {filteredTransactions.length === 0 ? (
+          <Card className="p-12 text-center text-slate-400 text-xs">
+            <Receipt className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+            Tidak ada riwayat transaksi yang cocok dengan kriteria pencarian.
+          </Card>
+        ) : (
+          filteredTransactions.map((trx) => (
+            <Card
+              key={trx.id}
+              isInteractive
+              onClick={() => setSelectedTrx(trx)}
+              className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-blue-300 transition-all bg-white"
+            >
+              {/* Info Sisi Kiri */}
+              <div className="flex items-start gap-3.5">
+                <div className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+                  <Receipt className="w-5 h-5" />
+                </div>
+                <div className="space-y-1 text-left">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-slate-900">{trx.id}</span>
+                    <Badge variant={trx.paymentMethod === 'QRIS' ? 'info' : 'success'}>
+                      {trx.paymentMethod}
+                    </Badge>
+                    <Badge variant={trx.status === 'SUKSES' ? 'success' : 'danger'}>
+                      {trx.status}
+                    </Badge>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span className="flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5" />
+                      {formatTanggal(trx.date)}
+                    </span>
+                    <span>•</span>
+                    <span className="flex items-center gap-1 font-medium text-slate-700">
+                      <User className="w-3 h-3 text-slate-400" />
+                      {trx.cashierName}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-slate-600 line-clamp-1">
+                    {trx.items.map((i) => `${i.name} (${i.qty}x)`).join(', ')}
+                  </p>
+                </div>
+              </div>
+
+              {/* Info Sisi Kanan: Total, Uang Diterima & Tombol Aksi CRUD */}
+              <div className="flex items-center justify-between sm:justify-end gap-3 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                <div className="text-left sm:text-right">
+                  <div className="text-base font-extrabold text-slate-900">
+                    {formatRupiah(trx.totalAmount)}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Diterima: <span className="text-slate-600 font-semibold">{formatRupiah(trx.cashGiven)}</span>
+                  </div>
+                </div>
+
+                {/* Tombol Aksi CRUD (Edit, Hapus, Detail) */}
+                <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={(e) => handleOpenEdit(trx, e)}
+                    className="p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 border border-slate-200 transition-colors"
+                    title="Edit / Koreksi Transaksi"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => handleOpenDeleteConfirm(trx, e)}
+                    className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition-colors"
+                    title="Hapus Transaksi (Konfirmasi)"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTrx(trx)}
+                    className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+                    title="Lihat Struk Lengkap"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
+
+      {/* 1. MODAL DETAIL STRUK TRANSAKSI */}
+      <Modal
+        isOpen={Boolean(selectedTrx)}
+        onClose={() => setSelectedTrx(null)}
+        title="Rincian Struk Transaksi"
+        footer={
+          <div className="flex items-center justify-between w-full">
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<Printer className="w-4 h-4" />}
+                onClick={() => alert(`Struk ${selectedTrx?.id} siap dicetak.`)}
+              >
+                Cetak Struk
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<Edit3 className="w-4 h-4" />}
+                onClick={() => {
+                  const trx = selectedTrx;
+                  setSelectedTrx(null);
+                  handleOpenEdit(trx);
+                }}
+              >
+                Edit
+              </Button>
+            </div>
+            <Button size="sm" onClick={() => setSelectedTrx(null)}>
+              Tutup
+            </Button>
+          </div>
+        }
+      >
+        {selectedTrx && (
+          <div className="space-y-4 text-xs">
+            <div className="text-center pb-3 border-b border-dashed border-slate-200">
+              <h4 className="font-bold text-slate-900 text-sm">FROZEN FOOD AZIZAH</h4>
+              <p className="text-slate-500">Jl. Keramat RT 05, Lupak Dalam, Kapuas Kuala</p>
+              <div className="mt-2 font-mono text-[11px] text-slate-600">
+                {selectedTrx.id} • {formatTanggal(selectedTrx.date)}
+              </div>
+              <div className="text-[11px] text-slate-600 mt-0.5">
+                Kasir: <span className="font-semibold">{selectedTrx.cashierName}</span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="font-semibold text-slate-700">Rincian Item:</div>
+              <div className="divide-y divide-slate-100">
+                {selectedTrx.items.map((item, idx) => (
+                  <div key={idx} className="py-1.5 flex justify-between">
+                    <div>
+                      <div className="font-medium text-slate-800">{item.name}</div>
+                      <div className="text-slate-400 text-[11px]">
+                        {item.qty} × {formatRupiah(item.price)}
+                      </div>
+                    </div>
+                    <div className="font-semibold text-slate-900">
+                      {formatRupiah(item.subtotal || item.price * item.qty)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-dashed border-slate-200 space-y-1.5">
+              <div className="flex justify-between font-bold text-slate-900 text-sm">
+                <span>Total Belanja:</span>
+                <span>{formatRupiah(selectedTrx.totalAmount)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Metode Pembayaran:</span>
+                <span className="font-semibold">{selectedTrx.paymentMethod}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Uang Diterima:</span>
+                <span className="font-semibold">{formatRupiah(selectedTrx.cashGiven)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Kembalian:</span>
+                <span className="font-semibold text-emerald-600">{formatRupiah(selectedTrx.change)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Status Transaksi:</span>
+                <Badge variant={selectedTrx.status === 'SUKSES' ? 'success' : 'danger'}>
+                  {selectedTrx.status}
+                </Badge>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* 2. MODAL EDIT / UPDATE TRANSAKSI (Mencegah Salah Pencet) */}
+      <Modal
+        isOpen={Boolean(editingTrx)}
+        onClose={() => setEditingTrx(null)}
+        title="Edit / Koreksi Transaksi Kasir"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <Button variant="outline" size="sm" onClick={() => setEditingTrx(null)}>
+              Batal
+            </Button>
+            <Button size="sm" onClick={handleSaveEdit}>
+              Simpan Perubahan
+            </Button>
+          </div>
+        }
+      >
+        {editingTrx && (
+          <form onSubmit={handleSaveEdit} className="space-y-4 text-xs text-left">
+            <div className="p-3 bg-blue-50/60 rounded-xl border border-blue-200 text-blue-800 space-y-1">
+              <div className="font-bold">ID Transaksi: {editingTrx.id}</div>
+              <p className="text-[11px] text-blue-700">
+                Fitur ini membantu Anda memperbaiki kesalahan pencet pada nominal uang, metode bayar, atau status transaksi.
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-slate-700">Nama Kasir / Petugas</label>
+              <Input
+                value={editForm.cashierName}
+                onChange={(e) => setEditForm({ ...editForm, cashierName: e.target.value })}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">Metode Pembayaran</label>
+                <select
+                  value={editForm.paymentMethod}
+                  onChange={(e) => setEditForm({ ...editForm, paymentMethod: e.target.value })}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600"
+                >
+                  <option value="TUNAI">TUNAI (Cash)</option>
+                  <option value="QRIS">QRIS / Transfer</option>
+                  <option value="TRANSFER">Transfer Bank BCA</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">Status Transaksi</label>
+                <select
+                  value={editForm.status}
+                  onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600"
+                >
+                  <option value="SUKSES">SUKSES</option>
+                  <option value="BATAL (VOID)">BATAL (VOID)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">Total Belanja (Rp)</label>
+                <Input
+                  type="number"
+                  value={editForm.totalAmount}
+                  onChange={(e) => setEditForm({ ...editForm, totalAmount: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">
+                  Uang Diterima <span className="text-rose-600 font-bold">*Wajib Diisi</span>
+                </label>
+                <Input
+                  type="number"
+                  value={editForm.cashGiven}
+                  onChange={(e) => setEditForm({ ...editForm, cashGiven: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between items-center">
+              <span className="font-medium text-slate-600">Kalkulasi Kembalian:</span>
+              <span className="font-bold text-emerald-700 text-sm">
+                {formatRupiah(Math.max(0, (Number(editForm.cashGiven) || 0) - (Number(editForm.totalAmount) || 0)))}
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-slate-700">Catatan Transaksi / Pembeli</label>
+              <Input
+                placeholder="Contoh: Salah pencet nominal tunai saat input"
+                value={editForm.note}
+                onChange={(e) => setEditForm({ ...editForm, note: e.target.value })}
+              />
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* 3. MODAL KONFIRMASI HAPUS TRANSAKSI (Mencegah Salah Hapus / Delete) */}
+      <Modal
+        isOpen={Boolean(deletingTrx)}
+        onClose={() => setDeletingTrx(null)}
+        title="Konfirmasi Hapus Transaksi"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDeletingTrx(null)}
+            >
+              Batal (Jangan Hapus)
+            </Button>
+            <Button
+              size="sm"
+              className="bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl"
+              onClick={handleConfirmDelete}
+              icon={<Trash2 className="w-4 h-4" />}
+            >
+              Ya, Hapus Transaksi
+            </Button>
+          </div>
+        }
+      >
+        {deletingTrx && (
+          <div className="space-y-4 text-center py-2">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+              <AlertTriangle className="w-8 h-8" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-base font-bold text-slate-900">
+                Hapus Transaksi {deletingTrx.id}?
+              </h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+                Tindakan ini dibuat dengan proteksi konfirmasi untuk mencegah salah pencet. Transaksi senilai{' '}
+                <span className="font-bold text-slate-800">{formatRupiah(deletingTrx.totalAmount)}</span> akan dihapus dari riwayat penjualan.
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-left space-y-1 text-slate-600">
+              <div className="flex justify-between">
+                <span>Waktu Transaksi:</span>
+                <span className="font-medium text-slate-800">{formatTanggal(deletingTrx.date)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Kasir Petugas:</span>
+                <span className="font-medium text-slate-800">{deletingTrx.cashierName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Metode Pembayaran:</span>
+                <span className="font-semibold text-slate-800">{deletingTrx.paymentMethod}</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* 4. MODAL TAMBAH TRANSAKSI MANUAL */}
+      <Modal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        title="Catat Transaksi Manual Baru"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <Button variant="outline" size="sm" onClick={() => setIsAddModalOpen(false)}>
+              Batal
+            </Button>
+            <Button size="sm" onClick={handleSaveManualTrx}>
+              Simpan Transaksi
+            </Button>
+          </div>
+        }
+      >
+        <form onSubmit={handleSaveManualTrx} className="space-y-4 text-xs text-left">
+          <div className="space-y-1">
+            <label className="font-semibold text-slate-700">Nama Kasir / Petugas</label>
+            <Input
+              value={addForm.cashierName}
+              onChange={(e) => setAddForm({ ...addForm, cashierName: e.target.value })}
+              required
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="font-semibold text-slate-700">Deskripsi / Nama Produk Pembelian</label>
+            <Input
+              placeholder="Contoh: 2x Kanzler Nugget + 1x Sosis"
+              value={addForm.itemName}
+              onChange={(e) => setAddForm({ ...addForm, itemName: e.target.value })}
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="font-semibold text-slate-700">Total Belanja (Rp)</label>
+              <Input
+                type="number"
+                placeholder="Contoh: 75000"
+                value={addForm.totalAmount}
+                onChange={(e) => setAddForm({ ...addForm, totalAmount: e.target.value })}
+                required
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-slate-700">
+                Uang Diterima <span className="text-rose-600 font-bold">*Wajib Diisi</span>
+              </label>
+              <Input
+                type="number"
+                placeholder="Contoh: 100000"
+                value={addForm.cashGiven}
+                onChange={(e) => setAddForm({ ...addForm, cashGiven: e.target.value })}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="font-semibold text-slate-700">Metode Pembayaran</label>
+            <select
+              value={addForm.paymentMethod}
+              onChange={(e) => setAddForm({ ...addForm, paymentMethod: e.target.value })}
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600"
+            >
+              <option value="TUNAI">TUNAI (Cash)</option>
+              <option value="QRIS">QRIS / Transfer</option>
+              <option value="TRANSFER">Transfer Bank BCA</option>
+            </select>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
