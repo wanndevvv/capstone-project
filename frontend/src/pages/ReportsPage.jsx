@@ -1,427 +1,736 @@
-import React, { useState, useEffect } from 'react';
-import { MOCK_REVENUE_SUMMARY, MOCK_PRODUCTS } from '../data/mockData';
+import React, { useState, useEffect, useMemo } from 'react';
+import { MOCK_REVENUE_SUMMARY } from '../data/mockData';
 import { formatRupiah } from '../utils/formatters';
-import { exportToCsv } from '../utils/csvExport';
+import { exportToExcelTable } from '../utils/excelExport';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { Input } from '../components/ui/Input';
-import { Modal } from '../components/ui/Modal';
 import {
   TrendingUp,
   DollarSign,
   ShoppingCart,
-  AlertCircle,
-  ArrowUpRight,
   BarChart2,
   Calendar,
-  Download,
   Users,
-  UserPlus,
-  KeyRound,
+  Sparkles,
+  Cpu,
+  RefreshCw,
   CheckCircle2,
-  UserCheck,
+  FileSpreadsheet,
+  Database,
+  Filter,
+  RotateCcw,
+  CreditCard,
 } from 'lucide-react';
+import { useAuth } from '../context/useAuth';
+import { useTransactions } from '../context/useTransactions';
+import { fetchSalesTrendData } from '../services/dataScienceService';
+import { fetchAiTopProducts } from '../services/aiRecommendationService';
 
-const STAFF_STORAGE_KEY = 'frozen_food_azizah_staff_list';
+function isDateInRange(dateStr, periodFilter) {
+  if (periodFilter === 'all') return true;
+  const now = new Date();
+  const trxDate = new Date(dateStr);
 
-const DEFAULT_STAFF = [
-  {
-    id: 'usr-1',
-    name: 'Ibu Ratna Wati',
-    email: 'ratna.wati@frozenazizah.id',
-    role: 'owner',
-    badge: 'Owner',
-    status: 'ACTIVE',
-    createdAt: '2026-01-10',
-  },
-  {
-    id: 'usr-2',
-    name: 'Ahmad Hidayat',
-    email: 'kasir@frozenazizah.id',
-    role: 'staff',
-    badge: 'Kasir',
-    status: 'ACTIVE',
-    createdAt: '2026-03-15',
-  },
-];
+  if (periodFilter === 'today') {
+    return trxDate.toDateString() === now.toDateString();
+  }
+  if (periodFilter === 'yesterday') {
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    return trxDate.toDateString() === yesterday.toDateString();
+  }
+  if (periodFilter === 'week') {
+    const sevenDaysAgo = new Date(now);
+    sevenDaysAgo.setDate(now.getDate() - 7);
+    return trxDate >= sevenDaysAgo;
+  }
+  if (periodFilter === 'month') {
+    const thirtyDaysAgo = new Date(now);
+    thirtyDaysAgo.setDate(now.getDate() - 30);
+    return trxDate >= thirtyDaysAgo;
+  }
+  return true;
+}
 
 /**
  * Halaman Laporan Pendapatan & Bisnis Frozen Food Azizah (Khusus Owner).
- * Fitur:
- * - Ringkasan omset harian, mingguan, bulanan, margin laba, tren grafik 7 hari, dan produk terlaris
- * - Ekspor Laporan Bisnis ke format CSV (FR-RPT-07)
- * - Manajemen Akun Pegawai/Kasir oleh Owner: Tambah kasir, Ubah status aktif/nonaktif, Reset password (FR-AUTH-04)
+ *
+ * Fitur Utama:
+ * 1. Filter Dinamis Rekapitulasi Pendapatan:
+ *    - Filter Periode (Semua Waktu, Hari Ini, Kemarin, 7 Hari, 30 Hari)
+ *    - Filter Metode Pembayaran (Semua, Tunai, QRIS/Transfer)
+ *    - Filter Petugas Kasir (Semua Kasir atau Kasir Spesifik)
+ *
+ * 2. Ekspor Tunggal Excel (.xls) Resmi:
+ *    - Satu tombol ekspor di header dengan format tabel Excel berwarna, kop toko, dan border rapi.
+ *
+ * 3. Titik Integrasi Tim Lain:
+ *    - Tim Data Science (DS): Grafik tren penjualan deret waktu (Time-Series Forecaster).
+ *    - Tim Gen AI: Pemeringkatan produk terlaris dengan skor keyakinan & rekomendasi restok.
  */
 export function ReportsPage() {
-  const [period, setPeriod] = useState('today');
+  const { staffList, openStaffManagement } = useAuth();
+  const { transactions } = useTransactions();
 
-  // State Manajemen Pegawai oleh Owner (FR-AUTH-04)
-  const [staffList, setStaffList] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STAFF_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // Fallback
-    }
-    return DEFAULT_STAFF;
+  // =========================================================
+  // STATE FILTER REKAPITULASI PENDAPATAN
+  // =========================================================
+  const [periodFilter, setPeriodFilter] = useState('all'); // 'all' | 'today' | 'yesterday' | 'week' | 'month'
+  const [paymentFilter, setPaymentFilter] = useState('ALL'); // 'ALL' | 'TUNAI' | 'QRIS'
+  const [cashierFilter, setCashierFilter] = useState('ALL'); // 'ALL' | string (nama kasir)
+
+  // =========================================================
+  // STATE INTEGRASI TIM DATA SCIENCE (DS) - TREN PENJUALAN
+  // =========================================================
+  const [dsData, setDsData] = useState({
+    loading: false,
+    source: '',
+    modelName: '',
+    data: [],
+    forecastGrowth: 14.2,
+    accuracyRate: 94.8,
+  });
+
+  // Ambil data tren dari model Data Science saat periode berubah
+  useEffect(() => {
+    let isMounted = true;
+    const periodParam = periodFilter === 'today' ? 'today' : periodFilter === 'month' ? 'month' : 'week';
+
+    fetchSalesTrendData(periodParam)
+      .then((res) => {
+        if (!isMounted) return;
+        setDsData({
+          loading: false,
+          source: res.source,
+          modelName: res.modelName,
+          data: res.data || [],
+          forecastGrowth: res.forecastGrowth || 14.2,
+          accuracyRate: res.accuracyRate || 94.8,
+        });
+      })
+      .catch(() => {
+        if (isMounted) setDsData((prev) => ({ ...prev, loading: false }));
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [periodFilter]);
+
+  // =========================================================
+  // STATE INTEGRASI TIM GEN AI - PRODUK TERLARIS & INSIGHT
+  // =========================================================
+  const [aiData, setAiData] = useState({
+    loading: false,
+    source: '',
+    engineName: '',
+    products: [],
+    modelSummary: '',
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(staffList));
-    } catch {
-      // Fallback
+    let isMounted = true;
+
+    fetchAiTopProducts()
+      .then((res) => {
+        if (!isMounted) return;
+        setAiData({
+          loading: false,
+          source: res.source,
+          engineName: res.engineName,
+          products: res.products || [],
+          modelSummary: res.modelSummary || '',
+        });
+      })
+      .catch(() => {
+        if (isMounted) setAiData((prev) => ({ ...prev, loading: false }));
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // =========================================================
+  // KALKULASI REKAPITULASI PENDAPATAN TERFILTER
+  // =========================================================
+  const filteredRecapTransactions = useMemo(() => {
+    if (!transactions || transactions.length === 0) return [];
+
+    return transactions.filter((trx) => {
+      // 1. Filter Rentang Waktu
+      if (!isDateInRange(trx.date, periodFilter)) return false;
+
+      // 2. Filter Metode Pembayaran
+      if (paymentFilter !== 'ALL') {
+        const method = (trx.paymentMethod || 'TUNAI').toUpperCase();
+        if (paymentFilter === 'TUNAI' && method !== 'TUNAI') return false;
+        if (paymentFilter === 'QRIS' && method !== 'QRIS' && !method.includes('TRANSFER')) return false;
+      }
+
+      // 3. Filter Petugas Kasir
+      if (cashierFilter !== 'ALL') {
+        if (trx.cashierName !== cashierFilter) return false;
+      }
+
+      return true;
+    });
+  }, [transactions, periodFilter, paymentFilter, cashierFilter]);
+
+  // Kalkulasi Angka Rekapitulasi dari Transaksi Terfilter
+  const recapMetrics = useMemo(() => {
+    // Jika ada transaksi yang cocok dengan filter
+    if (filteredRecapTransactions.length > 0) {
+      const totalRevenue = filteredRecapTransactions.reduce(
+        (sum, t) => sum + (Number(t.totalAmount) || 0),
+        0
+      );
+      const totalOrders = filteredRecapTransactions.length;
+      const grossProfit = Math.round(totalRevenue * 0.263); // Rata-rata margin laba kotor 26.3%
+      const averageOrderValue = totalOrders > 0 ? Math.round(totalRevenue / totalOrders) : 0;
+
+      const cashRevenue = filteredRecapTransactions
+        .filter((t) => (t.paymentMethod || 'TUNAI').toUpperCase() === 'TUNAI')
+        .reduce((sum, t) => sum + (Number(t.totalAmount) || 0), 0);
+
+      const qrisRevenue = filteredRecapTransactions
+        .filter((t) => (t.paymentMethod || '').toUpperCase() !== 'TUNAI')
+        .reduce((sum, t) => sum + (Number(t.totalAmount) || 0), 0);
+
+      return {
+        totalRevenue,
+        totalOrders,
+        grossProfit,
+        averageOrderValue,
+        cashRevenue,
+        qrisRevenue,
+        hasData: true,
+      };
     }
-  }, [staffList]);
 
-  const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
-  const [isAddStaffOpen, setIsAddStaffOpen] = useState(false);
-  const [resetPwdSuccess, setResetPwdSuccess] = useState('');
-  const [newStaffForm, setNewStaffForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    role: 'staff',
-  });
+    // Jika filter disetel ke 'all' namun belum ada rekaman kasir, gunakan fallback default
+    if (periodFilter === 'all' && paymentFilter === 'ALL' && cashierFilter === 'ALL') {
+      return {
+        totalRevenue: MOCK_REVENUE_SUMMARY.monthlyRevenue,
+        totalOrders: MOCK_REVENUE_SUMMARY.monthlyOrders,
+        grossProfit: MOCK_REVENUE_SUMMARY.monthlyGrossProfit,
+        averageOrderValue: 52400,
+        cashRevenue: Math.round(MOCK_REVENUE_SUMMARY.monthlyRevenue * 0.65),
+        qrisRevenue: Math.round(MOCK_REVENUE_SUMMARY.monthlyRevenue * 0.35),
+        hasData: true,
+      };
+    }
 
-  // Data tiruan tren penjualan 7 hari terakhir
-  const weeklyTrends = [
-    { day: 'Sen', amount: 520000, height: '45%' },
-    { day: 'Sel', amount: 680000, height: '60%' },
-    { day: 'Rab', amount: 450000, height: '40%' },
-    { day: 'Kam', amount: 720000, height: '65%' },
-    { day: 'Jum', amount: 890000, height: '80%' },
-    { day: 'Sab', amount: 1150000, height: '100%' },
-    { day: 'Min', amount: 980000, height: '88%' },
-  ];
+    // Filter tidak menemukan kecocokan
+    return {
+      totalRevenue: 0,
+      totalOrders: 0,
+      grossProfit: 0,
+      averageOrderValue: 0,
+      cashRevenue: 0,
+      qrisRevenue: 0,
+      hasData: false,
+    };
+  }, [filteredRecapTransactions, periodFilter, paymentFilter, cashierFilter]);
 
-  // Ekspor Laporan ke CSV (FR-RPT-07)
-  const handleExportReportCsv = () => {
-    const reportData = [
-      {
-        kategori: 'Pendapatan Hari Ini',
-        nilai: formatRupiah(MOCK_REVENUE_SUMMARY.todayRevenue),
-        keterangan: `${MOCK_REVENUE_SUMMARY.todayOrders} transaksi tercatat`,
-      },
-      {
-        kategori: 'Omset Pekan Ini',
-        nilai: formatRupiah(MOCK_REVENUE_SUMMARY.weeklyRevenue),
-        keterangan: 'Akumulasi 7 hari operasional',
-      },
-      {
-        kategori: 'Omset Bulan Ini',
-        nilai: formatRupiah(MOCK_REVENUE_SUMMARY.monthlyRevenue),
-        keterangan: 'Target tercapai 84%',
-      },
-      {
-        kategori: 'Margin Keuntungan Rata-rata',
-        nilai: '26.3%',
-        keterangan: 'Laba kotor setelah HPP produk',
-      },
-      ...MOCK_PRODUCTS.slice(0, 5).map((p, i) => ({
-        kategori: `Produk Terlaris #${i + 1}`,
-        nilai: p.name,
-        keterangan: `${formatRupiah(p.price)} (${p.unit})`,
-      })),
+  // Handler Reset Filter Rekap
+  const handleResetFilters = () => {
+    setPeriodFilter('all');
+    setPaymentFilter('ALL');
+    setCashierFilter('ALL');
+  };
+
+  const isFilterActive = periodFilter !== 'all' || paymentFilter !== 'ALL' || cashierFilter !== 'ALL';
+
+  // Handler Sinkronkan Analisis
+  const handleRefreshAnalytics = () => {
+    setDsData((prev) => ({ ...prev, loading: true }));
+    setAiData((prev) => ({ ...prev, loading: true }));
+
+    const periodParam = periodFilter === 'today' ? 'today' : periodFilter === 'month' ? 'month' : 'week';
+    fetchSalesTrendData(periodParam).then((res) => {
+      setDsData({
+        loading: false,
+        source: res.source,
+        modelName: res.modelName,
+        data: res.data || [],
+        forecastGrowth: res.forecastGrowth,
+        accuracyRate: res.accuracyRate,
+      });
+    });
+
+    fetchAiTopProducts().then((res) => {
+      setAiData({
+        loading: false,
+        source: res.source,
+        engineName: res.engineName,
+        products: res.products || [],
+        modelSummary: res.modelSummary,
+      });
+    });
+  };
+
+  // Ekspor Tunggal Excel Berwarna (.xls) Sesuai Filter Aktif
+  const handleExportReportExcel = () => {
+    const periodLabel =
+      periodFilter === 'today'
+        ? 'Hari Ini'
+        : periodFilter === 'yesterday'
+        ? 'Kemarin'
+        : periodFilter === 'week'
+        ? '7 Hari Terakhir'
+        : periodFilter === 'month'
+        ? 'Bulan Ini (30 Hari)'
+        : 'Semua Periode';
+
+    const summaryCards = [
+      { label: 'Total Omset Terfilter', value: formatRupiah(recapMetrics.totalRevenue) },
+      { label: 'Total Volume Pesanan', value: `${recapMetrics.totalOrders} Transaksi` },
+      { label: 'Estimasi Laba Kotor', value: formatRupiah(recapMetrics.grossProfit) },
+      { label: 'Rata-rata Keranjang (AOV)', value: formatRupiah(recapMetrics.averageOrderValue) },
+      { label: 'Metode Pembayaran Tunai', value: formatRupiah(recapMetrics.cashRevenue) },
+      { label: 'Metode Pembayaran QRIS', value: formatRupiah(recapMetrics.qrisRevenue) },
     ];
 
     const columns = [
-      { key: 'kategori', label: 'Indikator Keuangan / Produk' },
-      { key: 'nilai', label: 'Nilai Ringkasan' },
-      { key: 'keterangan', label: 'Keterangan Tambahan' },
+      { key: 'rank', label: 'Peringkat', align: 'center', width: 60 },
+      { key: 'name', label: 'Nama Produk Frozen Food', align: 'left', width: 220 },
+      { key: 'unit', label: 'Kemasan Unit', align: 'left', width: 120 },
+      { key: 'price', label: 'Harga Jual', align: 'right', width: 110 },
+      { key: 'soldCount', label: 'Kuantitas Terjual', align: 'right', width: 110 },
+      { key: 'totalRevenue', label: 'Akumulasi Pendapatan', align: 'right', width: 130 },
+      { key: 'trendBadge', label: 'Status AI', align: 'center', isBadge: true, width: 120 },
+      { key: 'aiConfidence', label: 'Skor AI', align: 'center', width: 80 },
     ];
 
-    exportToCsv(
-      `laporan-omset-azizah-${period}-${new Date().toISOString().slice(0, 10)}.csv`,
-      reportData,
-      columns
-    );
+    const rows = aiData.products.map((p, idx) => ({
+      rank: `#${idx + 1}`,
+      name: p.name,
+      unit: p.unit,
+      price: formatRupiah(p.price),
+      soldCount: `${p.soldCount} unit`,
+      totalRevenue: formatRupiah(p.totalRevenue),
+      trendBadge: p.trendBadge,
+      aiConfidence: p.aiConfidence,
+    }));
+
+    exportToExcelTable({
+      filename: `laporan-rekap-pendapatan-azizah-${periodFilter}-${new Date().toISOString().slice(0, 10)}`,
+      title: 'LAPORAN REKAPITULASI OMSET & ANALISIS BISNIS',
+      subtitle: `Toko Frozen Food Azizah Lupak Dalam, Kapuas Kuala`,
+      metadata: [
+        { label: 'Filter Rentang Waktu', value: periodLabel },
+        { label: 'Filter Metode Bayar', value: paymentFilter === 'ALL' ? 'Semua Metode' : paymentFilter },
+        { label: 'Filter Kasir', value: cashierFilter === 'ALL' ? 'Semua Petugas Kasir' : cashierFilter },
+        { label: 'Forecasting Data Science', value: `${dsData.modelName} (Akurasi ${dsData.accuracyRate}%)` },
+      ],
+      summaryCards,
+      columns,
+      rows,
+      totals: {
+        totalRevenue: formatRupiah(recapMetrics.totalRevenue),
+      },
+    });
   };
 
-  // Handler Tambah Pegawai Baru
-  const handleAddStaffSubmit = (e) => {
-    e.preventDefault();
-    if (!newStaffForm.name || !newStaffForm.email) return;
-
-    const newStaff = {
-      id: `usr-${Date.now().toString().slice(-4)}`,
-      name: newStaffForm.name,
-      email: newStaffForm.email,
-      role: newStaffForm.role,
-      badge: newStaffForm.role === 'owner' ? 'Owner' : 'Kasir',
-      status: 'ACTIVE',
-      createdAt: new Date().toISOString().slice(0, 10),
-    };
-
-    setStaffList((prev) => [...prev, newStaff]);
-    setNewStaffForm({ name: '', email: '', password: '', role: 'staff' });
-    setIsAddStaffOpen(false);
-  };
-
-  // Handler Toggle Status Pegawai (Aktif / Nonaktif)
-  const handleToggleStaffStatus = (id) => {
-    setStaffList((prev) =>
-      prev.map((s) => {
-        if (s.id === id) {
-          const newStatus = s.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-          return { ...s, status: newStatus };
-        }
-        return s;
-      })
-    );
-  };
-
-  // Handler Reset Password Pegawai (FR-AUTH-04)
-  const handleResetPassword = (staff) => {
-    setResetPwdSuccess(`Password akun ${staff.name} berhasil di-reset ke default: "kasir123"`);
-    setTimeout(() => setResetPwdSuccess(''), 4000);
-  };
+  // Daftar nama kasir unik untuk filter dropdown
+  const uniqueCashiers = useMemo(() => {
+    const fromStaff = staffList.map((s) => s.name);
+    const fromTrx = transactions?.map((t) => t.cashierName).filter(Boolean) || [];
+    return Array.from(new Set([...fromStaff, ...fromTrx]));
+  }, [staffList, transactions]);
 
   return (
     <div className="space-y-6">
-      {/* Header Halaman */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+      {/* Header Halaman Utama */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white dark:text-white tracking-tight">
               Laporan Pendapatan & Bisnis
             </h1>
             <Badge variant="info">Khusus Owner</Badge>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200/80 dark:border-emerald-900/60">
+              <Database className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Penyimpanan Lokal Aktif (Data Aman Saat Refresh)</span>
+            </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Pantau arus kas penjualan toko, tren pendapatan mingguan, dan margin keuntungan
+            Pantau arus kas penjualan toko, filter rekap omset multi-dimensi, dan peramalan Data Science
           </p>
         </div>
 
-        {/* Tombol Aksi Owner: Kelola Pegawai & Ekspor CSV */}
+        {/* Tombol Aksi Header: Kelola Kasir, Sinkronkan, dan SATU Tombol Ekspor Excel */}
         <div className="flex items-center gap-2.5 flex-wrap">
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setIsStaffModalOpen(true)}
-            icon={<Users className="w-4 h-4" />}
-            className="border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold rounded-xl"
+            onClick={openStaffManagement}
+            icon={<Users className="w-4 h-4 text-blue-600" />}
+            className="border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold rounded-xl text-xs"
+            title="Kelola kasir, tambah akun, ganti username, dan reset kata sandi"
           >
-            Kelola Pegawai ({staffList.length})
+            Kelola Kasir ({staffList.length})
           </Button>
 
           <Button
             size="sm"
             variant="outline"
-            onClick={handleExportReportCsv}
-            icon={<Download className="w-4 h-4" />}
-            className="border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold rounded-xl"
+            onClick={handleRefreshAnalytics}
+            icon={<RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${dsData.loading || aiData.loading ? 'animate-spin' : ''}`} />}
+            className="border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold rounded-xl text-xs"
+            title="Hitung ulang kalkulasi omset & sinkronkan model AI terbaru. Data transaksi toko tetap aman dan tidak terhapus."
           >
-            Ekspor Laporan (CSV)
+            Sinkronkan Analisis
           </Button>
 
-          {/* Filter Periode */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80">
-            <button
-              type="button"
-              onClick={() => setPeriod('today')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                period === 'today'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Hari Ini
-            </button>
-            <button
-              type="button"
-              onClick={() => setPeriod('week')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                period === 'week'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              7 Hari
-            </button>
-            <button
-              type="button"
-              onClick={() => setPeriod('month')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                period === 'month'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Bulan Ini
-            </button>
-          </div>
+          {/* SATU TOMBOL EKSPOR RESMI (EXCEL TABEL BERWARNA) */}
+          <Button
+            size="sm"
+            onClick={handleExportReportExcel}
+            icon={<FileSpreadsheet className="w-4 h-4 text-white" />}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs shadow-xs"
+            title="Unduh laporan lengkap dalam format Excel tabel berwarna, kop resmi, dan ringkasan metrik"
+          >
+            Ekspor Excel (.xls)
+          </Button>
         </div>
       </div>
 
-      {/* Pesan Sukses Reset Password jika ada */}
-      {resetPwdSuccess && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{resetPwdSuccess}</span>
-        </div>
-      )}
+      {/* ========================================================= */}
+      {/* PANEL FILTER REKAPITULASI PENDAPATAN (Bukan Jadi Satu)    */}
+      {/* ========================================================= */}
+      <Card className="p-4 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-blue-600" />
+            <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+              Filter Rekapitulasi Pendapatan
+            </span>
+            <span className="text-[11px] text-slate-400 dark:text-slate-500">
+              (Sesuaikan omset berdasarkan waktu, metode bayar, dan kasir)
+            </span>
+          </div>
 
-      {/* Grid Metrik Utama (4 Kolom di Layar Lebar) */}
+          {isFilterActive && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset Semua Filter</span>
+            </button>
+          )}
+        </div>
+
+        {/* Baris Filter Kontrol (Dropdown Kompak agar Rapi & Responsif) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {/* 1. Filter Rentang Hari / Waktu */}
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              Rentang Hari / Waktu
+            </label>
+            <div className="relative">
+              <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                value={periodFilter}
+                onChange={(e) => setPeriodFilter(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700/80 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium transition-colors cursor-pointer"
+              >
+                <option value="all">Semua Waktu Transaksi</option>
+                <option value="today">Hari Ini</option>
+                <option value="yesterday">Kemarin</option>
+                <option value="week">7 Hari Terakhir</option>
+                <option value="month">30 Hari Terakhir (Bulan Ini)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* 2. Filter Metode Pembayaran */}
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              Metode Pembayaran
+            </label>
+            <div className="relative">
+              <CreditCard className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                value={paymentFilter}
+                onChange={(e) => setPaymentFilter(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700/80 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium transition-colors cursor-pointer"
+              >
+                <option value="ALL">Semua Metode Pembayaran</option>
+                <option value="TUNAI">Tunai (Cash Fisik)</option>
+                <option value="QRIS">QRIS & Transfer Bank</option>
+              </select>
+            </div>
+          </div>
+
+          {/* 3. Filter Petugas Kasir */}
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              Petugas Kasir
+            </label>
+            <div className="relative">
+              <Users className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                value={cashierFilter}
+                onChange={(e) => setCashierFilter(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700/80 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium transition-colors cursor-pointer"
+              >
+                <option value="ALL">Semua Petugas Kasir</option>
+                {uniqueCashiers.map((cName) => (
+                  <option key={cName} value={cName}>
+                    {cName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Ringkasan Filter Aktif */}
+        <div className="pt-1 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-slate-700">Filter Aktif:</span>
+            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 dark:text-slate-200 font-medium">
+              {periodFilter === 'all'
+                ? 'Semua Waktu'
+                : periodFilter === 'today'
+                ? 'Hari Ini'
+                : periodFilter === 'yesterday'
+                ? 'Kemarin'
+                : periodFilter === 'week'
+                ? '7 Hari Terakhir'
+                : '30 Hari'}
+            </span>
+            <span>•</span>
+            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium">
+              {paymentFilter === 'ALL' ? 'Semua Pembayaran' : paymentFilter}
+            </span>
+            <span>•</span>
+            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium">
+              {cashierFilter === 'ALL' ? 'Semua Kasir' : cashierFilter}
+            </span>
+          </div>
+
+          <span className="font-semibold text-blue-600">
+            Ditemukan {recapMetrics.totalOrders} transaksi yang cocok
+          </span>
+        </div>
+      </Card>
+
+      {/* Grid 4 Kartu Metrik Rekapitulasi Pendapatan Terfilter */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-5 border-slate-200 bg-white">
+        {/* Kartu 1: Total Omset */}
+        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-3">
             <span className="text-xs font-semibold uppercase tracking-wider">
-              {period === 'today'
-                ? 'Pendapatan Hari Ini'
-                : period === 'week'
-                ? 'Pendapatan Pekan Ini'
-                : 'Pendapatan Bulan Ini'}
+              Total Omset Terfilter
             </span>
-            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">
+            <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
               <DollarSign className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
-            {period === 'today'
-              ? formatRupiah(MOCK_REVENUE_SUMMARY.todayRevenue)
-              : period === 'week'
-              ? formatRupiah(MOCK_REVENUE_SUMMARY.weeklyRevenue)
-              : formatRupiah(MOCK_REVENUE_SUMMARY.monthlyRevenue)}
+          <div className="text-2xl font-bold text-slate-900 dark:text-white">
+            {formatRupiah(recapMetrics.totalRevenue)}
           </div>
-          <div className="text-xs text-slate-500 mt-2.5 flex items-center gap-1.5">
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-            <span className="font-semibold text-emerald-600">+14.2%</span> vs periode lalu
+          <div className="text-xs text-slate-500 mt-2.5 flex items-center justify-between">
+            <span>Tunai: <strong className="text-emerald-700">{formatRupiah(recapMetrics.cashRevenue)}</strong></span>
+            <span>QRIS: <strong className="text-blue-700">{formatRupiah(recapMetrics.qrisRevenue)}</strong></span>
           </div>
         </Card>
 
-        <Card className="p-5 border-slate-200 bg-white">
+        {/* Kartu 2: Total Pesanan */}
+        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider">Total Transaksi</span>
-            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600">
+            <span className="text-xs font-semibold uppercase tracking-wider">
+              Total Volume Pesanan
+            </span>
+            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
               <ShoppingCart className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
-            {period === 'today'
-              ? `${MOCK_REVENUE_SUMMARY.todayOrders} Pesanan`
-              : period === 'week'
-              ? `${MOCK_REVENUE_SUMMARY.weeklyOrders} Pesanan`
-              : `${MOCK_REVENUE_SUMMARY.monthlyOrders} Pesanan`}
+          <div className="text-2xl font-bold text-slate-900 dark:text-white">
+            {recapMetrics.totalOrders} Pesanan
           </div>
           <div className="text-xs text-slate-500 mt-2.5">
-            Rata-rata keranjang: <span className="font-semibold text-slate-800">Rp 52.400</span>
+            Rata-rata keranjang: <span className="font-semibold text-slate-800">{formatRupiah(recapMetrics.averageOrderValue)}</span>
           </div>
         </Card>
 
-        <Card className="p-5 border-slate-200 bg-white">
+        {/* Kartu 3: Estimasi Laba Kotor */}
+        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider">Estimasi Laba Kotor</span>
-            <div className="p-2.5 rounded-xl bg-purple-50 text-purple-600">
+            <span className="text-xs font-semibold uppercase tracking-wider">
+              Estimasi Laba Kotor
+            </span>
+            <div className="p-2.5 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400">
               <TrendingUp className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
-            {period === 'today'
-              ? formatRupiah(MOCK_REVENUE_SUMMARY.todayGrossProfit)
-              : period === 'week'
-              ? formatRupiah(MOCK_REVENUE_SUMMARY.weeklyGrossProfit)
-              : formatRupiah(MOCK_REVENUE_SUMMARY.monthlyGrossProfit)}
+          <div className="text-2xl font-bold text-slate-900 dark:text-white">
+            {formatRupiah(recapMetrics.grossProfit)}
           </div>
           <div className="text-xs text-slate-500 mt-2.5">
             Margin keuntungan rata-rata: <span className="font-semibold text-emerald-600">26.3%</span>
           </div>
         </Card>
 
-        <Card className="p-5 border-slate-200 bg-white">
+        {/* Kartu 4: Proyeksi Pertumbuhan DS */}
+        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider">Peringatan Stok</span>
-            <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600">
-              <AlertCircle className="w-5 h-5" />
+            <span className="text-xs font-semibold uppercase tracking-wider">
+              Forecasting Model DS
+            </span>
+            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
+              <Cpu className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
-            {MOCK_REVENUE_SUMMARY.lowStockCount + MOCK_REVENUE_SUMMARY.outOfStockCount} SKU Kritis
+          <div className="text-2xl font-bold text-slate-900 dark:text-white">
+            +{dsData.forecastGrowth}%
           </div>
-          <div className="text-xs text-amber-600 font-semibold mt-2.5">
-            {MOCK_REVENUE_SUMMARY.outOfStockCount} habis, {MOCK_REVENUE_SUMMARY.lowStockCount} perlu restok
+          <div className="text-xs text-emerald-600 font-semibold mt-2.5 flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Akurasi Model Time-Series: {dsData.accuracyRate}%</span>
           </div>
         </Card>
       </div>
 
-      {/* Grafik Batang Penjualan Mingguan & Produk Terlaris */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-        {/* Kolom Kiri: Tren Penjualan Harian */}
-        <div className="md:col-span-7 lg:col-span-7">
-          <Card className="p-6 border-slate-200 bg-white space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      {/* Grid Grafik Batang Penjualan (Data Science) & Produk Terlaris (Gen AI) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* ========================================================= */}
+        {/* KOLOM KIRI: TREN PENJUALAN - INTEGRASI TIM DATA SCIENCE   */}
+        {/* ========================================================= */}
+        <div className="lg:col-span-7">
+          <Card className="p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <BarChart2 className="w-5 h-5 text-blue-600" />
-                  Tren Penjualan 7 Hari Terakhir
-                </h3>
-                <p className="text-xs text-slate-500">Volume transaksi harian gerai toko di Kapuas Kuala, Kalteng</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <BarChart2 className="w-5 h-5 text-blue-600" />
+                    Tren Penjualan Toko
+                  </h3>
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                    <Cpu className="w-3 h-3 text-blue-600" />
+                    Model Data Science
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Analisis pergerakan volume transaksi harian di gerai Lupak Dalam, Kapuas Kuala
+                </p>
               </div>
-              <span className="text-xs text-slate-400 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5" />
-                Oktober 2026
+
+              <div className="text-right text-[11px] text-slate-500 flex items-center gap-1.5 shrink-0">
+                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                <span>Akurasi Model: </span>
+                <span className="font-bold text-emerald-600">{dsData.accuracyRate}%</span>
+              </div>
+            </div>
+
+            {/* Note status integrasi Data Science */}
+            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+              <div className="flex items-center gap-1.5 truncate">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className="truncate">Sumber: <strong className="text-slate-800">{dsData.modelName || 'Forecasting DS API'}</strong></span>
+              </div>
+              <span className="text-[10px] text-blue-600 font-mono font-semibold shrink-0">
+                {dsData.source === 'LIVE_DATA_SCIENCE_API' ? '● LIVE API DS' : '● SIMULASI MODEL DS'}
               </span>
             </div>
 
             {/* Visual Bar Chart */}
-            <div className="h-56 pt-6 flex items-end justify-between gap-3 px-2">
-              {weeklyTrends.map((bar, idx) => (
+            <div className="h-60 pt-6 flex items-end justify-between gap-2 sm:gap-3 px-2">
+              {dsData.data.map((bar, idx) => (
                 <div key={idx} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                  <span className="text-[10px] font-semibold text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="text-[10px] font-semibold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity">
                     {formatRupiah(bar.amount)}
                   </span>
                   <div
-                    className="w-full max-w-10 bg-blue-100 group-hover:bg-blue-600 rounded-t-xl transition-all duration-300 relative"
+                    className="w-full max-w-10 bg-blue-100 dark:bg-blue-950/80 group-hover:bg-blue-600 dark:group-hover:bg-blue-500 rounded-t-xl transition-all duration-300 relative shadow-2xs"
                     style={{ height: bar.height }}
                   />
-                  <span className="text-xs font-semibold text-slate-700">{bar.day}</span>
+                  <span className="text-xs font-semibold text-slate-700 whitespace-nowrap">{bar.day}</span>
                 </div>
               ))}
             </div>
           </Card>
         </div>
 
-        {/* Kolom Kanan: Produk Terlaris */}
-        <div className="md:col-span-5 lg:col-span-5">
-          <Card className="p-6 border-slate-200 bg-white space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        {/* ========================================================= */}
+        {/* KOLOM KANAN: PRODUK TERLARIS - INTEGRASI TIM GEN AI       */}
+        {/* ========================================================= */}
+        <div className="lg:col-span-5">
+          <Card className="p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Produk Terlaris</h3>
-                <p className="text-xs text-slate-500">Berdasarkan frekuensi transaksi</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    Produk Terlaris
+                  </h3>
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
+                    <Sparkles className="w-3 h-3 text-purple-600" />
+                    Model Rekomendasi AI
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Pemeringkatan otomatis berbasis pola pembelian pelanggan
+                </p>
               </div>
-              <span className="text-xs text-blue-600 font-semibold flex items-center gap-1">
-                Lihat Semua <ArrowUpRight className="w-3.5 h-3.5" />
+
+              <span className="text-[10px] text-purple-700 font-mono font-semibold shrink-0">
+                {aiData.source === 'LIVE_GEN_AI_API' ? '● LIVE AI API' : '● SIMULASI GEN AI'}
               </span>
             </div>
 
+            {/* Banner Ringkasan Insight AI */}
+            {aiData.modelSummary && (
+              <div className="p-3 rounded-2xl bg-purple-50/70 dark:bg-purple-950/40 border border-purple-100 dark:border-purple-900/50 text-xs text-purple-900 dark:text-purple-200 flex items-start gap-2">
+                <Sparkles className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  <strong className="font-semibold">Insight AI:</strong> {aiData.modelSummary}
+                </p>
+              </div>
+            )}
+
+            {/* List Produk Terlaris Berbasis AI */}
             <div className="divide-y divide-slate-100">
-              {MOCK_PRODUCTS.slice(0, 4).map((product, idx) => (
-                <div key={product.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">
-                      #{idx + 1}
-                    </span>
-                    <div>
-                      <h4 className="text-xs font-semibold text-slate-900 line-clamp-1">
-                        {product.name}
-                      </h4>
-                      <p className="text-[11px] text-slate-500">
-                        {formatRupiah(product.price)} • {product.unit}
-                      </p>
+              {aiData.products.map((item) => (
+                <div key={item.id} className="py-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-black flex items-center justify-center shrink-0">
+                        #{item.rank}
+                      </span>
+                      <div className="min-w-0">
+                        <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          {item.name}
+                        </h4>
+                        <div className="text-[11px] text-slate-500">
+                          {formatRupiah(item.price)} • {item.unit}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                        {item.soldCount} Terjual
+                      </span>
+                      <span className="text-[10px] text-emerald-600 font-semibold">
+                        {formatRupiah(item.totalRevenue)}
+                      </span>
                     </div>
                   </div>
 
-                  <div className="text-right shrink-0">
-                    <div className="text-xs font-bold text-slate-900">
-                      {32 - idx * 6} Terjual
-                    </div>
-                    <div className="text-[10px] text-emerald-600 font-medium">
-                      {formatRupiah(product.price * (32 - idx * 6))}
-                    </div>
+                  {/* AI Metadata: Confidence & Insight */}
+                  <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
+                    <span className="text-slate-500 italic truncate">
+                      "{item.aiInsight}"
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-purple-700 shrink-0 bg-purple-50 px-2 py-0.5 rounded-full text-[10px] border border-purple-100">
+                      {item.trendBadge} • {item.aiConfidence}
+                    </span>
                   </div>
                 </div>
               ))}
@@ -429,138 +738,6 @@ export function ReportsPage() {
           </Card>
         </div>
       </div>
-
-      {/* Modal Manajemen Pegawai / Kasir Toko (FR-AUTH-04) */}
-      <Modal
-        isOpen={isStaffModalOpen}
-        onClose={() => setIsStaffModalOpen(false)}
-        title="Kelola Akun Pegawai & Kasir Toko"
-      >
-        <div className="space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-            <div>
-              <div className="text-xs font-bold text-slate-900">Daftar Akun Petugas</div>
-              <p className="text-[11px] text-slate-500">Owner berhak menambah kasir baru, reset sandi, atau nonaktifkan akses</p>
-            </div>
-            <Button
-              size="sm"
-              onClick={() => setIsAddStaffOpen(true)}
-              icon={<UserPlus className="w-4 h-4" />}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-xs"
-            >
-              Tambah Kasir
-            </Button>
-          </div>
-
-          {/* Tabel / List Akun Pegawai */}
-          <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-            {staffList.map((st) => (
-              <div
-                key={st.id}
-                className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 text-xs"
-              >
-                <div className="flex items-center gap-3">
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-white shrink-0 ${
-                    st.role === 'owner' ? 'bg-blue-600' : 'bg-slate-700'
-                  }`}>
-                    {st.name.charAt(0)}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900">{st.name}</span>
-                      <Badge variant={st.role === 'owner' ? 'info' : 'secondary'}>
-                        {st.badge}
-                      </Badge>
-                      <Badge variant={st.status === 'ACTIVE' ? 'success' : 'danger'}>
-                        {st.status === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}
-                      </Badge>
-                    </div>
-                    <div className="text-slate-500 text-[11px] mt-0.5">{st.email}</div>
-                  </div>
-                </div>
-
-                {st.role !== 'owner' && (
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleResetPassword(st)}
-                      icon={<KeyRound className="w-3.5 h-3.5 text-slate-500" />}
-                      className="px-2.5 py-1 text-[11px] rounded-lg"
-                      title="Reset kata sandi akun kasir ke default"
-                    >
-                      Reset Sandi
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleToggleStaffStatus(st.id)}
-                      className={`px-2.5 py-1 text-[11px] rounded-lg font-semibold ${
-                        st.status === 'ACTIVE'
-                          ? 'text-rose-600 border-rose-200 hover:bg-rose-50'
-                          : 'text-emerald-600 border-emerald-200 hover:bg-emerald-50'
-                      }`}
-                    >
-                      {st.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan'}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="pt-2 flex justify-end">
-            <Button variant="secondary" onClick={() => setIsStaffModalOpen(false)}>
-              Tutup
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Modal Tambah Kasir Baru */}
-      <Modal
-        isOpen={isAddStaffOpen}
-        onClose={() => setIsAddStaffOpen(false)}
-        title="Tambah Akun Kasir Baru"
-      >
-        <form onSubmit={handleAddStaffSubmit} className="space-y-4">
-          <Input
-            label="Nama Lengkap Kasir"
-            placeholder="Contoh: Siti Fatimah"
-            value={newStaffForm.name}
-            onChange={(e) => setNewStaffForm({ ...newStaffForm, name: e.target.value })}
-            required
-          />
-
-          <Input
-            label="Email / Username Login"
-            type="email"
-            placeholder="Contoh: fatimah@frozenazizah.id"
-            value={newStaffForm.email}
-            onChange={(e) => setNewStaffForm({ ...newStaffForm, email: e.target.value })}
-            required
-          />
-
-          <Input
-            label="Kata Sandi Akun"
-            type="password"
-            placeholder="Minimal 6 karakter"
-            value={newStaffForm.password}
-            onChange={(e) => setNewStaffForm({ ...newStaffForm, password: e.target.value })}
-            helperText="Kasir akan menggunakan email dan password ini untuk masuk ke modul kasir."
-            required
-          />
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <Button variant="secondary" type="button" onClick={() => setIsAddStaffOpen(false)}>
-              Batal
-            </Button>
-            <Button type="submit" icon={<UserCheck className="w-4 h-4" />}>
-              Simpan Kasir
-            </Button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }

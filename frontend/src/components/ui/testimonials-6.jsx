@@ -69,13 +69,14 @@ const secondColumn = TESTIMONIALS.slice(3, 6);
 
 /**
  * Kartu testimoni individual dengan avatar, kutipan, dan identitas pemberi ulasan.
+ * Mendukung Mode Gelap (Dark Mode).
  */
 export function TestimonialsCard({ testimonial, className, ...props }) {
   const { quote, image, name, role, company, rating = 5 } = testimonial;
   return (
     <figure
       className={cn(
-        'w-full rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition-all hover:border-blue-300 hover:shadow-md text-left',
+        'w-full rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-5 shadow-xs transition-all hover:border-blue-300 dark:hover:border-blue-500 hover:shadow-md text-left',
         className
       )}
       {...props}
@@ -85,19 +86,19 @@ export function TestimonialsCard({ testimonial, className, ...props }) {
           <Star key={i} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
         ))}
       </div>
-      <blockquote className="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal">
+      <blockquote className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed font-normal">
         "{quote}"
       </blockquote>
-      <figcaption className="mt-4 flex items-center gap-3 pt-3 border-t border-slate-100">
-        <Avatar className="size-9 rounded-full ring-2 ring-slate-100">
+      <figcaption className="mt-4 flex items-center gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <Avatar className="size-9 rounded-full ring-2 ring-slate-100 dark:ring-slate-800">
           <AvatarImage alt={`${name}'s photo`} src={image} />
-          <AvatarFallback>{name.charAt(0)}</AvatarFallback>
+          <AvatarFallback className="dark:bg-slate-800 dark:text-slate-200">{name.charAt(0)}</AvatarFallback>
         </Avatar>
         <div className="flex flex-col">
-          <cite className="font-bold not-italic text-xs text-slate-900">
+          <cite className="font-bold not-italic text-xs text-slate-900 dark:text-slate-100">
             {name}
           </cite>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
             {role} {company && `• ${company}`}
           </span>
         </div>
@@ -150,4 +151,3 @@ export function TestimonialsSection({ className }) {
 }
 
 export default TestimonialsSection;
-

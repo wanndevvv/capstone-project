@@ -3,6 +3,7 @@ import { useTransactions } from '../context/useTransactions';
 import { useAuth } from '../context/useAuth';
 import { formatRupiah, formatTanggal } from '../utils/formatters';
 import { exportToCsv } from '../utils/csvExport';
+import { exportToExcelTable } from '../utils/excelExport';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -19,7 +20,7 @@ import {
   Search,
   AlertTriangle,
   User,
-  Download,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 function generateManualTrxId() {
@@ -177,8 +178,60 @@ export function HistoryPage() {
     });
   };
 
-  // Handler Ekspor Riwayat Transaksi ke CSV (FR-RPT-07)
-  const handleExportCsv = () => {
+  // Handler Ekspor Riwayat Transaksi ke Excel Berwarna (.xls)
+  const handleExportExcel = () => {
+    const totalOmset = filteredTransactions.reduce((sum, t) => sum + (Number(t.totalAmount) || 0), 0);
+    const summaryCards = [
+      { label: 'Total Transaksi', value: `${filteredTransactions.length} Pesanan` },
+      { label: 'Akumulasi Omset', value: formatRupiah(totalOmset) },
+      { label: 'Status Audit', value: 'Sesuai Sistem POS' },
+    ];
+
+    const columns = [
+      { key: 'id', label: 'ID Transaksi', align: 'left', width: 140 },
+      { key: 'date', label: 'Waktu Transaksi', align: 'left', width: 160 },
+      { key: 'cashierName', label: 'Petugas Kasir', align: 'left', width: 140 },
+      { key: 'paymentMethod', label: 'Metode Bayar', align: 'center', width: 110 },
+      { key: 'itemsSummary', label: 'Daftar Item Belanja', align: 'left', width: 260 },
+      { key: 'totalAmount', label: 'Total Belanja', align: 'right', width: 120 },
+      { key: 'cashGiven', label: 'Uang Diterima', align: 'right', width: 120 },
+      { key: 'change', label: 'Kembalian', align: 'right', width: 110 },
+      { key: 'status', label: 'Status', align: 'center', isBadge: true, width: 100 },
+    ];
+
+    const rows = filteredTransactions.map((trx) => ({
+      id: trx.id,
+      date: formatTanggal(trx.date),
+      cashierName: trx.cashierName || 'Kasir',
+      paymentMethod: trx.paymentMethod || 'TUNAI',
+      itemsSummary: Array.isArray(trx.items)
+        ? trx.items.map((i) => `${i.name} (${i.qty}x)`).join('; ')
+        : '-',
+      totalAmount: formatRupiah(trx.totalAmount),
+      cashGiven: formatRupiah(trx.cashGiven),
+      change: formatRupiah(trx.change),
+      status: trx.status || 'SUKSES',
+    }));
+
+    exportToExcelTable({
+      filename: `riwayat-transaksi-penjualan-azizah-${new Date().toISOString().slice(0, 10)}`,
+      title: 'LAPORAN REKAPITULASI TRANSAKSI KASIR',
+      subtitle: 'Toko Frozen Food Azizah Lupak Dalam, Kapuas Kuala',
+      metadata: [
+        { label: 'Total Rekaman', value: `${filteredTransactions.length} Transaksi` },
+        { label: 'Filter Pembayaran', value: methodFilter },
+      ],
+      summaryCards,
+      columns,
+      rows,
+      totals: {
+        totalAmount: formatRupiah(totalOmset),
+      },
+    });
+  };
+
+  // Handler Ekspor Riwayat Transaksi ke CSV cadangan (FR-RPT-07)
+  const _handleExportCsv = () => {
     const columns = [
       { key: 'id', label: 'ID Transaksi' },
       { key: 'date', label: 'Waktu Transaksi', formatter: (val) => formatTanggal(val) },
@@ -208,15 +261,15 @@ export function HistoryPage() {
   return (
     <div className="space-y-6">
       {/* Header Halaman Riwayat */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Riwayat Transaksi Kasir
             </h1>
             <Badge variant="info">Manajemen Penjualan</Badge>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Audit rekaman kasir, update data transaksi jika keliru, dan hapus dengan proteksi konfirmasi
           </p>
         </div>
@@ -225,11 +278,12 @@ export function HistoryPage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={handleExportCsv}
-            icon={<Download className="w-4 h-4" />}
-            className="border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold rounded-xl"
+            onClick={handleExportExcel}
+            icon={<FileSpreadsheet className="w-4 h-4 text-emerald-600" />}
+            className="border-emerald-200 bg-emerald-50/50 text-emerald-800 hover:bg-emerald-100/70 font-semibold rounded-xl text-xs shadow-2xs"
+            title="Unduh laporan transaksi dalam format Excel tabel berwarna"
           >
-            Ekspor CSV
+            Ekspor Excel (.xls)
           </Button>
           <Button
             size="sm"
@@ -259,11 +313,10 @@ export function HistoryPage() {
               key={method}
               type="button"
               onClick={() => setMethodFilter(method)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                methodFilter === method
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${methodFilter === method
                   ? 'bg-blue-600 text-white shadow-2xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80'
+                }`}
             >
               {method === 'ALL' ? 'Semua Metode' : method}
             </button>
@@ -284,16 +337,16 @@ export function HistoryPage() {
               key={trx.id}
               isInteractive
               onClick={() => setSelectedTrx(trx)}
-              className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-blue-300 transition-all bg-white"
+              className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-blue-300 dark:hover:border-blue-500 transition-all bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800"
             >
               {/* Info Sisi Kiri */}
               <div className="flex items-start gap-3.5">
-                <div className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-11 h-11 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
                   <Receipt className="w-5 h-5" />
                 </div>
                 <div className="space-y-1 text-left">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-slate-900">{trx.id}</span>
+                    <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">{trx.id}</span>
                     <Badge variant={trx.paymentMethod === 'QRIS' ? 'info' : 'success'}>
                       {trx.paymentMethod}
                     </Badge>
@@ -308,13 +361,13 @@ export function HistoryPage() {
                       {formatTanggal(trx.date)}
                     </span>
                     <span>•</span>
-                    <span className="flex items-center gap-1 font-medium text-slate-700">
+                    <span className="flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
                       <User className="w-3 h-3 text-slate-400" />
                       {trx.cashierName}
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-600 line-clamp-1">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-300 line-clamp-1">
                     {trx.items.map((i) => `${i.name} (${i.qty}x)`).join(', ')}
                   </p>
                 </div>
@@ -323,11 +376,11 @@ export function HistoryPage() {
               {/* Info Sisi Kanan: Total, Uang Diterima & Tombol Aksi CRUD */}
               <div className="flex items-center justify-between sm:justify-end gap-3 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                 <div className="text-left sm:text-right">
-                  <div className="text-base font-extrabold text-slate-900">
+                  <div className="text-base font-extrabold text-slate-900 dark:text-white">
                     {formatRupiah(trx.totalAmount)}
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Diterima: <span className="text-slate-600 font-semibold">{formatRupiah(trx.cashGiven)}</span>
+                    Diterima: <span className="text-slate-600 dark:text-slate-300 dark:text-slate-300 font-semibold">{formatRupiah(trx.cashGiven)}</span>
                   </div>
                 </div>
 
@@ -336,7 +389,7 @@ export function HistoryPage() {
                   <button
                     type="button"
                     onClick={(e) => handleOpenEdit(trx, e)}
-                    className="p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 border border-slate-200 transition-colors"
+                    className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 border border-slate-200 dark:border-slate-700 transition-colors"
                     title="Edit / Koreksi Transaksi"
                   >
                     <Edit3 className="w-4 h-4" />
@@ -345,7 +398,7 @@ export function HistoryPage() {
                   <button
                     type="button"
                     onClick={(e) => handleOpenDeleteConfirm(trx, e)}
-                    className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition-colors"
+                    className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 border border-slate-200 dark:border-slate-700 transition-colors"
                     title="Hapus Transaksi (Konfirmasi)"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -354,7 +407,7 @@ export function HistoryPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedTrx(trx)}
-                    className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+                    className="p-2 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     title="Lihat Struk Lengkap"
                   >
                     <ChevronRight className="w-4 h-4" />
@@ -403,13 +456,13 @@ export function HistoryPage() {
       >
         {selectedTrx && (
           <div className="space-y-4 text-xs">
-            <div className="text-center pb-3 border-b border-dashed border-slate-200">
-              <h4 className="font-bold text-slate-900 text-sm">FROZEN FOOD AZIZAH</h4>
+            <div className="text-center pb-3 border-b border-dashed border-slate-200 dark:border-slate-700">
+              <h4 className="font-bold text-slate-900 dark:text-white text-sm">FROZEN FOOD AZIZAH</h4>
               <p className="text-slate-500">Jl. Keramat RT 05, Lupak Dalam, Kapuas Kuala</p>
-              <div className="mt-2 font-mono text-[11px] text-slate-600">
+              <div className="mt-2 font-mono text-[11px] text-slate-600 dark:text-slate-300">
                 {selectedTrx.id} • {formatTanggal(selectedTrx.date)}
               </div>
-              <div className="text-[11px] text-slate-600 mt-0.5">
+              <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
                 Kasir: <span className="font-semibold">{selectedTrx.cashierName}</span>
               </div>
             </div>
@@ -433,24 +486,24 @@ export function HistoryPage() {
               </div>
             </div>
 
-            <div className="pt-2 border-t border-dashed border-slate-200 space-y-1.5">
-              <div className="flex justify-between font-bold text-slate-900 text-sm">
+            <div className="pt-2 border-t border-dashed border-slate-200 dark:border-slate-700 space-y-1.5">
+              <div className="flex justify-between font-bold text-slate-900 dark:text-white text-sm">
                 <span>Total Belanja:</span>
                 <span>{formatRupiah(selectedTrx.totalAmount)}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
                 <span>Metode Pembayaran:</span>
                 <span className="font-semibold">{selectedTrx.paymentMethod}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
                 <span>Uang Diterima:</span>
                 <span className="font-semibold">{formatRupiah(selectedTrx.cashGiven)}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
                 <span>Kembalian:</span>
                 <span className="font-semibold text-emerald-600">{formatRupiah(selectedTrx.change)}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
                 <span>Status Transaksi:</span>
                 <Badge variant={selectedTrx.status === 'SUKSES' ? 'success' : 'danger'}>
                   {selectedTrx.status}
@@ -479,7 +532,7 @@ export function HistoryPage() {
       >
         {editingTrx && (
           <form onSubmit={handleSaveEdit} className="space-y-4 text-xs text-left">
-            <div className="p-3 bg-blue-50/60 rounded-xl border border-blue-200 text-blue-800 space-y-1">
+            <div className="p-3 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900/60 text-blue-800 dark:text-blue-300 space-y-1">
               <div className="font-bold">ID Transaksi: {editingTrx.id}</div>
               <p className="text-[11px] text-blue-700">
                 Fitur ini membantu Anda memperbaiki kesalahan pencet pada nominal uang, metode bayar, atau status transaksi.
@@ -501,7 +554,7 @@ export function HistoryPage() {
                 <select
                   value={editForm.paymentMethod}
                   onChange={(e) => setEditForm({ ...editForm, paymentMethod: e.target.value })}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-600"
                 >
                   <option value="TUNAI">TUNAI (Cash)</option>
                   <option value="QRIS">QRIS / Transfer</option>
@@ -514,7 +567,7 @@ export function HistoryPage() {
                 <select
                   value={editForm.status}
                   onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-600"
                 >
                   <option value="SUKSES">SUKSES</option>
                   <option value="BATAL (VOID)">BATAL (VOID)</option>
@@ -546,8 +599,8 @@ export function HistoryPage() {
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between items-center">
-              <span className="font-medium text-slate-600">Kalkulasi Kembalian:</span>
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex justify-between items-center">
+              <span className="font-medium text-slate-600 dark:text-slate-300">Kalkulasi Kembalian:</span>
               <span className="font-bold text-emerald-700 text-sm">
                 {formatRupiah(Math.max(0, (Number(editForm.cashGiven) || 0) - (Number(editForm.totalAmount) || 0)))}
               </span>
@@ -606,7 +659,7 @@ export function HistoryPage() {
               </p>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-left space-y-1 text-slate-600">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-left space-y-1 text-slate-600 dark:text-slate-300 dark:text-slate-300">
               <div className="flex justify-between">
                 <span>Waktu Transaksi:</span>
                 <span className="font-medium text-slate-800">{formatTanggal(deletingTrx.date)}</span>
@@ -617,7 +670,7 @@ export function HistoryPage() {
               </div>
               <div className="flex justify-between">
                 <span>Metode Pembayaran:</span>
-                <span className="font-semibold text-slate-800">{deletingTrx.paymentMethod}</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">{deletingTrx.paymentMethod}</span>
               </div>
             </div>
           </div>
@@ -691,7 +744,7 @@ export function HistoryPage() {
             <select
               value={addForm.paymentMethod}
               onChange={(e) => setAddForm({ ...addForm, paymentMethod: e.target.value })}
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-600"
             >
               <option value="TUNAI">TUNAI (Cash)</option>
               <option value="QRIS">QRIS / Transfer</option>

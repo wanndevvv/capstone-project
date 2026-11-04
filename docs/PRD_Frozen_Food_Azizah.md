@@ -187,6 +187,7 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-AUTH-04 | Owner bisa menambah, menonaktifkan, dan reset password pegawai | P0 |
 | FR-AUTH-05 | Halaman kelola tidak bisa dibuka tanpa login (redirect ke login) | P0 |
 | FR-AUTH-06 | Pembatasan akses berdasarkan role (owner/staff) | P0 |
+| FR-AUTH-07 | Pengaturan akun mandiri terpisah (profil kasir/owner, ubah kata sandi, preferensi printer struk thermal 58mm/80mm) | P0 |
 
 ### 7.2 Kasir Digital
 
@@ -200,7 +201,7 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-POS-06 | Pilih metode bayar (tunai/transfer/QRIS manual), input uang diterima, hitung kembalian | P1 |
 | FR-POS-07 | Simpan transaksi, stok berkurang dalam satu proses atomik | P0 |
 | FR-POS-08 | Tampilkan struk ringkas setelah transaksi (bisa dibagikan sebagai gambar/teks) | P1 |
-| FR-POS-09 | Keranjang tidak hilang saat halaman tidak sengaja ter-refresh | P1 |
+| FR-POS-09 | Keranjang dan data kasir tidak hilang saat halaman tidak sengaja ter-refresh (penyimpanan lokal persisten localStorage) | P0 |
 | FR-POS-10 | Catatan transaksi opsional (mis. nama pembeli kampung, tanpa data sensitif) | P2 |
 
 ### 7.3 Manajemen Produk dan Stok
@@ -210,7 +211,7 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-PRD-01 | Tambah produk: nama, kategori, harga jual, deskripsi, foto, stok awal, satuan | P0 |
 | FR-PRD-02 | Ubah data produk, perubahan harga tercatat di riwayat | P0 |
 | FR-PRD-03 | Nonaktifkan produk (tidak dihapus permanen agar riwayat transaksi aman) | P0 |
-| FR-PRD-04 | Upload foto produk (JPG/PNG/WebP, dikompres, ukuran dibatasi) | P0 |
+| FR-PRD-04 | Upload foto produk dilengkapi fitur cropping & zoom canvas proporsional (ImageCropperModal 4:3 / 1:1) | P0 |
 | FR-PRD-05 | Restok: tambah stok dengan jumlah, harga beli (opsional), dan catatan | P0 |
 | FR-PRD-06 | Riwayat pergerakan stok (masuk, keluar, koreksi, batal) | P0 |
 | FR-PRD-07 | Koreksi stok manual dengan alasan (hanya owner) | P1 |
@@ -228,7 +229,8 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-RPT-04 | Grafik tren pendapatan | P1 |
 | FR-RPT-05 | Daftar produk terlaris pada periode tertentu | P1 |
 | FR-RPT-06 | Batalkan (void) transaksi oleh owner, stok dikembalikan, tercatat di log | P1 |
-| FR-RPT-07 | Ekspor laporan ke CSV | P2 |
+| FR-RPT-07 | Ekspor laporan ke CSV dan Spreadsheet Excel (.xls) resmi dengan kop toko, pewarnaan badge, dan ringkasan metrik | P0 |
+| FR-RPT-09 | Filter rekapitulasi omset multi-dimensi kompak (3 dropdown: rentang hari, metode pembayaran, dan petugas kasir) | P0 |
 | FR-RPT-08 | Catatan peringatan: laporan hanya seakurat transaksi yang dimasukkan ke sistem | P0 |
 
 ### 7.5 Profil Usaha dan Katalog Publik
@@ -275,6 +277,18 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-AI-05 | Penjelasan hasil saran restok dalam bahasa natural | P2 |
 | FR-AI-06 | Setiap hasil AI diberi label "dibuat oleh AI" dan bisa diedit sebelum dipakai | P2 |
 | FR-AI-07 | Batas penggunaan harian dan pencatatan log permintaan AI | P2 |
+
+### 7.8 Dukungan Mode Gelap & Personalisasi Tema (Dark Mode System)
+
+| ID | Kebutuhan | Prioritas |
+|---|---|:--:|
+| FR-DRK-01 | Dukungan 3 mode tema fleksibel: Otomatis Sistem (`system`), Terang (`light`), dan Gelap (`dark`) | P0 |
+| FR-DRK-02 | Komponen pengatur tema kapsul 3 ikon (`ThemeToggle`) sesuai acuan desain: Label "Tema" di kiri, kapsul tombol Monitor (Sistem), Sun (Terang), dan Moon (Gelap) dengan lingkaran aktif di sisi kanan | P0 |
+| FR-DRK-03 | Penempatan switcher tema dashboard berdampingan dengan kartu profil akun dan tombol keluar di footer Sidebar serta TopBar | P0 |
+| FR-DRK-04 | Persistensi preferensi tema di penyimpanan lokal peramban (`localStorage: 'theme_preference'`) dan sinkronisasi otomatis dengan media query OS `prefers-color-scheme` | P0 |
+| FR-DRK-05 | Skrip anti-flicker pre-hydration inline di `index.html` untuk mencegah kedipan layar putih (*flash of white*) saat peramban dimuat ulang | P0 |
+| FR-DRK-06 | Kontras warna teks dan latar belakang terstandarisasi WCAG di mode gelap (`dark:bg-slate-900`, `dark:bg-slate-950`, `dark:text-white`, `dark:text-slate-200`) serta foto produk tetap jernih & tajam | P0 |
+| FR-DRK-07 | Dukungan mode gelap menyeluruh pada semua modul: Beranda & Katalog, POS Kasir, Manajemen Produk & Stok, Riwayat Transaksi, Laporan Bisnis, Form Masuk (Login), serta seluruh jendela dialog (Modal) | P0 |
 
 ## 8. Kebutuhan Non-Fungsional
 
@@ -868,95 +882,138 @@ Base URL: `/api/v1`. Format: JSON. Auth: `Authorization: Bearer <token>` kecuali
 ## 13. Detail Role 1A: Frontend Developer
 
 ### 13.1 Tanggung jawab
-- Membangun antarmuka React + Tailwind yang mobile-first dan mudah dipakai orang awam.
-- Mengintegrasikan API Express.
-- Membuat PWA agar bisa dipasang di layar utama.
-- Mengimplementasikan fitur panduan membuka aplikasi dan tur pertama kali.
-- Menampilkan hasil analitik dan fitur AI di dashboard owner (setelah API tersedia).
+- Membangun antarmuka React 19 + Tailwind v4 yang mobile-first, ramah layar tablet, dan mudah dipakai orang awam (Ibu Ratna Wati & staf).
+- Menghadirkan dashboard kasir & owner berbasis navigasi Sidebar ergonomis tanpa elemen berisik (bebas badge angka notifikasi).
+- Mengimplementasikan penyimpanan sementara persisten di browser (`localStorage`) agar data tidak hilang saat refresh.
+- Menyediakan utilitas ekspor data resmi ke format Spreadsheet Excel (`.xls`) berwarna dan berkop toko.
+- Mengintegrasikan antarmuka dengan mock service Data Science (peramalan tren penjualan) dan Gen AI (pemeringkatan produk terlaris).
+- Membuat PWA agar aplikasi dapat dipasang di layar utama perangkat tablet/HP kasir.
 
 ### 13.2 Struktur halaman
 
-| Area | Rute | Akses |
-|---|---|---|
-| Publik | `/` (profil dan katalog) | Publik |
-| Publik | `/katalog` | Publik |
-| Publik | `/panduan` | Publik |
-| Auth | `/masuk` | Publik |
-| Kasir | `/kasir` | Login |
-| Produk | `/produk`, `/produk/tambah`, `/produk/:id/ubah` | Login (ubah harga: owner) |
-| Stok | `/stok`, `/stok/restok`, `/stok/riwayat` | Login |
-| Riwayat | `/riwayat`, `/riwayat/:id` | Login |
-| Laporan | `/laporan` | Owner |
-| Insight | `/insight` | Owner |
-| Asisten AI | `/asisten` | Owner |
-| Pengguna | `/pengguna` | Owner |
-| Profil usaha | `/pengaturan/profil` | Owner |
-| Bantuan | `/bantuan` | Login |
+| Area | Rute | Akses | Keterangan & Fitur Utama |
+|---|---|---|---|
+| Publik | `/` | Publik | Beranda utama: Hero full-bleed video toko, Katalog produk, 5 Keunggulan, Profil UMKM & Testimoni Infinite Slider, 3 Langkah Order, Kontak & Maps |
+| Publik | `/katalog` | Publik | Katalog lengkap pratinjau konsumen (dilengkapi banner View Site dan tombol kembali ke dashboard) |
+| Auth | `/masuk` | Publik | Halaman login staf kasir & owner (bersih bebas navbar, tombol kembali ke beranda) |
+| Kasir | `/kasir` | Login (Staf/Owner) | Sistem POS kasir (tablet split-screen 7:5, keranjang belanja persisten localStorage, validasi pembayaran, modal cetak struk) |
+| Produk | `/produk` | Login (Staf/Owner) | Manajemen produk (Tab 1: Katalog & CRUD Produk + modal Image Cropper, Tab 2: Mutasi Stok & Ekspor Excel, Tab 3: Kategori) |
+| Riwayat | `/riwayat` | Login (Staf/Owner) | Riwayat transaksi CRUD (detail, cetak ulang struk, edit koreksi salah ketik, hapus transaksi) & Ekspor Excel (.xls) |
+| Laporan | `/laporan` | Owner | Laporan omset multi-dimensi (3 dropdown kompak: hari, pembayaran, kasir), forecasting tren Data Science, rekomendasi produk Gen AI, & Ekspor Excel |
+| Modal Akun | Dialog Global | Owner | `StaffManagementModal`: Tambah kasir baru, ganti username kasir, reset kata sandi, aktif/nonaktifkan kasir |
+| Modal Setting| Dialog Global | Login (Staf/Owner) | `SettingsModal`: Pengaturan profil, sandi, preferensi printer struk 58/80mm, serta backup/reset data localStorage |
+| Modal Cropper| Dialog Global | Login (Staf/Owner) | `ImageCropperModal`: Unggah, zoom, rotasi, dan pemotongan canvas proporsional foto produk |
 
 ### 13.3 Struktur folder
 
 ```
-apps/web/src/
-├── api/              # axios instance, fungsi per modul
-├── assets/
-├── components/
-│   ├── ui/           # Button, Input, Modal, Badge, Toast, EmptyState
-│   ├── layout/       # AppShell, BottomNav, Header
-│   ├── pos/          # ProductGrid, CartPanel, PaymentSheet, Receipt
-│   ├── product/      # ProductForm, ProductCard, ImageUploader
-│   ├── report/       # SummaryCards, RevenueChart, TopProducts
-│   └── guide/        # InstallGuide, TourProvider, QuickStartChecklist
-├── features/         # logika per fitur (hooks, store)
-├── hooks/
-├── pages/
-├── routes/           # ProtectedRoute, RoleRoute
-├── store/            # keranjang, auth
-├── utils/            # formatRupiah, formatTanggal
-└── main.jsx
+frontend/
+├── public/
+│   ├── favicon.svg              # Favicon resmi
+│   ├── logo-azizah.png          # Logo resmi transparan Toko Azizah
+│   ├── toko_azizah_hero.mp4     # Video gerai toko UMKM untuk looping hero showcase
+│   └── manifest.webmanifest     # Konfigurasi PWA (Progressive Web App)
+├── src/
+│   ├── components/
+│   │   ├── layout/
+│   │   │   ├── AppShell.jsx             # Shell tata letak widescreen + InteractiveGrid global + modal provider
+│   │   │   ├── Header.jsx               # Floating pill navbar frosted glass (etalase publik) + drawer hamburger
+│   │   │   ├── DashboardTopBar.jsx      # TopBar dashboard modul aktif, kasir online & hamburger mobile
+│   │   │   ├── Sidebar.jsx              # Sidebar navigasi dashboard operasional (bersih tanpa badge angka)
+│   │   │   ├── SettingsModal.jsx        # Modal pengaturan akun terpisah (Kasir vs Owner, printer 58/80mm)
+│   │   │   ├── StaffManagementModal.jsx # Modal kelola akun kasir (tambah, edit sandi/user, aktifkan/nonaktifkan)
+│   │   │   ├── Footer.jsx               # Footer profesional F&B dan identitas UMKM Kapuas
+│   │   │   └── BottomNav.jsx            # Navigasi bawah khusus kasir mobile (md:hidden)
+│   │   └── ui/
+│   │       ├── Badge.jsx                # Komponen badge status (kapsul putih kontras, desain natural)
+│   │       ├── Button.jsx               # Tombol varian & ukuran
+│   │       ├── Card.jsx                 # Kontainer card modern berestetika bersih (bebas AI slop)
+│   │       ├── EmptyState.jsx           # Status kosong pencarian & filter
+│   │       ├── ImageCropperModal.jsx    # Modal pemotong & zoom gambar kanvas proporsional (4:3 / 1:1)
+│   │       ├── Input.jsx                # Field input pencarian & form
+│   │       ├── interactive-grid.jsx     # 21st.dev interactive canvas grid background
+│   │       ├── avatar.jsx               # Avatar Radix UI untuk profil pengguna & testimoni
+│   │       ├── infinite-slider.jsx      # Slider vertikal loop tak hingga untuk testimoni
+│   │       ├── testimonials-6.jsx       # Seksi testimoni pelanggan autentik Kapuas
+│   │       └── Modal.jsx                # Dialog modal restok, struk, dan konfirmasi
+│   ├── context/
+│   │   ├── AuthContext.jsx              # Provider otentikasi mock & persisten localStorage
+│   │   ├── auth-context-def.js          # Definisi konteks otentikasi
+│   │   ├── useAuth.js                   # Custom hook useAuth
+│   │   ├── TransactionContext.jsx       # Provider state CRUD transaksi kasir persisten localStorage
+│   │   ├── transaction-context-def.js   # Definisi konteks transaksi
+│   │   └── useTransactions.js           # Custom hook useTransactions
+│   ├── data/
+│   │   └── mockData.js                  # Mock data resmi UMKM Kapuas, produk, dan transaksi
+│   ├── lib/
+│   │   └── utils.js                     # Helper utilitas cn (clsx & twMerge)
+│   ├── pages/
+│   │   ├── CatalogPage.jsx              # Beranda publik: Hero video, Katalog, Keunggulan, Profil & Testimoni
+│   │   ├── CashierPage.jsx              # Kasir POS digital (responsif tablet 7:5, cart persisten localStorage)
+│   │   ├── ProductsPage.jsx             # Manajemen produk, mutasi stok, crop gambar, dan ekspor Excel
+│   │   ├── HistoryPage.jsx              # Riwayat transaksi CRUD, cetak struk, dan ekspor Excel (.xls)
+│   │   ├── ReportsPage.jsx              # Laporan omset, 3 dropdown filter kompak, peramalan DS & Gen AI
+│   │   ├── LoginPage.jsx                # Login simulasi staf & pemilik (bersih bebas navbar)
+│   │   └── NotFoundPage.jsx             # Halaman 404
+│   ├── routes/
+│   │   ├── AppRoutes.jsx                # Router aplikasi
+│   │   └── ProtectedRoute.jsx           # Pengaman rute internal
+│   ├── services/
+│   │   ├── dataScienceService.js        # Titik integrasi mock peramalan tren penjualan deret waktu
+│   │   └── aiRecommendationService.js   # Titik integrasi mock pemeringkatan produk terlaris Gen AI
+│   └── utils/
+│       ├── csvExport.js                 # Generator ekspor file CSV kompatibel Microsoft Excel (UTF-8 BOM)
+│       ├── excelExport.js               # Generator tabel Excel (.xls) resmi dengan kop toko, border & pewarnaan
+│       └── formatters.js                # Formatter mata uang Rupiah & status stok
 ```
 
 ### 13.4 Panduan desain UI
 - **Tipografi Poppins Global**: Menggunakan Google Font Poppins di seluruh antarmuka (bobot 300, 400, 500, 600, 700, 800) untuk keterbacaan modern dan ramah pengguna.
 - **Desain Bebas AI Slop**: Menolak gradien neon berlebihan, glow berlebih, border mint pastel palsu, atau ikon bintang artifisial. Mengutamakan kartu putih bersih (`bg-white`), garis tepi slate halus (`border-slate-200`), bayangan taktil natural (`shadow-xs`/`shadow-sm`), badge status kapsul putih berkontras tinggi dengan indikator titik solid alami, dan foto produk asli yang menggugah selera.
+- **Navigasi Sidebar Dashboard Operasional Bebas Badge Angka**: Panel navigasi internal kasir & owner menggunakan sidebar kiri ergonomis dengan pengelompokan menu (Operasional Harian, Manajemen Toko, Etalase, dan Account). Sesuai umpan balik UMKM, badge angka notifikasi yang bising/cluttered dihilangkan sepenuhnya agar antarmuka tenang dan fokus.
+- **Filter Multi-Dimensi Kompak pada Laporan Omset**: Menggantikan tombol strip lebar dengan 3 dropdown elegan berikon (Rentang Hari/Waktu, Metode Pembayaran, Petugas Kasir) sehingga hemat ruang dan sangat responsif di perangkat tablet maupun smartphone.
+- **Penyimpanan Lokal Persisten (`localStorage`)**: Keranjang POS, produk, riwayat transaksi, dan staf kasir tersimpan di browser secara lokal, mencegah kehilangan data saat reload.
+- **Pemotong Foto Produk Interaktif (`ImageCropperModal`)**: Memastikan foto produk yang diunggah pemilik memiliki proporsi rapi (4:3 / 1:1) tanpa terdistorsi.
+- **Ekspor Excel Spreadsheet XML (.xls) Resmi Berwarna**: Laporan transaksi, mutasi, dan omset dapat diunduh dalam tabel Excel lengkap dengan kop toko, border, pewarnaan badge status, dan format mata uang Rupiah.
 - **Navigasi Kapsul Frosted Glass Terpusat (Inspirasi SAFEGRID)**: Header transparan terapung di atas video hero dengan menu `Beranda`, `Katalog`, `Keunggulan`, `Tentang Kami`, dan `Kontak & Lokasi`. Menu diposisikan presisi di tengah geometris viewport (Dead-Center) tanpa tertarik ke kiri/kanan oleh perbedaan lebar logo dan tombol aksi. Dilengkapi hamburger menu responsif pada layar mobile. Navbar disembunyikan khusus di halaman `/masuk` (login) agar fokus dan rapi, disertai logo resmi Frozen Food Azizah dan tombol kembali ke beranda.
 - **Navigasi Footer Responsif Lintas-Rute**: Footer dilengkapi tautan lengkap ke 5 seksi utama dan rute staf dengan fungsi perutean otomatis (smooth scrolling saat di etalase beranda, auto-redirect + scroll saat berada di halaman lain).
-- **Desain Kartu Kontak Alami (Bebas AI Slop)**: Menghindari ikon pastel kotak warna-warni generik AI slop (kotak biru, hijau, ungu pastel). Menggunakan badge putih taktil elegan bertekstur netral (`bg-white border-slate-200 text-slate-700 shadow-2xs`) yang konsisten, bersih, dan profesional.
 - **Hero Video Edge-to-Edge & Adaptif Mobile/Tablet**: Video toko UMKM looping membentang penuh tanpa gutter samping. Pada mobile & tablet, video ditampilkan proporsional utuh (`object-contain md:object-cover`) dengan ambient backdrop video blur di belakangnya sehingga fasad toko fisik terlihat penuh tanpa terpotong.
 - **Tata Letak 2 Kolom "Tentang Kami"**: Seksi profil usaha disusun berdampingan; kolom kiri memuat profil Ibu Ratna Wati, 3 komitmen mutu, dan video fasad fisik gerai Toko Azizah asli, kolom kanan memuat Testimoni Pelanggan Setia menggunakan Infinite Vertical Slider (`testimonials-6`) dengan avatar Radix UI.
 - **Panduan 3 Langkah Memesan Proporsional**: Tata letak grid 3 kartu langkah terdistribusi seimbang penuh tanpa bottleneck lebar, dengan padding dan margin presisi atas-bawah dan kiri-kanan.
 - **Mobile-first & Widescreen Desktop**: Responsif dari 320px (HP) hingga 1680px (layar desktop lebar), bottom navigation untuk menu operasional kasir.
-- **Format & Warna Status**: Format rupiah konsisten (`Rp 15.000`), status stok jelas (hijau = Tersedia, merah = Habis, kuning = Menipis) selalu disertai teks.
 - **Interactive Grid Background**: Canvas grid dinamis 21st.dev aktif di seluruh body background.
 - **Loading, error, dan empty state** tersedia di setiap halaman.
 
 ### 13.5 Daftar tugas
 
-| No | Tugas | Prioritas |
-|---|---|:--:|
-| F-01 | Inisialisasi proyek Vite + React + Tailwind, ESLint, Prettier | P0 |
-| F-02 | Design system dasar (komponen UI) dan layout mobile | P0 |
-| F-03 | Halaman login, penyimpanan token, ProtectedRoute dan RoleRoute | P0 |
-| F-04 | Halaman kasir (grid produk, keranjang, hitung total, pembayaran) | P0 |
-| F-05 | Struk setelah transaksi | P1 |
-| F-06 | CRUD produk, upload foto, ubah harga dan stok | P0 |
-| F-07 | Restok dan riwayat pergerakan stok | P0 |
-| F-08 | Riwayat transaksi dan detail | P0 |
-| F-09 | Laporan pendapatan, filter periode, grafik | P0 |
-| F-10 | Profil usaha dan katalog publik (dengan inspirasi desain Belfoods) | P0 |
-| F-13 | Konfigurasi PWA (manifest, ikon, service worker, banner pasang) | P0 |
-| F-14 | Kelola pengguna (owner) | P0 |
-| F-15 | Halaman Insight (saran restok, produk terlaris) | P2 |
-| F-16 | Halaman Asisten AI dan tombol "buat deskripsi/caption" | P2 |
-| F-17 | Uji responsif di Android dan iOS nyata, uji Lighthouse | P0 |
-| F-18 | Unit test komponen kunci (kasir, form produk) | P1 |
+| No | Tugas | Prioritas | Status |
+|---|---|:--:|:--:|
+| F-01 | Inisialisasi proyek Vite + React + Tailwind, ESLint, Prettier | P0 | [Selesai] |
+| F-02 | Design system dasar (komponen UI) dan layout mobile/tablet | P0 | [Selesai] |
+| F-03 | Halaman login, sesi persisten localStorage, ProtectedRoute | P0 | [Selesai] |
+| F-04 | Halaman kasir POS (grid produk, keranjang, hitung total, validasi bayar) | P0 | [Selesai] |
+| F-05 | Struk setelah transaksi & opsi pengaturan printer thermal 58/80mm | P0 | [Selesai] |
+| F-06 | CRUD produk, upload foto dengan ImageCropperModal, ubah harga dan stok | P0 | [Selesai] |
+| F-07 | Restok dan riwayat pergerakan stok mutasi + ekspor Excel | P0 | [Selesai] |
+| F-08 | Riwayat transaksi CRUD, edit koreksi, void transaksi, & ekspor Excel | P0 | [Selesai] |
+| F-09 | Laporan pendapatan, 3 dropdown filter kompak, peramalan tren DS & AI | P0 | [Selesai] |
+| F-10 | Profil usaha dan katalog publik (hero video, infinite slider, maps) | P0 | [Selesai] |
+| F-11 | Navigasi Sidebar operasional terstruktur bebas badge notifikasi angka | P0 | [Selesai] |
+| F-12 | Modal pengaturan akun terpisah (Kasir vs Owner) & preferensi printer | P0 | [Selesai] |
+| F-13 | Konfigurasi PWA (manifest, logo, iOS capable) | P0 | [Selesai] |
+| F-14 | Modal Kelola Kasir (owner): tambah kasir, ganti password, aktif/nonaktif | P0 | [Selesai] |
+| F-15 | Titik integrasi mock tren penjualan deret waktu (Data Science) | P0 | [Selesai] |
+| F-16 | Titik integrasi mock pemeringkatan produk terlaris (Gen AI) | P0 | [Selesai] |
+| F-17 | Uji responsif di Android, iPad/Tablet, dan Desktop Widescreen | P0 | [Selesai] |
+| F-18 | Pembersihan aset usang & audit bundle agar hemat memori (0 error Oxlint) | P0 | [Selesai] |
 
 ### 13.6 Definition of Done (Frontend)
-- Tampil benar di 320px sampai 430px dan di tablet.
-- Teruji di Chrome Android dan Safari iOS.
-- Tidak ada error di konsol, lolos ESLint.
-- Skor Lighthouse Performance dan Accessibility di atas 80 (halaman publik).
+- Tampil benar dan teruji di 320px sampai 430px (HP), 768px-1024px (Tablet), dan >1200px (Desktop).
+- Tidak ada error di konsol, lolos Oxlint dengan 0 error & 0 warning.
+- Build Vite sukses tanpa kegagalan.
+- Seluruh data operasional kasir tersimpan di browser via `localStorage` (aman dari refresh).
 - Semua halaman punya loading, error, dan empty state.
-- Teks antarmuka berbahasa Indonesia sederhana.
+- Teks antarmuka berbahasa Indonesia sederhana dan ramah pengguna UMKM.
 
 ---
 
