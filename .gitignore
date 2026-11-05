@@ -3,7 +3,7 @@ node_modules/
 dist/
 build/
 
-# Local AI Skills & Agent Customizations (Lokal only)
+# Local AI Skills
 .agents/
 
 # Environment & Secret files

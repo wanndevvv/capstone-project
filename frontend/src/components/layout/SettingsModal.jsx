@@ -1,0 +1,524 @@
+import React, { useState, useEffect } from 'react';
+import { Modal } from '../ui/Modal';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+import { Badge } from '../ui/Badge';
+import { useAuth } from '../../context/useAuth';
+import { STORE_PROFILE } from '../../data/mockData';
+import {
+  Store,
+  Printer,
+  Lock,
+  Database,
+  CheckCircle2,
+  AlertTriangle,
+  RotateCcw,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
+
+const STORE_SETTINGS_KEY = 'frozen_food_azizah_store_settings';
+const CASHIER_SETTINGS_KEY = 'frozen_food_azizah_cashier_settings';
+
+const DEFAULT_STORE_SETTINGS = {
+  name: STORE_PROFILE.name,
+  address: STORE_PROFILE.address,
+  phone: STORE_PROFILE.phone,
+  operatingHours: '07:30 - 21:00 WITA',
+  announcement: 'Pilihan makanan beku higienis terpercaya di Kapuas Kuala',
+};
+
+const DEFAULT_CASHIER_SETTINGS = {
+  paperWidth: '58mm', // '58mm' | '80mm'
+  autoPrintReceipt: true,
+  soundAlert: true,
+  receiptFooter: 'Terima kasih atas kunjungan Anda! Simpan di freezer -18°C.',
+};
+
+/**
+ * Modal Pengaturan Terpisah untuk Owner dan Kasir (FR-SET-01).
+ * - Owner: Pengaturan Profil Toko, Keamanan Owner, & Manajemen Penyimpanan Lokal.
+ * - Kasir: Pengaturan Profil Kasir, Ganti Sandi Pribadi, & Printer Struk Kasir.
+ * Seluruh data pengaturan tersimpan persisten di localStorage.
+ */
+export function SettingsModal({ isOpen, onClose }) {
+  const { isOwner, activeUser, updateStaff } = useAuth();
+
+  // Tab aktif
+  const [activeTab, setActiveTab] = useState(isOwner ? 'store' : 'cashierProfile');
+  const [saveSuccess, setSaveSuccess] = useState('');
+
+  // ==========================================
+  // STATE PENGATURAN TOKO (KHUSUS OWNER)
+  // ==========================================
+  const [storeSettings, setStoreSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORE_SETTINGS_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // Fallback
+    }
+    return DEFAULT_STORE_SETTINGS;
+  });
+
+  // State Ubah Sandi Owner
+  const [ownerPasswordForm, setOwnerPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+
+  // ==========================================
+  // STATE PENGATURAN KASIR (KHUSUS STAF KASIR)
+  // ==========================================
+  const [cashierSettings, setCashierSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem(CASHIER_SETTINGS_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // Fallback
+    }
+    return DEFAULT_CASHIER_SETTINGS;
+  });
+
+  // State Ubah Sandi Kasir Sendiri
+  const [cashierPasswordForm, setCashierPasswordForm] = useState({
+    name: activeUser?.name || 'Ahmad Hidayat',
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+
+  // Sinkronkan tab default saat modal dibuka atau role berubah
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setActiveTab(isOwner ? 'store' : 'cashierProfile');
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isOwner, isOpen]);
+
+  // Tampilkan notifikasi simpan berhasil
+  const triggerSuccess = (msg) => {
+    setSaveSuccess(msg);
+    setTimeout(() => setSaveSuccess(''), 3000);
+  };
+
+  // Handler Simpan Pengaturan Toko (Owner)
+  const handleSaveStoreSettings = (e) => {
+    e.preventDefault();
+    localStorage.setItem(STORE_SETTINGS_KEY, JSON.stringify(storeSettings));
+    triggerSuccess('Pengaturan profil toko berhasil diperbarui!');
+  };
+
+  // Handler Simpan Sandi Owner
+  const handleSaveOwnerPassword = (e) => {
+    e.preventDefault();
+    if (ownerPasswordForm.newPassword !== ownerPasswordForm.confirmPassword) {
+      alert('Konfirmasi kata sandi baru tidak cocok!');
+      return;
+    }
+    triggerSuccess('Kata sandi Owner berhasil diperbarui!');
+    setOwnerPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  };
+
+  // Handler Simpan Pengaturan Kasir (Struk & POS)
+  const handleSaveCashierSettings = (e) => {
+    e.preventDefault();
+    localStorage.setItem(CASHIER_SETTINGS_KEY, JSON.stringify(cashierSettings));
+    triggerSuccess('Pengaturan printer struk dan preferensi POS berhasil disimpan!');
+  };
+
+  // Handler Simpan Profil / Sandi Kasir Sendiri
+  const handleSaveCashierProfile = (e) => {
+    e.preventDefault();
+    if (cashierPasswordForm.newPassword) {
+      if (cashierPasswordForm.newPassword !== cashierPasswordForm.confirmPassword) {
+        alert('Konfirmasi kata sandi baru tidak cocok!');
+        return;
+      }
+    }
+
+    if (activeUser?.id && updateStaff) {
+      updateStaff(activeUser.id, {
+        name: cashierPasswordForm.name,
+        ...(cashierPasswordForm.newPassword ? { password: cashierPasswordForm.newPassword } : {}),
+      });
+    }
+
+    triggerSuccess('Profil dan kata sandi kasir berhasil diperbarui!');
+    setCashierPasswordForm((prev) => ({
+      ...prev,
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+    }));
+  };
+
+  // Handler Reset Data Penyimpanan Lokal Frontend
+  const handleResetLocalStorage = () => {
+    const confirmReset = window.confirm(
+      'PERINGATAN: Ini akan mereset data dummy lokal (transaksi dan stok) kembali ke data bawaan awal. Lanjutkan?'
+    );
+    if (!confirmReset) return;
+
+    localStorage.removeItem('frozen_food_azizah_transactions');
+    localStorage.removeItem('frozen_food_azizah_products');
+    localStorage.removeItem('frozen_food_azizah_stock_movements');
+    localStorage.removeItem('frozen_food_azizah_pos_cart');
+
+    triggerSuccess('Data penyimpanan sementara lokal telah di-reset ke kondisi awal.');
+    setTimeout(() => window.location.reload(), 1200);
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={isOwner ? 'Pengaturan Toko & Pemilik (Owner)' : 'Pengaturan Akun Kasir (POS)'}
+    >
+      <div className="space-y-4">
+        {/* Pesan Sukses Simpan */}
+        {saveSuccess && (
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{saveSuccess}</span>
+          </div>
+        )}
+
+        {/* Tab Pilihan Pengaturan Terpisah */}
+        <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700 overflow-x-auto text-xs">
+          {isOwner ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveTab('store')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap ${
+                  activeTab === 'store'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Store className="w-3.5 h-3.5 text-blue-600" />
+                <span>Profil Toko</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('security')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap ${
+                  activeTab === 'security'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Lock className="w-3.5 h-3.5 text-purple-600" />
+                <span>Keamanan Sandi</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('storage')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap ${
+                  activeTab === 'storage'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Database className="w-3.5 h-3.5 text-amber-600" />
+                <span>Penyimpanan Lokal</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveTab('cashierProfile')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap ${
+                  activeTab === 'cashierProfile'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <User className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Profil & Sandi Kasir</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('printer')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap ${
+                  activeTab === 'printer'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Printer className="w-3.5 h-3.5 text-blue-600" />
+                <span>Printer Struk & POS</span>
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* ========================================================= */}
+        {/* TAB 1 (OWNER): PROFIL TOKO & OPERASIONAL                  */}
+        {/* ========================================================= */}
+        {isOwner && activeTab === 'store' && (
+          <form onSubmit={handleSaveStoreSettings} className="space-y-3.5 text-xs">
+            <Input
+              label="Nama Gerai Toko"
+              value={storeSettings.name}
+              onChange={(e) => setStoreSettings({ ...storeSettings, name: e.target.value })}
+              required
+            />
+
+            <Input
+              label="Alamat Gerai Resmi"
+              value={storeSettings.address}
+              onChange={(e) => setStoreSettings({ ...storeSettings, address: e.target.value })}
+              required
+            />
+
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Nomor WhatsApp Toko"
+                value={storeSettings.phone}
+                onChange={(e) => setStoreSettings({ ...storeSettings, phone: e.target.value })}
+                required
+              />
+
+              <Input
+                label="Jam Buka Operasional"
+                value={storeSettings.operatingHours}
+                onChange={(e) => setStoreSettings({ ...storeSettings, operatingHours: e.target.value })}
+              />
+            </div>
+
+            <Input
+              label="Pesan Sambutan / Pengumuman"
+              value={storeSettings.announcement}
+              onChange={(e) => setStoreSettings({ ...storeSettings, announcement: e.target.value })}
+            />
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button variant="secondary" type="button" onClick={onClose}>
+                Tutup
+              </Button>
+              <Button type="submit">Simpan Profil Toko</Button>
+            </div>
+          </form>
+        )}
+
+        {/* ========================================================= */}
+        {/* TAB 2 (OWNER): KEAMANAN SANDI OWNER                       */}
+        {/* ========================================================= */}
+        {isOwner && activeTab === 'security' && (
+          <form onSubmit={handleSaveOwnerPassword} className="space-y-3.5 text-xs">
+            <div className="p-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-800 text-[11px] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
+              <span>Akun Pemilik Utama memiliki wewenang penuh atas laporan dan akun staf.</span>
+            </div>
+
+            <Input
+              label="Kata Sandi Saat Ini"
+              type="password"
+              placeholder="••••••••"
+              value={ownerPasswordForm.currentPassword}
+              onChange={(e) => setOwnerPasswordForm({ ...ownerPasswordForm, currentPassword: e.target.value })}
+              required
+            />
+
+            <Input
+              label="Kata Sandi Baru"
+              type="password"
+              placeholder="Minimal 6 karakter"
+              value={ownerPasswordForm.newPassword}
+              onChange={(e) => setOwnerPasswordForm({ ...ownerPasswordForm, newPassword: e.target.value })}
+              required
+            />
+
+            <Input
+              label="Ulangi Kata Sandi Baru"
+              type="password"
+              placeholder="Ketik ulang kata sandi baru"
+              value={ownerPasswordForm.confirmPassword}
+              onChange={(e) => setOwnerPasswordForm({ ...ownerPasswordForm, confirmPassword: e.target.value })}
+              required
+            />
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button variant="secondary" type="button" onClick={onClose}>
+                Batal
+              </Button>
+              <Button type="submit">Ubah Sandi Owner</Button>
+            </div>
+          </form>
+        )}
+
+        {/* ========================================================= */}
+        {/* TAB 3 (OWNER): PENYIMPANAN SEMENTARA FRONTEND             */}
+        {/* ========================================================= */}
+        {isOwner && activeTab === 'storage' && (
+          <div className="space-y-3.5 text-xs">
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800 dark:text-slate-200">Status Penyimpanan Sementara (Frontend LocalStorage)</span>
+                <Badge variant="success">Aktif (Offline-Ready)</Badge>
+              </div>
+              <p className="text-slate-500 text-[11px] leading-relaxed">
+                Seluruh data transaksi, perubahan stok, keranjang kasir, dan akun disimpan di peramban Anda.
+                Data <strong>tetap aman dan tidak hilang</strong> meskipun halaman direfresh atau dimuat ulang.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200 space-y-2">
+              <div className="flex items-center gap-2 font-bold text-xs">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Opsi Pembersihan & Reset Data Simulasi</span>
+              </div>
+              <p className="text-[11px] text-amber-800">
+                Gunakan tombol di bawah jika Anda ingin mengembalikan seluruh data produk dan transaksi ke kondisi pengujian awal.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleResetLocalStorage}
+                icon={<RotateCcw className="w-3.5 h-3.5 text-amber-600" />}
+                className="mt-2 text-amber-800 border-amber-300 hover:bg-amber-100 font-semibold"
+              >
+                Reset Data Lokal ke Awal
+              </Button>
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-slate-100">
+              <Button variant="secondary" onClick={onClose}>
+                Tutup
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* TAB KASIR 1: PROFIL & SANDI KASIR SENDIRI                 */}
+        {/* ========================================================= */}
+        {!isOwner && activeTab === 'cashierProfile' && (
+          <form onSubmit={handleSaveCashierProfile} className="space-y-3.5 text-xs">
+            <Input
+              label="Nama Lengkap Kasir"
+              value={cashierPasswordForm.name}
+              onChange={(e) => setCashierPasswordForm({ ...cashierPasswordForm, name: e.target.value })}
+              required
+            />
+
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
+              <div>Username Login: <strong className="text-slate-900">{activeUser?.username || 'kasir'}</strong></div>
+              <div>Peran Sistem: <Badge variant="secondary">Kasir Operasional</Badge></div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100">
+              <span className="block font-bold text-slate-900 dark:text-white mb-2">Ubah Kata Sandi Pribadi (Opsional)</span>
+
+              <div className="space-y-3">
+                <Input
+                  label="Kata Sandi Baru"
+                  type="password"
+                  placeholder="Isi jika ingin mengganti sandi akun"
+                  value={cashierPasswordForm.newPassword}
+                  onChange={(e) => setCashierPasswordForm({ ...cashierPasswordForm, newPassword: e.target.value })}
+                />
+
+                {cashierPasswordForm.newPassword && (
+                  <Input
+                    label="Konfirmasi Kata Sandi Baru"
+                    type="password"
+                    placeholder="Ketik ulang kata sandi baru"
+                    value={cashierPasswordForm.confirmPassword}
+                    onChange={(e) => setCashierPasswordForm({ ...cashierPasswordForm, confirmPassword: e.target.value })}
+                    required
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button variant="secondary" type="button" onClick={onClose}>
+                Batal
+              </Button>
+              <Button type="submit">Simpan Profil Kasir</Button>
+            </div>
+          </form>
+        )}
+
+        {/* ========================================================= */}
+        {/* TAB KASIR 2: PRINTER STRUK & PREFERENSI POS               */}
+        {/* ========================================================= */}
+        {!isOwner && activeTab === 'printer' && (
+          <form onSubmit={handleSaveCashierSettings} className="space-y-3.5 text-xs">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Format Lebar Kertas Printer Termal Kasir
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setCashierSettings({ ...cashierSettings, paperWidth: '58mm' })}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    cashierSettings.paperWidth === '58mm'
+                      ? 'border-blue-600 bg-blue-50/50 shadow-xs'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80'
+                  }`}
+                >
+                  <div className="font-bold text-slate-900 dark:text-white">58 mm (Mini Thermal)</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">Printer Bluetooth / USB saku standar</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCashierSettings({ ...cashierSettings, paperWidth: '80mm' })}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    cashierSettings.paperWidth === '80mm'
+                      ? 'border-blue-600 bg-blue-50/50 shadow-xs'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80'
+                  }`}
+                >
+                  <div className="font-bold text-slate-900 dark:text-white">80 mm (Standar POS)</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">Printer meja kasir gerai besar</div>
+                </button>
+              </div>
+            </div>
+
+            <Input
+              label="Catatan Kaki Struk (Receipt Footer)"
+              value={cashierSettings.receiptFooter}
+              onChange={(e) => setCashierSettings({ ...cashierSettings, receiptFooter: e.target.value })}
+              helperText="Teks ini tercetak di bagian paling bawah struk belanja konsumen."
+            />
+
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cashierSettings.autoPrintReceipt}
+                  onChange={(e) => setCashierSettings({ ...cashierSettings, autoPrintReceipt: e.target.checked })}
+                  className="rounded text-blue-600 focus:ring-blue-500"
+                />
+                <span className="font-semibold text-slate-800">Buka dialog cetak otomatis saat transaksi selesai</span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cashierSettings.soundAlert}
+                  onChange={(e) => setCashierSettings({ ...cashierSettings, soundAlert: e.target.checked })}
+                  className="rounded text-blue-600 focus:ring-blue-500"
+                />
+                <span className="font-semibold text-slate-800">Suara konfirmasi audio saat menambah item ke keranjang</span>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button variant="secondary" type="button" onClick={onClose}>
+                Batal
+              </Button>
+              <Button type="submit">Simpan Pengaturan Kasir</Button>
+            </div>
+          </form>
+        )}
+      </div>
+    </Modal>
+  );
+}

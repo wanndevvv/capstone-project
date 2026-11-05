@@ -1,0 +1,19 @@
+{
+  "name": "Frozen Food Azizah — Kasir & Katalog Digital",
+  "short_name": "Azizah Food",
+  "description": "Sistem Kasir Digital dan Katalog Resmi Frozen Food Azizah Lupak Dalam, Kapuas Kuala",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/logo-azizah.png",
+      "sizes": "192x192 512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
+

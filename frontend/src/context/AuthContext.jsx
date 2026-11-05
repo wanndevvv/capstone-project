@@ -2,48 +2,159 @@ import React, { useState, useEffect } from 'react';
 import { AuthContext } from './auth-context-def';
 import { MOCK_ROLES } from '../data/mockData';
 
-const STORAGE_KEY = 'frozen_food_azizah_active_role';
+const ROLE_STORAGE_KEY = 'frozen_food_azizah_active_role';
+const STAFF_STORAGE_KEY = 'frozen_food_azizah_staff_list';
+
+const DEFAULT_STAFF_LIST = [
+  {
+    id: 'staff-01',
+    name: 'Ibu Ratna Wati',
+    username: 'ratna.wati',
+    email: 'ratna.wati@frozenazizah.id',
+    password: '••••••••',
+    role: 'owner',
+    badge: 'Owner',
+    status: 'ACTIVE',
+    createdAt: '2026-10-01T08:00:00.000Z',
+  },
+  {
+    id: 'staff-02',
+    name: 'Ahmad Hidayat',
+    username: 'ahmad.hidayat',
+    email: 'ahmad.hidayat@frozenazizah.id',
+    password: '••••••••',
+    role: 'staff',
+    badge: 'Kasir',
+    status: 'ACTIVE',
+    createdAt: '2026-10-15T09:30:00.000Z',
+  },
+];
 
 /**
- * Provider konteks otentikasi dan simulasi role untuk Frozen Food Azizah.
- * Memudahkan pengujian multi-peran (Owner, Kasir, dan Publik) secara lokal.
+ * Provider konteks otentikasi, sesi login, dan manajemen staf untuk Frozen Food Azizah.
+ * Menyimpan role aktif dan daftar akun pegawai ke localStorage secara persisten
+ * sehingga saat halaman di-refresh data sesi pengguna tidak hilang.
  */
 export function AuthProvider({ children }) {
-  // Default ke 'public' agar pengunjung luar melihat etalase toko secara normal
+  // Role aktif saat ini (disimpan persisten di localStorage)
   const [currentRole, setCurrentRole] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem(ROLE_STORAGE_KEY);
     return saved && MOCK_ROLES[saved.toUpperCase()] ? saved : 'public';
   });
 
+  // Daftar akun pegawai & kasir
+  const [staffList, setStaffList] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STAFF_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // Fallback
+    }
+    return DEFAULT_STAFF_LIST;
+  });
+
+  // State global untuk modal Kelola Kasir (hanya Owner)
+  const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
+
+  // State global untuk modal Pengaturan (Owner & Kasir terpisah)
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, currentRole);
+    localStorage.setItem(ROLE_STORAGE_KEY, currentRole);
   }, [currentRole]);
 
-  const activeUser = MOCK_ROLES[currentRole.toUpperCase()] || MOCK_ROLES.PUBLIC;
+  useEffect(() => {
+    localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(staffList));
+  }, [staffList]);
 
-  /**
-   * Mengganti peran aktif (Owner, Staff, atau Public)
-   * @param {'owner' | 'staff' | 'public'} roleName
-   */
+  // Data profil user aktif disinkronkan dengan data staf di localStorage
+  const activeUser = (() => {
+    if (currentRole === 'owner') {
+      const found = staffList.find((s) => s.role === 'owner');
+      return found ? { ...MOCK_ROLES.OWNER, ...found } : MOCK_ROLES.OWNER;
+    }
+    if (currentRole === 'staff') {
+      const found = staffList.find((s) => s.role === 'staff');
+      return found ? { ...MOCK_ROLES.STAFF, ...found } : MOCK_ROLES.STAFF;
+    }
+    return MOCK_ROLES.PUBLIC;
+  })();
+
   const switchRole = (roleName) => {
     if (['owner', 'staff', 'public'].includes(roleName)) {
       setCurrentRole(roleName);
     }
   };
 
-  /**
-   * Masuk sebagai peran tertentu (simulasi login)
-   */
   const loginAs = (roleName) => {
     switchRole(roleName);
   };
 
-  /**
-   * Keluar ke mode publik
-   */
   const logout = () => {
     setCurrentRole('public');
   };
+
+  // Tambah akun kasir baru
+  const addStaff = ({ name, username, email, password, role = 'staff' }) => {
+    const newStaff = {
+      id: `staff-${Date.now().toString().slice(-4)}`,
+      name: name.trim(),
+      username: username ? username.trim() : email.split('@')[0],
+      email: email.trim(),
+      password: password || 'kasir123',
+      role,
+      badge: role === 'owner' ? 'Owner' : 'Kasir',
+      status: 'ACTIVE',
+      createdAt: new Date().toISOString(),
+    };
+
+    setStaffList((prev) => [...prev, newStaff]);
+    return newStaff;
+  };
+
+  // Ubah akun kasir (Username, Nama, dan Sandi Baru)
+  const updateStaff = (id, updatedFields) => {
+    setStaffList((prev) =>
+      prev.map((staff) => {
+        if (staff.id === id) {
+          return {
+            ...staff,
+            ...updatedFields,
+            badge: (updatedFields.role || staff.role) === 'owner' ? 'Owner' : 'Kasir',
+          };
+        }
+        return staff;
+      })
+    );
+  };
+
+  // Toggle status aktif / nonaktif kasir
+  const toggleStaffStatus = (id) => {
+    setStaffList((prev) =>
+      prev.map((staff) => {
+        if (staff.id === id) {
+          if (staff.role === 'owner') return staff;
+          const nextStatus = staff.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+          return { ...staff, status: nextStatus };
+        }
+        return staff;
+      })
+    );
+  };
+
+  // Hapus akun kasir
+  const deleteStaff = (id) => {
+    setStaffList((prev) => prev.filter((s) => s.id !== id || s.role === 'owner'));
+  };
+
+  const openStaffManagement = () => setIsStaffModalOpen(true);
+  const closeStaffManagement = () => setIsStaffModalOpen(false);
+
+  const openSettings = () => setIsSettingsModalOpen(true);
+  const closeSettings = () => setIsSettingsModalOpen(false);
 
   const isOwner = currentRole === 'owner';
   const isStaff = currentRole === 'staff';
@@ -57,9 +168,20 @@ export function AuthProvider({ children }) {
     isStaff,
     isPublic,
     isAuthenticated,
+    staffList,
+    isStaffModalOpen,
+    isSettingsModalOpen,
     switchRole,
     loginAs,
     logout,
+    addStaff,
+    updateStaff,
+    toggleStaffStatus,
+    deleteStaff,
+    openStaffManagement,
+    closeStaffManagement,
+    openSettings,
+    closeSettings,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

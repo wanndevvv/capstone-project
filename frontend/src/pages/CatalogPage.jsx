@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { STORE_PROFILE, CATEGORIES, MOCK_PRODUCTS } from '../data/mockData';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
@@ -37,12 +37,53 @@ export function CatalogPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredProducts = MOCK_PRODUCTS.filter((product) => {
+  const PRODUCTS_STORAGE_KEY = 'frozen_food_azizah_products';
+
+  // Sinkronkan daftar produk dari penyimpanan lokal (localStorage)
+  const [products, setProducts] = useState(() => {
+    try {
+      const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // Fallback
+    }
+    return MOCK_PRODUCTS;
+  });
+
+  useEffect(() => {
+    const syncProducts = () => {
+      try {
+        const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            setProducts(parsed);
+          }
+        }
+      } catch {
+        // Fallback
+      }
+    };
+
+    window.addEventListener('storage', syncProducts);
+    window.addEventListener('focus', syncProducts);
+    window.addEventListener('products_updated', syncProducts);
+    return () => {
+      window.removeEventListener('storage', syncProducts);
+      window.removeEventListener('focus', syncProducts);
+      window.removeEventListener('products_updated', syncProducts);
+    };
+  }, []);
+
+  const filteredProducts = products.filter((product) => {
     const matchCategory =
       selectedCategory === 'all' || product.category === selectedCategory;
     const matchSearch =
       product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.description.toLowerCase().includes(searchQuery.toLowerCase());
+      (product.description ? product.description.toLowerCase().includes(searchQuery.toLowerCase()) : false);
     return matchCategory && matchSearch;
   });
 
@@ -51,30 +92,20 @@ export function CatalogPage() {
       {/* 1. SECTION BERANDA — HERO VIDEO FULL-BLEED ALAMI */}
       <section
         id="beranda"
-        className="relative w-full -mt-16 sm:-mt-20 pt-24 sm:pt-32 pb-14 sm:pb-20 px-4 sm:px-8 lg:px-14 min-h-[480px] sm:min-h-[580px] md:min-h-[660px] lg:min-h-[720px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-center text-center bg-slate-900 border-b border-slate-200/80"
+        className="relative w-full -mt-16 sm:-mt-20 pt-24 sm:pt-32 pb-14 sm:pb-20 px-4 sm:px-8 lg:px-14 min-h-[480px] sm:min-h-[560px] lg:min-h-[660px] xl:min-h-[720px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-center text-center bg-slate-950 border-b border-slate-200/80 dark:border-slate-800"
       >
-        {/* Layer 1: Ambient Backdrop Video (Khusus Layar Mobile & Tablet agar tidak ada ruang kosong saat video mengecil proporsional) */}
+        {/* Video Latar Full Penuh di SEMUA Ukuran Layar (HP, Tablet, dan Desktop) */}
         <video
           src="/toko_azizah_hero.mp4"
           autoPlay
           loop
           muted
           playsInline
-          className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-40 md:hidden pointer-events-none"
-        />
-
-        {/* Layer 2: Video Utama Toko UMKM (object-contain di mobile/tablet agar SELURUH toko terlihat penuh tanpa terpotong, object-cover di desktop) */}
-        <video
-          src="/toko_azizah_hero.mp4"
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="absolute inset-0 w-full h-full object-contain md:object-cover object-center"
+          className="absolute inset-0 w-full h-full object-cover object-center"
         />
 
         {/* Ambient Scrim Halus agar Video Tetap Cerah dan Teks Terbaca Kontras */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/40 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-black/45 pointer-events-none" />
 
         {/* Konten Utama Hero di Tengah dengan Animasi Framer Motion */}
         <motion.div
@@ -172,14 +203,14 @@ export function CatalogPage() {
           >
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 text-left">
               <div>
-                <span className="text-xs font-bold text-blue-600 uppercase tracking-widest block">
+                <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest block">
                   Varian Olahan
                 </span>
-                <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
+                <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
                   Kategori Frozen Food Favorit
                 </h2>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Pilih kategori untuk memfilter menu cepat
               </p>
             </div>
@@ -201,13 +232,13 @@ export function CatalogPage() {
                     className={`p-3.5 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
                       isSelected
                         ? 'border-blue-600 bg-blue-600 text-white shadow-md'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/80'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-2">
                       <Sparkles
                         className={`w-4 h-4 ${
-                          isSelected ? 'text-blue-200' : 'text-slate-400'
+                          isSelected ? 'text-blue-200' : 'text-slate-400 dark:text-slate-500'
                         }`}
                       />
                       {isSelected && (
@@ -227,13 +258,13 @@ export function CatalogPage() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800"
           >
             <div className="text-left">
-              <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+              <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Koleksi Menu Siap Masak
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Klik tombol 'Pesan' untuk memesan langsung ke toko Frozen Food Azizah via WhatsApp
               </p>
             </div>
@@ -249,7 +280,7 @@ export function CatalogPage() {
           </motion.div>
 
           {/* Grid Kartu Produk dengan Animasi Framer Motion */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {filteredProducts.length === 0 ? (
               <div className="col-span-full py-6">
                 <EmptyState
@@ -291,10 +322,10 @@ export function CatalogPage() {
                     whileHover={{ y: -6 }}
                     className="flex"
                   >
-                    <Card className="flex flex-col justify-between w-full group hover:border-blue-300 hover:shadow-lg transition-all duration-300 bg-white rounded-3xl overflow-hidden">
+                    <Card className="flex flex-col justify-between w-full group hover:border-blue-300 hover:shadow-lg transition-all duration-300 bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden">
                       <div>
                         {/* Foto Produk */}
-                        <div className="relative aspect-4/3 overflow-hidden bg-slate-100">
+                        <div className="relative aspect-4/3 overflow-hidden bg-slate-100 dark:bg-slate-800">
                           <img
                             src={product.image}
                             alt={product.name}
@@ -312,22 +343,22 @@ export function CatalogPage() {
                           <span className="text-[10px] text-blue-600 font-bold uppercase tracking-wider block">
                             {product.unit}
                           </span>
-                          <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1">
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-1">
                             {product.name}
                           </h3>
-                          <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
                             {product.description}
                           </p>
                         </div>
                       </div>
 
                       <div className="p-4 pt-0">
-                        <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                           <div className="text-left">
-                            <div className="text-base font-black text-slate-900">
+                            <div className="text-base font-black text-slate-900 dark:text-white">
                               {formatRupiah(product.price)}
                             </div>
-                            <span className="text-[10px] text-slate-400 font-medium">
+                            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
                               {isOutOfStock
                                 ? 'Segera Restok'
                                 : `Tersedia: ${product.stock} pack`}
@@ -371,10 +402,10 @@ export function CatalogPage() {
             className="text-center max-w-2xl mx-auto space-y-2"
           >
             <Badge variant="info">Standar Kualitas</Badge>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
               Kenapa Memilih Frozen Food Azizah?
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
               Komitmen kami menyajikan kualitas makanan beku terbaik untuk konsumsi sehari-hari keluarga Anda di Kapuas Kuala dan sekitarnya.
             </p>
           </motion.div>
@@ -408,10 +439,10 @@ export function CatalogPage() {
             ].map((item, idx) => {
               const Icon = item.icon;
               const colorMap = {
-                blue: 'bg-blue-50 text-blue-600',
-                emerald: 'bg-emerald-50 text-emerald-600',
-                amber: 'bg-amber-50 text-amber-600',
-                rose: 'bg-rose-50 text-rose-600',
+                blue: 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400',
+                emerald: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400',
+                amber: 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400',
+                rose: 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400',
               };
               return (
                 <motion.div
@@ -422,7 +453,7 @@ export function CatalogPage() {
                   transition={{ duration: 0.4, delay: idx * 0.1 }}
                   whileHover={{ y: -6 }}
                 >
-                  <Card className="p-5 border-slate-200 bg-white space-y-3 h-full hover:border-blue-200 hover:shadow-md transition-all">
+                  <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 h-full hover:border-blue-200 dark:hover:border-blue-800/60 hover:shadow-md transition-all">
                     <div
                       className={`w-12 h-12 rounded-2xl flex items-center justify-center font-bold ${
                         colorMap[item.color]
@@ -430,10 +461,10 @@ export function CatalogPage() {
                     >
                       <Icon className="w-6 h-6" />
                     </div>
-                    <h3 className="font-bold text-slate-900 text-sm">
+                    <h3 className="font-bold text-slate-900 dark:text-white text-sm">
                       {item.title}
                     </h3>
-                    <p className="text-xs text-slate-500 leading-relaxed">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       {item.desc}
                     </p>
                   </Card>
@@ -450,7 +481,7 @@ export function CatalogPage() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
-            className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200/90 shadow-xs"
+            className="bg-white dark:bg-slate-900/95 rounded-3xl p-6 sm:p-10 border border-slate-200/90 dark:border-slate-800 shadow-xs"
           >
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
               {/* Kolom Kiri: Profil & Komitmen Mutu UMKM */}
@@ -463,25 +494,25 @@ export function CatalogPage() {
               >
                 <div className="flex items-center gap-2">
                   <Badge variant="info">Profil Resmi UMKM</Badge>
-                  <span className="text-[11px] text-slate-500 font-medium">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                     Kapuas Kuala, Kalteng
                   </span>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                   Tentang Frozen Food Azizah
                 </h2>
 
-                <p className="text-sm text-slate-600 leading-relaxed font-normal">
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
                   Toko Frozen Food Azizah adalah usaha mikro kuliner keluarga yang berpusat di{' '}
-                  <span className="font-semibold text-slate-800">
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
                     Jl. Keramat No.RT.05, Lupak Dalam, Kec. Kapuas Kuala, Kabupaten Kapuas, Kalimantan Tengah
                   </span>
                   . Didirikan dan dikelola langsung oleh{' '}
-                  <span className="font-semibold text-slate-800">Ibu Ratna Wati</span>.
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">Ibu Ratna Wati</span>.
                 </p>
 
-                <p className="text-sm text-slate-600 leading-relaxed font-normal">
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
                   Berawal dari kepedulian untuk membantu para ibu dan keluarga di wilayah Kapuas dalam menyajikan hidangan lezat, higienis, dan bersertifikasi halal secara praktis tanpa repot. Kami menghadirkan aneka pilihan nugget krispi, sosis premium, bakso sapi segar, serta olahan dimsum berkualitas dari produsen ternama dengan rantai dingin -18°C yang terjaga sempurna.
                 </p>
 
@@ -508,12 +539,12 @@ export function CatalogPage() {
                       viewport={{ once: true }}
                       transition={{ duration: 0.4, delay: 0.2 + i * 0.1 }}
                       whileHover={{ y: -4 }}
-                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1 hover:border-slate-200 transition-all text-left"
+                      className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700/80 space-y-1 hover:border-slate-200 dark:hover:border-slate-700 transition-all text-left"
                     >
-                      <div className="font-bold text-xs text-slate-900">
+                      <div className="font-bold text-xs text-slate-900 dark:text-white">
                         {val.title}
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                         {val.desc}
                       </p>
                     </motion.div>
@@ -522,7 +553,7 @@ export function CatalogPage() {
 
                 {/* Banner Gerai Fisik Toko Azizah (Video Fasad Toko Asli) */}
                 <div className="pt-2">
-                  <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-xs aspect-21/9 bg-slate-900 group">
+                  <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs aspect-21/9 bg-slate-900 group">
                     <video
                       src="/toko_azizah_hero.mp4"
                       autoPlay
@@ -531,11 +562,11 @@ export function CatalogPage() {
                       playsInline
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
-                    <div className="absolute bottom-2 left-2 right-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-xs text-left flex items-center justify-between">
-                      <div className="text-xs font-bold text-slate-900">
+                    <div className="absolute bottom-2 left-2 right-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs text-left flex items-center justify-between">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white">
                         Gerai Fisik Toko Azizah
                       </div>
-                      <div className="text-[10px] text-slate-500 font-medium">
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
                         Jl. Keramat RT.05, Lupak Dalam
                       </div>
                     </div>
@@ -556,7 +587,7 @@ export function CatalogPage() {
                     <Badge variant="success" showDot>
                       Testimoni Pelanggan
                     </Badge>
-                    <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
+                    <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
                       Apa Kata Keluarga di Kapuas?
                     </h3>
                   </div>
@@ -565,13 +596,13 @@ export function CatalogPage() {
                       <span>★ 5.0</span>
                       <span className="text-xs text-slate-400 font-normal">/ 5.0</span>
                     </div>
-                    <div className="text-[10px] text-slate-500">
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
                       Ulasan Pelanggan Puas
                     </div>
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   Pengalaman nyata dari para ibu rumah tangga, pengusaha katering, dan warga sekitar Kapuas Kuala yang mempercayakan hidangan beku sehari-hari kepada Toko Frozen Food Azizah.
                 </p>
 
@@ -590,15 +621,15 @@ export function CatalogPage() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5 }}
-          className="bg-white rounded-3xl py-10 sm:py-14 px-6 sm:px-10 lg:px-14 border border-slate-200/90 text-left shadow-xs space-y-8"
+          className="bg-white dark:bg-slate-900/95 rounded-3xl py-10 sm:py-14 px-6 sm:px-10 lg:px-14 border border-slate-200/90 dark:border-slate-800 text-left shadow-xs space-y-8"
         >
           {/* Header Seksi Terpusat & Rapi */}
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <Badge variant="info">Panduan Praktis</Badge>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               3 Langkah Mudah Memesan
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed font-normal">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed font-normal">
               Belanja frozen food praktis dan higienis dari kenyamanan rumah Anda, siap diantar dalam suhu beku terjaga.
             </p>
           </div>
@@ -608,21 +639,21 @@ export function CatalogPage() {
             {[
               {
                 num: '1',
-                icon: <Search className="w-5 h-5 text-blue-600" />,
+                icon: <Search className="w-5 h-5 text-blue-600 dark:text-blue-400" />,
                 title: 'Pilih Menu Favorit',
                 desc: 'Jelajahi pilihan nugget krispi, sosis lezat, dimsum gurih, dan bakso di katalog. Cek harga dan ketersediaan stok terupdate.',
                 badge: 'Tersedia 10+ Menu',
               },
               {
                 num: '2',
-                icon: <MessageCircle className="w-5 h-5 text-emerald-600" />,
+                icon: <MessageCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />,
                 title: 'Kirim Pesan WhatsApp',
                 desc: "Klik tombol 'Pesan via WhatsApp', format pesanan otomatis terisi rapi. Konfirmasikan jumlah pesanan dan alamat pengantaran Anda.",
                 badge: 'Format Otomatis',
               },
               {
                 num: '3',
-                icon: <Truck className="w-5 h-5 text-blue-600" />,
+                icon: <Truck className="w-5 h-5 text-blue-600 dark:text-blue-400" />,
                 title: 'Diantar & Bayar Mudah',
                 desc: 'Pesanan dikemas higienis dengan standar -18°C dan diantar ke alamat Anda. Bayar aman via QRIS, Transfer BCA, atau Tunai di tempat.',
                 badge: 'Suhu Terjaga -18°C',
@@ -635,31 +666,31 @@ export function CatalogPage() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: idx * 0.12 }}
                 whileHover={{ y: -5 }}
-                className="bg-slate-50/70 hover:bg-white p-6 sm:p-7 rounded-2xl border border-slate-200/80 hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between space-y-4 group"
+                className="bg-slate-50/70 dark:bg-slate-800/60 hover:bg-white dark:hover:bg-slate-800 p-6 sm:p-7 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 hover:border-blue-300 dark:hover:border-blue-500/50 hover:shadow-md transition-all flex flex-col justify-between space-y-4 group"
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-sm shadow-xs group-hover:scale-110 transition-transform">
                       {step.num}
                     </div>
-                    <div className="p-2 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+                    <div className="p-2 rounded-xl bg-white dark:bg-slate-700 border border-slate-200/80 dark:border-slate-600 shadow-2xs">
                       {step.icon}
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <h3 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                       {step.title}
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
                       {step.desc}
                     </p>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                <div className="pt-3 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                   <span>Tahap {step.num}</span>
-                  <span className="text-blue-600 font-semibold">{step.badge}</span>
+                  <span className="text-blue-600 dark:text-blue-400 font-semibold">{step.badge}</span>
                 </div>
               </motion.div>
             ))}
@@ -679,11 +710,11 @@ export function CatalogPage() {
               <span className="text-xs font-bold text-blue-600 uppercase tracking-widest block">
                 Hubungi & Kunjungi
               </span>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-0.5">
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
                 Kontak & Lokasi Toko Kami
               </h2>
             </div>
-            <p className="text-xs sm:text-sm text-slate-500">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
               Kunjungi gerai fisik kami atau pesan via WhatsApp untuk pengiriman cepat
             </p>
           </motion.div>
@@ -696,59 +727,59 @@ export function CatalogPage() {
               viewport={{ once: true }}
               transition={{ duration: 0.5 }}
               whileHover={{ y: -4 }}
-              className="lg:col-span-5 flex flex-col justify-between bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6"
+              className="lg:col-span-5 flex flex-col justify-between bg-white dark:bg-slate-900/95 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6"
             >
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <Badge variant="success" showDot>
                     Toko Buka Setiap Hari
                   </Badge>
-                  <span className="text-xs font-semibold text-slate-500">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                     {STORE_PROFILE.operatingHours}
                   </span>
                 </div>
 
                 <div>
-                  <h3 className="text-xl font-black text-slate-900 tracking-tight">
+                  <h3 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
                     {STORE_PROFILE.name}
                   </h3>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                     {STORE_PROFILE.tagline}. Melayani pembelian langsung di toko maupun pemesanan antar di wilayah Kapuas Kuala dan sekitarnya.
                   </p>
                 </div>
 
-                <div className="space-y-3 pt-3 text-xs text-slate-600 border-t border-slate-100">
-                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-slate-50/70 hover:bg-slate-50 border border-slate-200/70 transition-colors">
-                    <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
-                      <MapPin className="w-4 h-4 text-slate-700" />
+                <div className="space-y-3 pt-3 text-xs text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/70 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/80 transition-colors">
+                    <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                      <MapPin className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     </div>
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-900">Alamat Resmi Toko:</div>
-                      <p className="text-slate-600 leading-relaxed mt-0.5">
+                      <div className="font-bold text-slate-900 dark:text-white">Alamat Resmi Toko:</div>
+                      <p className="text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">
                         {STORE_PROFILE.address}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-slate-50/70 hover:bg-slate-50 border border-slate-200/70 transition-colors">
-                    <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
-                      <Clock className="w-4 h-4 text-slate-700" />
+                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/70 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/80 transition-colors">
+                    <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                      <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     </div>
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-900">Jam Operasional:</div>
-                      <p className="text-slate-600 leading-relaxed mt-0.5">
+                      <div className="font-bold text-slate-900 dark:text-white">Jam Operasional:</div>
+                      <p className="text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">
                         {STORE_PROFILE.operatingHours} (Buka Setiap Hari)
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-slate-50/70 hover:bg-slate-50 border border-slate-200/70 transition-colors">
-                    <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
-                      <PhoneCall className="w-4 h-4 text-slate-700" />
+                  <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/70 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/80 transition-colors">
+                    <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                      <PhoneCall className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     </div>
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-900">Kontak Telepon / WhatsApp:</div>
-                      <p className="text-slate-600 leading-relaxed mt-0.5">
+                      <div className="font-bold text-slate-900 dark:text-white">Kontak Telepon / WhatsApp:</div>
+                      <p className="text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">
                         {STORE_PROFILE.phone} (a.n {STORE_PROFILE.owner})
                       </p>
                     </div>
@@ -756,11 +787,11 @@ export function CatalogPage() {
                 </div>
 
                 {/* Rincian Pembayaran */}
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                  <div className="text-[11px] font-bold text-slate-800">
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/80 space-y-1">
+                  <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
                     Metode Pembayaran Resmi:
                   </div>
-                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                     Tunai (Cash), QRIS All Payment, serta Transfer Bank BCA ({STORE_PROFILE.bankAccount.number} a.n {STORE_PROFILE.bankAccount.holder}).
                   </p>
                 </div>

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { STORE_PROFILE } from '../../data/mockData';
 import { useAuth } from '../../context/useAuth';
+import { ThemeToggle } from '../ui/theme-toggle';
 import {
   Home,
   ShoppingBag,
@@ -25,13 +26,13 @@ import {
  * - Desain navbar kasir & owner dibuat sama persis (Kasir POS, Produk & Stok, Riwayat Transaksi, Laporan Omset, Etalase Toko).
  * - Teks single-line dengan whitespace-nowrap agar rapi tanpa patah baris.
  * - Posisi Sticky terpusat (Dead-Center) seimbang secara visual di tengah layar tanpa tertarik ke kiri/kanan.
+ * - Mendukung Mode Gelap (Dark Mode) dan pengatur tema.
  */
 export function Header() {
   const { activeUser, isAuthenticated, logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('beranda');
   const location = useLocation();
-  const navigate = useNavigate();
 
   const isPublicPage = location.pathname === '/' || location.pathname === '/katalog';
 
@@ -44,12 +45,14 @@ export function Header() {
     { id: 'kontak', label: 'Kontak & Lokasi', icon: MapPin, href: '#kontak' },
   ];
 
-  // Menu operasional internal (Desain sama persis untuk Owner dan Kasir)
+  const isOwner = activeUser?.role === 'owner';
+
+  // Menu operasional internal (Kasir 4 modul operasional, Owner 5 modul termasuk Laporan Omset)
   const internalNavItems = [
     { to: '/kasir', label: 'Kasir POS', icon: ShoppingBag },
     { to: '/produk', label: 'Produk & Stok', icon: Package },
     { to: '/riwayat', label: 'Riwayat Transaksi', icon: History },
-    { to: '/laporan', label: 'Laporan Omset', icon: BarChart3 },
+    ...(isOwner ? [{ to: '/laporan', label: 'Laporan Omset', icon: BarChart3 }] : []),
     { to: '/', label: 'Etalase Toko', icon: Store },
   ];
 
@@ -97,22 +100,20 @@ export function Header() {
           window.history.pushState(null, '', `#${targetId}`);
         }
       }
-    } else {
-      e.preventDefault();
-      navigate(targetId === 'beranda' ? '/' : `/#${targetId}`);
     }
   };
 
   return (
-    <div className="sticky top-3 sm:top-5 z-50 w-full px-4 sm:px-8 lg:px-12 max-w-[1536px] 2xl:max-w-[1680px] mx-auto transition-all">
-      <header className="flex items-center justify-between gap-4 sm:gap-6 lg:gap-8 text-slate-800 transition-all min-h-[44px]">
-        {/* Sisi Kiri: Logo Toko Azizah dalam Kapsul Frosted Glass Terpisah */}
-        <div className="flex-1 flex items-center justify-start shrink-0 min-w-0">
+    <div className="sticky top-3 sm:top-5 z-50 w-full max-w-[1536px] 2xl:max-w-[1680px] mx-auto px-3 sm:px-6 lg:px-8 transition-all">
+      {/* Kontainer Grid 3 Kolom: Logo (Kiri), Menu (Tengah Geometris), Aksi (Kanan) */}
+      <header className="grid grid-cols-[auto_1fr] lg:grid-cols-[1fr_auto_1fr] items-center w-full">
+        {/* Sisi Kiri (Col 1 di Desktop: 1fr): Logo Brand Rata Kiri */}
+        <div className="flex items-center justify-start shrink-0">
           <Link
             to="/"
             onClick={(e) => handleMenuClick(e, 'beranda')}
-            className="flex items-center gap-2 shrink-0 bg-white/45 hover:bg-white/65 backdrop-blur-2xl rounded-full px-3.5 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.08)] hover:scale-105 transition-all border border-white/70"
-            title="Toko Azizah Frozen Food"
+            className="flex items-center gap-2 p-1.5 rounded-full bg-white/50 dark:bg-slate-900/70 hover:bg-white/70 dark:hover:bg-slate-900/90 backdrop-blur-2xl border border-white/70 dark:border-slate-700/60 shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)] transition-all active:scale-95 group"
+            title="Beranda Toko Frozen Food Azizah"
           >
             <img
               src="/logo-azizah.png"
@@ -122,77 +123,84 @@ export function Header() {
           </Link>
         </div>
 
-        {/* Sisi Tengah: Menu Navigasi Desktop Kapsul Frosted Glass Terpisah & Terpusat (Bebas Bentrok) */}
-        <nav className="hidden md:flex items-center justify-center shrink-0 text-xs lg:text-sm bg-white/45 hover:bg-white/55 backdrop-blur-2xl border border-white/70 px-3 py-1.5 rounded-full shadow-[0_8px_32px_rgba(0,0,0,0.08)] text-slate-800 font-semibold transition-all">
-          {isAuthenticated ? (
-            // Navigasi Khusus Staf & Owner (5 Modul Operasional Seragam)
-            <div className="flex items-center gap-1 whitespace-nowrap">
-              {internalNavItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = location.pathname === item.to;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={`flex items-center gap-1.5 px-3 lg:px-3.5 py-1.5 rounded-full font-semibold transition-all whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? 'bg-blue-600 text-white shadow-xs font-bold'
-                        : 'text-slate-800 hover:text-blue-600 hover:bg-white/50'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </div>
-          ) : (
-            // Navigasi Publik: 1. Beranda, 2. Katalog, 3. Keunggulan, 4. Tentang Kami, 5. Kontak & Lokasi
-            <div className="flex items-center gap-1 whitespace-nowrap">
-              {publicNavItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeSection === item.id;
-                return (
-                  <a
-                    key={item.id}
-                    href={item.href}
-                    onClick={(e) => handleMenuClick(e, item.id)}
-                    className={`flex items-center gap-1.5 px-3 lg:px-3.5 py-1.5 rounded-full transition-all whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? 'bg-blue-600 text-white shadow-xs font-bold'
-                        : 'text-slate-800 hover:text-blue-600 hover:bg-white/50 font-semibold'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{item.label}</span>
-                  </a>
-                );
-              })}
-            </div>
-          )}
-        </nav>
+        {/* Sisi Tengah (Col 2 di Desktop: auto): Menu Navigasi Presisi di Tengah Layar (Dead-Center) */}
+        <div className="hidden lg:flex items-center justify-center">
+          <nav className="flex items-center justify-center shrink-0 text-xs xl:text-sm bg-white/50 dark:bg-slate-900/70 hover:bg-white/60 dark:hover:bg-slate-900/90 backdrop-blur-2xl border border-white/70 dark:border-slate-700/60 px-2.5 xl:px-3.5 py-1.5 rounded-full shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-800 dark:text-slate-200 font-semibold transition-all">
+            {isAuthenticated ? (
+              // Navigasi Khusus Staf & Owner
+              <div className="flex items-center gap-1 whitespace-nowrap">
+                {internalNavItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = location.pathname === item.to;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      className={`flex items-center gap-1.5 px-2.5 xl:px-3.5 py-1.5 rounded-full font-semibold transition-all whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'bg-blue-600 text-white shadow-xs font-bold'
+                          : 'text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white/50 dark:hover:bg-slate-800/60'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            ) : (
+              // Navigasi Publik: 1. Beranda, 2. Katalog, 3. Keunggulan, 4. Tentang Kami, 5. Kontak & Lokasi
+              <div className="flex items-center gap-1 whitespace-nowrap">
+                {publicNavItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeSection === item.id;
+                  return (
+                    <a
+                      key={item.id}
+                      href={item.href}
+                      onClick={(e) => handleMenuClick(e, item.id)}
+                      className={`flex items-center gap-1.5 px-2.5 xl:px-3.5 py-1.5 rounded-full transition-all whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'bg-blue-600 text-white shadow-xs font-bold'
+                          : 'text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white/50 dark:hover:bg-slate-800/60 font-semibold'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+          </nav>
+        </div>
 
-        {/* Sisi Kanan: Tombol Aksi Kapsul Frosted Glass Terpisah (Pesan WA & Masuk Staf / Keluar) */}
-        <div className="flex-1 flex items-center justify-end gap-2.5 sm:gap-3 shrink-0 min-w-0">
-          {/* Tombol Pesan WhatsApp (Kapsul Frosted Glass Terpisah Mandiri) */}
+        {/* Sisi Kanan (Col 3 di Desktop: 1fr): Tombol Aksi Rata Kanan */}
+        <div className="flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
+          {/* Pengatur Tema Gelap/Terang: Tampil di Layar Desktop (hidden lg:flex), di Tablet & HP cukup di dalam dropdown hamburger */}
+          <div className="hidden lg:flex items-center">
+            <ThemeToggle />
+          </div>
+
+          {/* Tombol Pesan WhatsApp */}
           <a
             href={STORE_PROFILE.whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-slate-800 hover:text-emerald-700 bg-white/45 hover:bg-white/65 backdrop-blur-2xl border border-white/70 transition-all shadow-[0_8px_32px_rgba(0,0,0,0.08)] active:scale-95 whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-400 bg-white/50 dark:bg-slate-900/70 hover:bg-white/70 dark:hover:bg-slate-900/90 backdrop-blur-2xl border border-white/70 dark:border-slate-700/60 transition-all shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)] active:scale-95 whitespace-nowrap shrink-0"
             title="Pesan via WhatsApp Toko"
           >
-            <MessageCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <MessageCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span className="hidden sm:inline">Pesan WA</span>
           </a>
 
-          {/* Tombol Masuk Staf / Keluar (Kapsul Frosted Glass Terpisah Mandiri) */}
+          {/* Tombol Masuk Staf / Keluar (Tampil di Layar Tablet & Desktop) */}
           <div className="hidden sm:flex items-center shrink-0">
             {isAuthenticated ? (
               <button
                 type="button"
                 onClick={logout}
-                className="flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-rose-700 hover:text-rose-800 bg-white/45 hover:bg-rose-50/90 backdrop-blur-2xl border border-white/70 transition-colors shadow-[0_8px_32px_rgba(0,0,0,0.08)] active:scale-95 whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-rose-700 dark:text-rose-300 hover:text-rose-800 bg-white/50 dark:bg-slate-900/70 hover:bg-rose-50/90 dark:hover:bg-rose-950/60 backdrop-blur-2xl border border-white/70 dark:border-slate-700/60 transition-colors shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)] active:scale-95 whitespace-nowrap shrink-0"
                 title="Keluar dari akun kasir/owner"
               >
                 <LogOut className="w-3.5 h-3.5 shrink-0" />
@@ -201,20 +209,20 @@ export function Header() {
             ) : (
               <Link
                 to="/masuk"
-                className="flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-slate-800 hover:text-blue-700 bg-white/45 hover:bg-white/65 backdrop-blur-2xl border border-white/70 transition-all shadow-[0_8px_32px_rgba(0,0,0,0.08)] active:scale-95 whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-400 bg-white/50 dark:bg-slate-900/70 hover:bg-white/70 dark:hover:bg-slate-900/90 backdrop-blur-2xl border border-white/70 dark:border-slate-700/60 transition-all shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)] active:scale-95 whitespace-nowrap shrink-0"
                 title="Khusus Pegawai / Pemilik Toko"
               >
-                <User className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span>Masuk Staf</span>
               </Link>
             )}
           </div>
 
-          {/* Tombol Hamburger Mobile Menu (Frosted Glass Transparan) */}
+          {/* Tombol Hamburger Menu (Aktif di Layar < 1024px: Tablet & HP) */}
           <button
             type="button"
             onClick={toggleMobileMenu}
-            className="md:hidden flex items-center justify-center w-9 h-9 rounded-full bg-white/45 hover:bg-white/65 backdrop-blur-2xl text-slate-800 transition-all border border-white/70 shadow-[0_8px_32px_rgba(0,0,0,0.08)] active:scale-95 shrink-0"
+            className="lg:hidden flex items-center justify-center w-9 h-9 rounded-full bg-white/50 dark:bg-slate-900/70 hover:bg-white/70 dark:hover:bg-slate-900/90 backdrop-blur-2xl text-slate-800 dark:text-slate-200 transition-all border border-white/70 dark:border-slate-700/60 shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)] active:scale-95 shrink-0"
             aria-label={isMobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
           >
             {isMobileMenuOpen ? (
@@ -226,13 +234,19 @@ export function Header() {
         </div>
       </header>
 
-      {/* Dropdown Menu Mengambang untuk Mobile (Frosted Glass Cerah) */}
+      {/* Dropdown Menu Mengambang (Khusus Tablet & HP < 1024px) */}
       {isMobileMenuOpen && (
-        <div className="md:hidden mt-2 rounded-3xl bg-white/95 backdrop-blur-2xl border border-white/80 shadow-2xl p-4 text-slate-800 animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="lg:hidden mt-2 rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/80 dark:border-slate-800 shadow-2xl p-4 text-slate-800 dark:text-slate-100 animate-in fade-in slide-in-from-top-2 duration-200">
           <nav className="flex flex-col gap-1 text-sm">
+            {/* Switcher Tema di Menu Mobile (Sliding Pill) */}
+            <div className="p-2.5 mb-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Tema Tampilan</span>
+              <ThemeToggle />
+            </div>
+
             {isAuthenticated ? (
               <>
-                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-200 mb-1">
+                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-800 mb-1">
                   Menu Operasional ({activeUser?.role})
                 </div>
                 {internalNavItems.map((item) => {
@@ -246,7 +260,7 @@ export function Header() {
                       className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl font-semibold transition-all ${
                         isActive
                           ? 'bg-blue-600 text-white font-bold shadow-xs'
-                          : 'text-slate-700 hover:bg-slate-100'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -257,7 +271,7 @@ export function Header() {
               </>
             ) : (
               <>
-                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-200 mb-1">
+                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-800 mb-1">
                   Navigasi Halaman
                 </div>
                 {publicNavItems.map((item) => {
@@ -271,10 +285,10 @@ export function Header() {
                       className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl font-semibold transition-all ${
                         isActive
                           ? 'bg-blue-600 text-white font-bold shadow-xs'
-                          : 'text-slate-700 hover:bg-slate-100'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'
                       }`}
                     >
-                      <Icon className="w-4 h-4 text-blue-600" />
+                      <Icon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                       <span>{item.label}</span>
                     </a>
                   );
@@ -282,16 +296,16 @@ export function Header() {
               </>
             )}
 
-            {/* Aksi Bawah Mobile */}
-            <div className="pt-3 mt-2 border-t border-slate-200 flex flex-col gap-2">
+            {/* Aksi Bawah Mobile & Tablet */}
+            <div className="pt-3 mt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2">
               <a
                 href={STORE_PROFILE.whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={closeMobileMenu}
-                className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl text-xs font-bold bg-white/70 hover:bg-white border border-emerald-300 text-emerald-800 shadow-xs"
+                className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl text-xs font-bold bg-white/70 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-700 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 shadow-xs"
               >
-                <MessageCircle className="w-4 h-4 text-emerald-600" />
+                <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>Pesan Cepat via WhatsApp</span>
               </a>
 
@@ -302,7 +316,7 @@ export function Header() {
                     closeMobileMenu();
                     logout();
                   }}
-                  className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100"
+                  className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-100 dark:hover:bg-rose-900/60"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>Keluar dari Akun ({activeUser.badge})</span>
@@ -311,9 +325,9 @@ export function Header() {
                 <Link
                   to="/masuk"
                   onClick={closeMobileMenu}
-                  className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white/70 hover:bg-white border border-slate-200"
+                  className="flex items-center justify-center gap-2 w-full py-2.5 rounded-2xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/70 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700"
                 >
-                  <User className="w-4 h-4 text-blue-600" />
+                  <User className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   <span>Masuk Staf Toko</span>
                 </Link>
               )}

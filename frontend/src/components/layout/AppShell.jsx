@@ -1,25 +1,43 @@
-import React, { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useLocation, Link } from 'react-router-dom';
 import { Header } from './Header';
 import { Footer } from './Footer';
+import { Sidebar } from './Sidebar';
+import { DashboardTopBar } from './DashboardTopBar';
 import { BottomNav } from './BottomNav';
+import { StaffManagementModal } from './StaffManagementModal';
+import { SettingsModal } from './SettingsModal';
 import { InteractiveGrid } from '../ui/interactive-grid';
+import { ThemeToggle } from '../ui/theme-toggle';
 import { useAuth } from '../../context/useAuth';
+import { ArrowLeft, ShieldCheck, User } from 'lucide-react';
 
 /**
  * Shell utama tata letak aplikasi (AppShell).
- * - Pada katalog publik: hero section membentang penuh edge-to-edge tanpa gutter samping.
- * - Pada halaman operasional internal: tata letak widescreen ergonomis dengan padding presisi.
- * - Background InteractiveGrid aktif penuh di seluruh viewport.
- * - Pengarah otomatis smooth-scroll ketika ada hash navigasi (#katalog, #tentang, dll).
+ * - Rute Dashboard (/kasir, /produk, /riwayat, /laporan): Menggunakan SIDEBAR modern
+ *   khusus Kasir & Owner dengan DashboardTopBar terintegrasi.
+ * - Mode Lihat Etalase (/ & /katalog) saat Login: Navbar publik dihilangkan, digantikan
+ *   tombol kembali bersih ke panel kerja kasir/owner.
+ * - Rute Publik Tamu (/ & /katalog): Menggunakan Floating Pill Header publik normal.
+ * - Rute Login (/masuk): Form terisolasi dengan tombol kembali ke beranda.
+ * - Dukungan Penuh Mode Gelap (Dark Mode) di seluruh tata letak.
  */
 export function AppShell({ children }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isOwner, activeUser, isSettingsModalOpen, closeSettings } = useAuth();
   const location = useLocation();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
   const isCatalog = location.pathname === '/' || location.pathname === '/katalog';
   const isLoginPage = location.pathname === '/masuk';
+  const isDashboardRoute = isAuthenticated && !isCatalog && !isLoginPage;
 
-  // Otomatis smooth scroll ke section yang dituju saat navigasi lintas-rute atau ada hash di URL
+  // Otomatis tutup sidebar mobile saat berpindah rute
+  useEffect(() => {
+    const timer = setTimeout(() => setIsSidebarOpen(false), 0);
+    return () => clearTimeout(timer);
+  }, [location.pathname]);
+
+  // Otomatis smooth scroll saat ada hash di URL
   useEffect(() => {
     if (location.hash) {
       const targetId = location.hash.replace('#', '');
@@ -33,18 +51,82 @@ export function AppShell({ children }) {
     }
   }, [location.pathname, location.hash]);
 
-  return (
-    <div className="relative min-h-screen bg-slate-50/60 text-slate-900 flex flex-col font-sans overflow-x-clip selection:bg-blue-100 selection:text-blue-900">
-      {/* Background Interactive Grid (Menyala di SELURUH body layar penuh) */}
-      <InteractiveGrid
-        cellSize={42}
-        className="text-blue-600/30"
-      />
+  // TATA LETAK 1: DASHBOARD OWNER & KASIR DENGAN SIDEBAR
+  if (isDashboardRoute) {
+    return (
+      <div className="relative min-h-screen bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex font-sans overflow-x-clip selection:bg-blue-100 dark:selection:bg-blue-900 selection:text-blue-900 dark:selection:text-blue-100 transition-colors duration-200">
+        {/* Background Canvas Grid Interaktif */}
+        <InteractiveGrid cellSize={42} className="text-blue-600/25 dark:text-blue-400/10" />
 
-      {/* Lapisan Konten Utama */}
+        {/* Sidebar Navigasi Khusus Kasir & Owner */}
+        <Sidebar
+          isOpen={isSidebarOpen}
+          onClose={() => setIsSidebarOpen(false)}
+        />
+
+        {/* Konten Utama Dashboard di Sebelah Kanan Sidebar */}
+        <div className="relative z-10 flex-1 flex flex-col min-h-screen lg:pl-64 xl:pl-72 w-full transition-all duration-300">
+          {/* TopBar Dashboard (Hamburger Mobile, Judul Modul, Info Petugas) */}
+          <DashboardTopBar onOpenSidebar={() => setIsSidebarOpen(true)} />
+
+          {/* Area Konten Halaman Operasional */}
+          <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 mb-16 lg:mb-6">
+            {children}
+          </main>
+
+          {/* Navigasi Bawah Tambahan untuk Kasir di Layar Mobile */}
+          <BottomNav />
+        </div>
+
+        {/* Modal Terpadu Kelola Akun Kasir (Khusus Owner) */}
+        <StaffManagementModal />
+
+        {/* Modal Pengaturan Terpisah untuk Owner dan Kasir */}
+        <SettingsModal isOpen={isSettingsModalOpen} onClose={closeSettings} />
+      </div>
+    );
+  }
+
+  // TATA LETAK 2: HALAMAN ETALASE (VIEW SITE) & PUBLIK
+  return (
+    <div className="relative min-h-screen bg-slate-50/60 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans overflow-x-clip selection:bg-blue-100 dark:selection:bg-blue-900 selection:text-blue-900 dark:selection:text-blue-100 transition-colors duration-200">
+      {/* Background Interactive Grid */}
+      <InteractiveGrid cellSize={42} className="text-blue-600/30 dark:text-blue-400/10" />
+
+      {/* Lapisan Konten */}
       <div className="relative z-10 flex flex-col min-h-screen">
-        {/* Floating Pill Header (Disembunyikan khusus di halaman masuk login) */}
-        {!isLoginPage && <Header />}
+        {/*
+          LOGIKA HEADER ETALASE:
+          1. Jika sedang login (Petugas Kasir/Owner) dan membuka "Lihat Etalase":
+             Navbar publik dihilangkan agar tidak bertumpuk/aneh, digantikan topbar
+             kembali ke dashboard yang sangat bersih.
+          2. Jika pengunjung publik (belum login):
+             Tampilkan navbar publik resmi normal.
+        */}
+        {isAuthenticated && isCatalog ? (
+          <div className="sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 shadow-2xs px-4 sm:px-8 py-2.5 flex items-center justify-between">
+            <Link
+              to={isOwner ? '/laporan' : '/kasir'}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-all active:scale-95"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Kembali ke Dashboard ({isOwner ? 'Owner' : 'Kasir'})</span>
+            </Link>
+
+            <div className="flex items-center gap-2.5">
+              <span className="hidden sm:inline text-xs font-medium text-slate-500 dark:text-slate-400">
+                Mode Pratinjau Etalase Toko
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-900/60">
+                {isOwner ? <ShieldCheck className="w-3.5 h-3.5" /> : <User className="w-3.5 h-3.5" />}
+                <span>{activeUser?.name} ({activeUser?.badge})</span>
+              </span>
+              <ThemeToggle />
+            </div>
+          </div>
+        ) : (
+          !isLoginPage && <Header />
+        )}
 
         {/* Area Konten Utama */}
         {isCatalog ? (
@@ -57,12 +139,12 @@ export function AppShell({ children }) {
           </main>
         )}
 
-        {/* Footer Resmi */}
-        <Footer />
-
-        {/* Navigasi Bawah Khusus Kasir di Layar Mobile */}
-        {isAuthenticated && <BottomNav />}
+        {/* Footer Toko (Hanya untuk non-login atau halaman umum) */}
+        {!isLoginPage && <Footer />}
       </div>
+
+      {/* Modal Pengaturan (bisa dibuka dari mana saja saat aktif) */}
+      <SettingsModal isOpen={isSettingsModalOpen} onClose={closeSettings} />
     </div>
   );
 }
