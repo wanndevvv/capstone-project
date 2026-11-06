@@ -89,3 +89,4 @@ export function formatReceiptWhatsAppText(transaction, settings = {}) {
     footer,
   ].join('\n');
 }
+

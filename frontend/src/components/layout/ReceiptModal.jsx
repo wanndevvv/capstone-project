@@ -6,6 +6,7 @@ import {
   getReceiptSettings,
   formatReceiptWhatsAppText,
 } from '../../utils/receiptSettings';
+import { printThermalReceipt } from '../../utils/receiptPrinter';
 import {
   Printer,
   Copy,
@@ -48,9 +49,9 @@ export function ReceiptModal({ isOpen, onClose, transaction }) {
 
   if (!isOpen || !transaction) return null;
 
-  // Handler eksekusi cetak struk via printer browser / thermal Bluetooth
+  // Handler eksekusi cetak struk via printer thermal Bluetooth / USB / PDF
   const handlePrint = () => {
-    window.print();
+    printThermalReceipt(transaction, settings, paperWidth);
   };
 
   // Handler salin teks struk untuk dikirim ke pelanggan via WhatsApp
