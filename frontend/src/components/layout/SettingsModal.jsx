@@ -6,6 +6,11 @@ import { Badge } from '../ui/Badge';
 import { useAuth } from '../../context/useAuth';
 import { STORE_PROFILE } from '../../data/mockData';
 import {
+  getReceiptSettings,
+  saveReceiptSettings,
+} from '../../utils/receiptSettings';
+import { ReceiptModal } from './ReceiptModal';
+import {
   Store,
   Printer,
   Lock,
@@ -15,24 +20,17 @@ import {
   RotateCcw,
   ShieldCheck,
   User,
+  Check,
+  Eye,
 } from 'lucide-react';
 
 const STORE_SETTINGS_KEY = 'frozen_food_azizah_store_settings';
-const CASHIER_SETTINGS_KEY = 'frozen_food_azizah_cashier_settings';
-
 const DEFAULT_STORE_SETTINGS = {
   name: STORE_PROFILE.name,
   address: STORE_PROFILE.address,
   phone: STORE_PROFILE.phone,
   operatingHours: '07:30 - 21:00 WITA',
   announcement: 'Pilihan makanan beku higienis terpercaya di Kapuas Kuala',
-};
-
-const DEFAULT_CASHIER_SETTINGS = {
-  paperWidth: '58mm', // '58mm' | '80mm'
-  autoPrintReceipt: true,
-  soundAlert: true,
-  receiptFooter: 'Terima kasih atas kunjungan Anda! Simpan di freezer -18°C.',
 };
 
 /**
@@ -68,18 +66,6 @@ export function SettingsModal({ isOpen, onClose }) {
     confirmPassword: '',
   });
 
-  // ==========================================
-  // STATE PENGATURAN KASIR (KHUSUS STAF KASIR)
-  // ==========================================
-  const [cashierSettings, setCashierSettings] = useState(() => {
-    try {
-      const saved = localStorage.getItem(CASHIER_SETTINGS_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // Fallback
-    }
-    return DEFAULT_CASHIER_SETTINGS;
-  });
 
   // State Ubah Sandi Kasir Sendiri
   const [cashierPasswordForm, setCashierPasswordForm] = useState({
@@ -88,6 +74,42 @@ export function SettingsModal({ isOpen, onClose }) {
     newPassword: '',
     confirmPassword: '',
   });
+
+  // State Pengaturan Kasir & Struk Thermal
+  const [cashierSettings, setCashierSettings] = useState(getReceiptSettings);
+  const [isTestPrintOpen, setIsTestPrintOpen] = useState(false);
+
+  // Perbarui preferensi saat modal dibuka
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setTimeout(() => {
+      setCashierSettings(getReceiptSettings());
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
+
+  // Handler Simpan Pengaturan Printer Kasir
+  const handleSaveCashierSettings = (e) => {
+    e.preventDefault();
+    saveReceiptSettings(cashierSettings);
+    triggerSuccess('Pengaturan printer struk berhasil disimpan!');
+  };
+
+  // Sampel transaksi untuk uji cetak struk (memoized)
+  const sampleTestTransaction = React.useMemo(() => ({
+    id: 'TRX-UJI-CETAK-01',
+    date: '2026-11-06T14:30:00.000Z',
+    cashierName: activeUser?.name || 'Kasir Toko',
+    paymentMethod: 'TUNAI',
+    cashGiven: 100000,
+    totalAmount: 83000,
+    change: 17000,
+    status: 'SUKSES',
+    items: [
+      { name: 'Kanzler Crispy Chicken Nugget', qty: 1, price: 48000, subtotal: 48000 },
+      { name: 'Dimsum Ayam Udang Premium', qty: 1, price: 35000, subtotal: 35000 },
+    ],
+  }), [activeUser?.name]);
 
   // Sinkronkan tab default saat modal dibuka atau role berubah
   useEffect(() => {
@@ -121,12 +143,6 @@ export function SettingsModal({ isOpen, onClose }) {
     setOwnerPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
   };
 
-  // Handler Simpan Pengaturan Kasir (Struk & POS)
-  const handleSaveCashierSettings = (e) => {
-    e.preventDefault();
-    localStorage.setItem(CASHIER_SETTINGS_KEY, JSON.stringify(cashierSettings));
-    triggerSuccess('Pengaturan printer struk dan preferensi POS berhasil disimpan!');
-  };
 
   // Handler Simpan Profil / Sandi Kasir Sendiri
   const handleSaveCashierProfile = (e) => {
@@ -215,6 +231,18 @@ export function SettingsModal({ isOpen, onClose }) {
 
               <button
                 type="button"
+                onClick={() => setActiveTab('printer')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap ${
+                  activeTab === 'printer'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Printer className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span>Printer Struk</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setActiveTab('storage')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap ${
                   activeTab === 'storage'
@@ -247,8 +275,11 @@ export function SettingsModal({ isOpen, onClose }) {
                     ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Printer className="w-3.5 h-3.5 text-blue-600" />
+                <Printer className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>Printer Struk & POS</span>
+                <span className="text-[9px] px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 rounded-full font-bold ml-0.5 border border-emerald-200 dark:border-emerald-800/80">
+                  Aktif
+                </span>
               </button>
             </>
           )}
@@ -294,7 +325,7 @@ export function SettingsModal({ isOpen, onClose }) {
               onChange={(e) => setStoreSettings({ ...storeSettings, announcement: e.target.value })}
             />
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <Button variant="secondary" type="button" onClick={onClose}>
                 Tutup
               </Button>
@@ -340,7 +371,7 @@ export function SettingsModal({ isOpen, onClose }) {
               required
             />
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <Button variant="secondary" type="button" onClick={onClose}>
                 Batal
               </Button>
@@ -384,7 +415,7 @@ export function SettingsModal({ isOpen, onClose }) {
               </Button>
             </div>
 
-            <div className="flex justify-end pt-2 border-t border-slate-100">
+            <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
               <Button variant="secondary" onClick={onClose}>
                 Tutup
               </Button>
@@ -409,7 +440,7 @@ export function SettingsModal({ isOpen, onClose }) {
               <div>Peran Sistem: <Badge variant="secondary">Kasir Operasional</Badge></div>
             </div>
 
-            <div className="pt-2 border-t border-slate-100">
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
               <span className="block font-bold text-slate-900 dark:text-white mb-2">Ubah Kata Sandi Pribadi (Opsional)</span>
 
               <div className="space-y-3">
@@ -434,7 +465,7 @@ export function SettingsModal({ isOpen, onClose }) {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <Button variant="secondary" type="button" onClick={onClose}>
                 Batal
               </Button>
@@ -444,81 +475,151 @@ export function SettingsModal({ isOpen, onClose }) {
         )}
 
         {/* ========================================================= */}
-        {/* TAB KASIR 2: PRINTER STRUK & PREFERENSI POS               */}
+        {/* TAB PRINTER STRUK & PREFERENSI POS (KASIR & OWNER)        */}
         {/* ========================================================= */}
-        {!isOwner && activeTab === 'printer' && (
-          <form onSubmit={handleSaveCashierSettings} className="space-y-3.5 text-xs">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Format Lebar Kertas Printer Termal Kasir
+        {activeTab === 'printer' && (
+          <form onSubmit={handleSaveCashierSettings} className="space-y-4 text-xs">
+            {/* Header info */}
+            <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/60 flex items-start gap-3 text-blue-950 dark:text-blue-200">
+              <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
+                <Printer className="w-4 h-4" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="font-bold text-xs flex items-center gap-1.5">
+                  <span>Printer Struk Thermal Siap Digunakan</span>
+                  <Badge variant="success">Aktif</Badge>
+                </div>
+                <p className="text-[11px] text-blue-800 dark:text-blue-300 leading-relaxed">
+                  Konfigurasikan format struk fisik untuk printer Bluetooth/USB kasir atau cetak via peramban (PDF).
+                </p>
+              </div>
+            </div>
+
+            {/* Pilihan Ukuran Kertas */}
+            <div className="space-y-1.5">
+              <label className="font-bold text-slate-800 dark:text-slate-200">
+                Pilih Ukuran Kertas Thermal:
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => setCashierSettings({ ...cashierSettings, paperWidth: '58mm' })}
-                  className={`p-3 rounded-xl border text-left transition-all ${
+                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
                     cashierSettings.paperWidth === '58mm'
-                      ? 'border-blue-600 bg-blue-50/50 shadow-xs'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80'
+                      ? 'border-blue-600 bg-blue-50/80 dark:bg-blue-950/60 ring-2 ring-blue-500/20'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-50'
                   }`}
                 >
-                  <div className="font-bold text-slate-900 dark:text-white">58 mm (Mini Thermal)</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">Printer Bluetooth / USB saku standar</div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900 dark:text-white">58 mm (Mini POS)</span>
+                    {cashierSettings.paperWidth === '58mm' && (
+                      <Check className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Printer Bluetooth saku / kasir portable hemat kertas.
+                  </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setCashierSettings({ ...cashierSettings, paperWidth: '80mm' })}
-                  className={`p-3 rounded-xl border text-left transition-all ${
+                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
                     cashierSettings.paperWidth === '80mm'
-                      ? 'border-blue-600 bg-blue-50/50 shadow-xs'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80'
+                      ? 'border-blue-600 bg-blue-50/80 dark:bg-blue-950/60 ring-2 ring-blue-500/20'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-50'
                   }`}
                 >
-                  <div className="font-bold text-slate-900 dark:text-white">80 mm (Standar POS)</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">Printer meja kasir gerai besar</div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900 dark:text-white">80 mm (Standar POS)</span>
+                    {cashierSettings.paperWidth === '80mm' && (
+                      <Check className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Printer meja kasir gerai besar dengan teks lebih lega.
+                  </div>
                 </button>
               </div>
             </div>
 
-            <Input
-              label="Catatan Kaki Struk (Receipt Footer)"
-              value={cashierSettings.receiptFooter}
-              onChange={(e) => setCashierSettings({ ...cashierSettings, receiptFooter: e.target.value })}
-              helperText="Teks ini tercetak di bagian paling bawah struk belanja konsumen."
-            />
+            {/* Catatan Kaki Struk */}
+            <div>
+              <Input
+                label="Catatan Kaki Struk (Receipt Footer)"
+                value={cashierSettings.receiptFooter}
+                onChange={(e) => setCashierSettings({ ...cashierSettings, receiptFooter: e.target.value })}
+                helperText="Pesan ini akan tercetak di bagian terbawah struk kasir dan struk teks WhatsApp."
+              />
+            </div>
 
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
-              <label className="flex items-center gap-2 cursor-pointer">
+            {/* Checklist Opsi Otomatis */}
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={cashierSettings.autoPrintReceipt}
+                  checked={Boolean(cashierSettings.autoPrintReceipt)}
                   onChange={(e) => setCashierSettings({ ...cashierSettings, autoPrintReceipt: e.target.checked })}
-                  className="rounded text-blue-600 focus:ring-blue-500"
+                  className="rounded text-blue-600 focus:ring-blue-500 mt-0.5"
                 />
-                <span className="font-semibold text-slate-800">Buka dialog cetak otomatis saat transaksi selesai</span>
+                <div>
+                  <span className="font-bold text-slate-800 dark:text-slate-200 block">
+                    Buka dialog cetak otomatis saat transaksi kasir selesai
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Kasir tidak perlu mengklik tombol cetak manual setelah pembayaran diterima.
+                  </span>
+                </div>
               </label>
 
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={cashierSettings.soundAlert}
+                  checked={Boolean(cashierSettings.soundAlert)}
                   onChange={(e) => setCashierSettings({ ...cashierSettings, soundAlert: e.target.checked })}
-                  className="rounded text-blue-600 focus:ring-blue-500"
+                  className="rounded text-blue-600 focus:ring-blue-500 mt-0.5"
                 />
-                <span className="font-semibold text-slate-800">Suara konfirmasi audio saat menambah item ke keranjang</span>
+                <div>
+                  <span className="font-bold text-slate-800 dark:text-slate-200 block">
+                    Efek suara konfirmasi saat transaksi selesai
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Memutar nada notifikasi audio untuk memastikan pesanan sukses dicatat.
+                  </span>
+                </div>
               </label>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <Button variant="secondary" type="button" onClick={onClose}>
-                Batal
+            {/* Tombol Uji Cetak & Simpan */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <Button
+                variant="outline"
+                type="button"
+                icon={<Eye className="w-3.5 h-3.5 text-blue-600" />}
+                onClick={() => setIsTestPrintOpen(true)}
+              >
+                Uji Cetak Struk (Test Print)
               </Button>
-              <Button type="submit">Simpan Pengaturan Kasir</Button>
+
+              <div className="flex gap-2">
+                <Button variant="secondary" type="button" onClick={onClose}>
+                  Tutup
+                </Button>
+                <Button type="submit">
+                  Simpan Pengaturan Kasir
+                </Button>
+              </div>
             </div>
           </form>
         )}
       </div>
+
+      {/* Modal Uji Cetak Struk */}
+      <ReceiptModal
+        isOpen={isTestPrintOpen}
+        onClose={() => setIsTestPrintOpen(false)}
+        transaction={sampleTestTransaction}
+      />
     </Modal>
   );
 }

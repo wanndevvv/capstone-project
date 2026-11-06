@@ -1,13 +1,14 @@
 /**
- * Layanan Integrasi Model & API Tim Data Science (DS).
+ * Layanan Integrasi Model & API Tim Data Science (DS) menggunakan Axios.
  * Berfungsi untuk mengambil data analitik pergerakan tren penjualan,
  * prediksi volume transaksi, dan forecasting deret waktu (time-series).
  *
- * NOTE UNTUK TIM DATA SCIENCE:
- * Ganti URL di bawah atau atur VITE_DS_API_URL di file .env saat API siap.
+ * Mengikuti ketentuan Side Quest:
+ * - Networking call menggunakan Axios (via apiClient).
+ * - Penanganan kegagalan dengan graceful degradation (fallback data) dan pesan ramah.
  */
 
-const DS_API_URL = import.meta.env.VITE_DS_API_URL || '/api/ds/sales-trend';
+import { apiClient } from './api';
 
 // Mock data fallback jika API Data Science belum aktif
 const MOCK_DS_TRENDS = {
@@ -38,7 +39,7 @@ const MOCK_DS_TRENDS = {
 };
 
 /**
- * Mengambil data tren penjualan dari Model Data Science.
+ * Mengambil data tren penjualan dari Model Data Science via Axios.
  *
  * @param {'today' | 'week' | 'month'} period - Periode analitik penjualan.
  * @returns {Promise<{
@@ -51,23 +52,22 @@ const MOCK_DS_TRENDS = {
  */
 export async function fetchSalesTrendData(period = 'week') {
   try {
-    // Upaya panggil endpoint riil Data Science jika tersedia
-    const response = await fetch(`${DS_API_URL}?period=${period}`, {
-      headers: { 'Content-Type': 'application/json' },
+    const response = await apiClient.get('/ds/sales-trend', {
+      params: { period },
     });
 
-    if (response.ok) {
-      const data = await response.json();
+    if (response.data) {
       return {
         source: 'LIVE_DATA_SCIENCE_API',
-        modelName: data.modelName || 'ARIMA / Prophet Time-Series Forecaster',
-        data: data.trends || MOCK_DS_TRENDS[period] || MOCK_DS_TRENDS.week,
-        forecastGrowth: data.growth || 14.2,
-        accuracyRate: data.accuracy || 94.6,
+        modelName: response.data.modelName || 'ARIMA / Prophet Time-Series Forecaster',
+        data: response.data.trends || MOCK_DS_TRENDS[period] || MOCK_DS_TRENDS.week,
+        forecastGrowth: response.data.growth || 14.2,
+        accuracyRate: response.data.accuracy || 94.6,
       };
     }
-  } catch {
-    // Mode fallback mandiri (Graceful Degradation saat server DS offline)
+  } catch (error) {
+    // Mode fallback mandiri (Graceful Degradation saat server DS offline atau belum terhubung)
+    console.info('Menggunakan simulasi lokal model Data Science (server DS offline atau belum terhubung):', error.message);
   }
 
   // Kembalikan simulasi model Data Science
@@ -79,4 +79,3 @@ export async function fetchSalesTrendData(period = 'week') {
     accuracyRate: 94.8,
   };
 }
-

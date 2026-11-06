@@ -187,7 +187,7 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-AUTH-04 | Owner bisa menambah, menonaktifkan, dan reset password pegawai | P0 |
 | FR-AUTH-05 | Halaman kelola tidak bisa dibuka tanpa login (redirect ke login) | P0 |
 | FR-AUTH-06 | Pembatasan akses berdasarkan role (owner/staff) | P0 |
-| FR-AUTH-07 | Pengaturan akun mandiri terpisah (profil kasir/owner, ubah kata sandi, preferensi printer struk thermal 58mm/80mm) | P0 |
+| FR-AUTH-07 | Pengaturan akun mandiri terpisah (profil kasir/owner, ubah kata sandi, preferensi printer struk thermal 58mm/80mm, auto-print & kirim via WhatsApp) | P0 |
 
 ### 7.2 Kasir Digital
 
@@ -901,8 +901,10 @@ Base URL: `/api/v1`. Format: JSON. Auth: `Authorization: Bearer <token>` kecuali
 | Riwayat | `/riwayat` | Login (Staf/Owner) | Riwayat transaksi CRUD (detail, cetak ulang struk, edit koreksi salah ketik, hapus transaksi) & Ekspor Excel (.xls) |
 | Laporan | `/laporan` | Owner | Laporan omset multi-dimensi (3 dropdown kompak: hari, pembayaran, kasir), forecasting tren Data Science, rekomendasi produk Gen AI, & Ekspor Excel |
 | Modal Akun | Dialog Global | Owner | `StaffManagementModal`: Tambah kasir baru, ganti username kasir, reset kata sandi, aktif/nonaktifkan kasir |
-| Modal Setting| Dialog Global | Login (Staf/Owner) | `SettingsModal`: Pengaturan profil, sandi, preferensi printer struk 58/80mm, serta backup/reset data localStorage |
+| Modal Setting| Dialog Global | Login (Staf/Owner) | `SettingsModal`: Pengaturan profil, sandi, preferensi printer struk thermal 58/80mm, serta backup/reset data localStorage |
+| Modal Struk  | Dialog Global | Login (Staf/Owner) | `ReceiptModal`: Preview struk thermal POS 58mm/80mm, cetak printer/PDF, dan salin format teks WhatsApp |
 | Modal Cropper| Dialog Global | Login (Staf/Owner) | `ImageCropperModal`: Unggah, zoom, rotasi, dan pemotongan canvas proporsional foto produk |
+
 
 ### 13.3 Struktur folder
 
@@ -920,7 +922,8 @@ frontend/
 │   │   │   ├── Header.jsx               # Floating pill navbar frosted glass (etalase publik) + drawer hamburger
 │   │   │   ├── DashboardTopBar.jsx      # TopBar dashboard modul aktif, kasir online & hamburger mobile
 │   │   │   ├── Sidebar.jsx              # Sidebar navigasi dashboard operasional (bersih tanpa badge angka)
-│   │   │   ├── SettingsModal.jsx        # Modal pengaturan akun terpisah (Kasir vs Owner, printer 58/80mm)
+│   │   │   ├── SettingsModal.jsx        # Modal pengaturan akun terpisah (Kasir vs Owner, preferensi printer 58/80mm)
+│   │   │   ├── ReceiptModal.jsx         # Modal struk thermal kasir (cetak printer & share teks WhatsApp)
 │   │   │   ├── StaffManagementModal.jsx # Modal kelola akun kasir (tambah, edit sandi/user, aktifkan/nonaktifkan)
 │   │   │   ├── Footer.jsx               # Footer profesional F&B dan identitas UMKM Kapuas
 │   │   │   └── BottomNav.jsx            # Navigasi bawah khusus kasir mobile (md:hidden)

@@ -1,13 +1,14 @@
 /**
- * Layanan Integrasi Model & Rekomendasi Tim Gen AI / Machine Learning.
+ * Layanan Integrasi Model & Rekomendasi Tim Gen AI / Machine Learning menggunakan Axios.
  * Berfungsi untuk mengambil peringkat produk terlaris berbasis algoritma cerdas,
  * analisis sentimen transaksi, dan insight rekomendasi restok cerdas.
  *
- * NOTE UNTUK TIM GEN AI:
- * Ganti URL di bawah atau atur VITE_AI_API_URL di file .env saat API AI siap.
+ * Mengikuti ketentuan Side Quest:
+ * - Networking call menggunakan Axios (via apiClient).
+ * - Penanganan kegagalan dengan graceful degradation (fallback data) dan pesan ramah.
  */
 
-const AI_API_URL = import.meta.env.VITE_AI_API_URL || '/api/ai/top-products';
+import { apiClient } from './api';
 
 // Fallback data simulasi rekomendasi AI
 const MOCK_AI_TOP_PRODUCTS = [
@@ -62,7 +63,7 @@ const MOCK_AI_TOP_PRODUCTS = [
 ];
 
 /**
- * Mengambil daftar produk terlaris dan analisis dari Model AI.
+ * Mengambil daftar produk terlaris dan analisis dari Model AI via Axios.
  *
  * @returns {Promise<{
  *   source: string,
@@ -73,21 +74,18 @@ const MOCK_AI_TOP_PRODUCTS = [
  */
 export async function fetchAiTopProducts() {
   try {
-    const response = await fetch(AI_API_URL, {
-      headers: { 'Content-Type': 'application/json' },
-    });
-
-    if (response.ok) {
-      const data = await response.json();
+    const response = await apiClient.get('/ai/top-products');
+    if (response.data) {
       return {
         source: 'LIVE_GEN_AI_API',
-        engineName: data.engineName || 'Gemini 1.5 Flash / Product Intelligence',
-        products: data.products || MOCK_AI_TOP_PRODUCTS,
-        modelSummary: data.summary || 'Analisis AI menunjukkan produk olahan nugget dan sosis memiliki kecepatan perputaran stok (velocity) tertinggi.',
+        engineName: response.data.engineName || 'Gemini 1.5 Flash / Product Intelligence',
+        products: response.data.products || MOCK_AI_TOP_PRODUCTS,
+        modelSummary: response.data.summary || 'Analisis AI menunjukkan produk olahan nugget dan sosis memiliki kecepatan perputaran stok (velocity) tertinggi.',
       };
     }
-  } catch {
-    // Fallback mandiri
+  } catch (error) {
+    // Mode fallback mandiri (Graceful Degradation saat server AI belum di-host / offline)
+    console.info('Menggunakan simulasi lokal rekomendasi AI (server AI offline atau belum terhubung):', error.message);
   }
 
   return {
@@ -97,4 +95,3 @@ export async function fetchAiTopProducts() {
     modelSummary: 'Analisis AI memprediksi permintaan frozen food varian nugget dan sosis meningkat 18% menjelang akhir pekan.',
   };
 }
-

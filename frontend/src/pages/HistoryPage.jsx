@@ -9,6 +9,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
+import { ReceiptModal } from '../components/layout/ReceiptModal';
 import {
   Receipt,
   Calendar,
@@ -46,6 +47,8 @@ export function HistoryPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [methodFilter, setMethodFilter] = useState('ALL');
   const [selectedTrx, setSelectedTrx] = useState(null);
+  const [printingTrx, setPrintingTrx] = useState(null);
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
 
   // State untuk Update / Edit Transaksi
   const [editingTrx, setEditingTrx] = useState(null);
@@ -431,7 +434,10 @@ export function HistoryPage() {
                 variant="outline"
                 size="sm"
                 icon={<Printer className="w-4 h-4" />}
-                onClick={() => alert(`Struk ${selectedTrx?.id} siap dicetak.`)}
+                onClick={() => {
+                  setPrintingTrx(selectedTrx);
+                  setIsReceiptModalOpen(true);
+                }}
               >
                 Cetak Struk
               </Button>
@@ -753,6 +759,16 @@ export function HistoryPage() {
           </div>
         </form>
       </Modal>
+
+      {/* Modal Cetak Struk Penjualan */}
+      <ReceiptModal
+        isOpen={isReceiptModalOpen}
+        onClose={() => {
+          setIsReceiptModalOpen(false);
+          setPrintingTrx(null);
+        }}
+        transaction={printingTrx}
+      />
     </div>
   );
 }

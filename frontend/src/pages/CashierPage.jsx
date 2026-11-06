@@ -7,6 +7,8 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../context/useAuth';
 import { useTransactions } from '../context/useTransactions';
+import { getReceiptSettings } from '../utils/receiptSettings';
+import { ReceiptModal } from '../components/layout/ReceiptModal';
 import {
   Search,
   ShoppingBag,
@@ -18,6 +20,7 @@ import {
   Banknote,
   Receipt,
   AlertCircle,
+  Printer,
 } from 'lucide-react';
 
 const PRODUCTS_STORAGE_KEY = 'frozen_food_azizah_products';
@@ -29,6 +32,31 @@ function generateTransactionId() {
 
 function getCurrentTimestamp() {
   return new Date().toISOString();
+}
+
+/**
+ * Memutar nada konfirmasi audio sintetis (Web Audio API)
+ * untuk memberi umpan balik auditif saat transaksi kasir berhasil diselesaikan.
+ */
+function playSuccessChime() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    const ctx = new AudioContextClass();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+    osc.frequency.setValueAtTime(880, ctx.currentTime + 0.1); // A5
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch {
+    // Abaikan jika browser membatasi audio sebelum interaksi
+  }
 }
 
 /**
@@ -84,6 +112,7 @@ export function CashierPage() {
     }
   }, [cart]);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [lastCompletedTrx, setLastCompletedTrx] = useState(null);
 
   // Filter produk
@@ -202,6 +231,15 @@ export function CashierPage() {
 
     setLastCompletedTrx(newTrx);
     setIsSuccessModalOpen(true);
+
+    // Ambil preferensi cetak struk kasir
+    const cashierSettings = getReceiptSettings();
+    if (cashierSettings.soundAlert) {
+      playSuccessChime();
+    }
+    if (cashierSettings.autoPrintReceipt) {
+      setIsReceiptModalOpen(true);
+    }
   };
 
   return (
@@ -596,7 +634,8 @@ export function CashierPage() {
               <Button
                 variant="outline"
                 isFullWidth
-                onClick={() => alert(`Struk ${lastCompletedTrx.id} siap dicetak via printer kasir bluetooth / PDF.`)}
+                icon={<Printer className="w-4 h-4" />}
+                onClick={() => setIsReceiptModalOpen(true)}
               >
                 Cetak Struk
               </Button>
@@ -613,6 +652,13 @@ export function CashierPage() {
           </Card>
         </div>
       )}
+
+      {/* Modal Cetak Struk Fisik & WhatsApp */}
+      <ReceiptModal
+        isOpen={isReceiptModalOpen}
+        onClose={() => setIsReceiptModalOpen(false)}
+        transaction={lastCompletedTrx}
+      />
     </div>
   );
 }
