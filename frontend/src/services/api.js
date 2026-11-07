@@ -47,6 +47,7 @@ apiClient.interceptors.response.use(
   (error) => {
     // Normalisasi pesan kesalahan dari backend
     const errorMessage =
+      error.response?.data?.error?.message ||
       error.response?.data?.message ||
       error.message ||
       'Terjadi kendala koneksi ke server. Silakan coba beberapa saat lagi.';
