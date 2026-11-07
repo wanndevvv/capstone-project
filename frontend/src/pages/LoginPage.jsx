@@ -37,7 +37,12 @@ export function LoginPage() {
 
     try {
       const user = await login({ username: username.trim(), password });
-      if (user.role === 'owner') {
+      const role = (user?.role || '').toLowerCase();
+
+      // Pengalihan halaman berdasarkan role pengguna:
+      // - Role Owner: diarahkan ke Dashboard Laporan (/laporan)
+      // - Role Kasir / Staff: diarahkan ke Dashboard Kasir POS (/kasir)
+      if (role === 'owner') {
         navigate('/laporan');
       } else {
         navigate('/kasir');
