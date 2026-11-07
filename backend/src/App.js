@@ -1,0 +1,42 @@
+require("dotenv").config();
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const path = require("path");
+const swaggerUI = require("swagger-ui-express");
+const yaml = require("yamljs");
+
+const errorHandler = require("./middlewares/ErrorHandling");
+const authRoutes = require("./routes/authRoute");
+
+const app = express();
+
+// load file openapi.yaml
+const swaggerDocument = yaml.load(path.join(__dirname, "../docs/openapi.yaml"));
+
+// Middlewares
+app.use(cors());
+app.use(helmet());
+app.use(express.json());
+
+// Endpoint Dokumentasi API Interaktif
+app.use("/api-docs", swaggerUI.serve, swaggerUI.setup(swaggerDocument));
+
+// Server Routes
+app.get("/", (req, res) => {
+  res.status(200).json({
+    status: "success",
+    message: "Server berhasil berjalan!",
+  });
+});
+
+// Main Routes
+app.use("/api/v1/auth", authRoutes);
+
+// Error Handling Middleware
+app.use(errorHandler);
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => {
+  console.log(`Server aktif berjalan pada port http://localhost:${port}`);
+});
