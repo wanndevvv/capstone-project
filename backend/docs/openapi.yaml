@@ -1,0 +1,57 @@
+openapi: 3.0.0
+info:
+  title: API Frozen Food Azizah
+  description: Dokumentasi resmi REST API untuk sistem Kasir, Stok, dan Laporan Frozen Food Azizah.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Server Lokal (Development)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+paths:
+  /auth/login:
+    post:
+      summary: Login Pengguna (Owner / Staff)
+      tags:
+        - Autentikasi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                  example: ratnawati
+                password:
+                  type: string
+                  example: password123
+      responses:
+        '200':
+          description: Login berhasil, mengembalikan token JWT
+        '401':
+          description: Username atau password salah
+
+  /auth/me:
+    get:
+      summary: Ambil profil user yang sedang login
+      tags:
+        - Autentikasi
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Berhasil mengambil data user aktif
+        '401':
+          description: Token tidak valid atau kadaluwarsa

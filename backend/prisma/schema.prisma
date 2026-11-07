@@ -1,0 +1,269 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ==========================================
+// ENUMS (Tipe Data Pilihan)
+// ==========================================
+
+enum UserRole {
+  OWNER
+  STAFF
+
+  @@map("user_role")
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  QRIS
+
+  @@map("payment_method")
+}
+
+enum TransactionStatus {
+  COMPLETED
+  VOID
+
+  @@map("transaction_status")
+}
+
+enum MovementType {
+  RESTOCK
+  SALE
+  VOID_RETURN
+  ADJUSTMENT
+
+  @@map("movement_type")
+}
+
+// ==========================================
+// MODEL TABEL UTAMA
+// ==========================================
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(100)
+  username     String   @unique @db.VarChar(50)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         UserRole @default(STAFF)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relasi
+  priceChanges      PriceHistory[]      @relation("PriceChangedBy")
+  cashierTx         Transaction[]       @relation("CashierTransactions")
+  voidedTx          Transaction[]       @relation("VoidedTransactions")
+  stockMovements    StockMovement[]     @relation("StockMovementCreatedBy")
+  userGuideProgress UserGuideProgress[]
+  auditLogs         AuditLog[]
+  aiLogs            AiRequestLog[]
+
+  @@map("users")
+}
+
+model Category {
+  id   String @id @default(uuid()) @db.Uuid
+  name String @unique @db.VarChar(80)
+
+  // Relasi
+  products Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id          String    @id @default(uuid()) @db.Uuid
+  categoryId  String?   @map("category_id") @db.Uuid
+  name        String    @db.VarChar(120)
+  description String?   @db.Text
+  imageUrl    String?   @map("image_url") @db.Text
+  price       Int
+  stock       Int       @default(0)
+  minStock    Int       @default(0) @map("min_stock")
+  unit        String    @default("pcs") @db.VarChar(20)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relasi
+  category         Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  priceHistories   PriceHistory[]
+  transactionItems TransactionItem[]
+  stockMovements   StockMovement[]
+  productInsights  ProductInsight[]
+
+  @@index([isActive], map: "idx_products_active")
+  @@index([categoryId], map: "idx_products_category")
+  @@map("products")
+}
+
+model PriceHistory {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  oldPrice  Int      @map("old_price")
+  newPrice  Int      @map("new_price")
+  changedBy String?  @map("changed_by") @db.Uuid
+  changedAt DateTime @default(now()) @map("changed_at") @db.Timestamptz
+
+  // Relasi
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User?   @relation("PriceChangedBy", fields: [changedBy], references: [id], onDelete: SetNull)
+
+  @@map("price_history")
+}
+
+model Transaction {
+  id            String            @id @default(uuid()) @db.Uuid
+  invoiceNo     String            @unique @map("invoice_no") @db.VarChar(30)
+  cashierId     String            @map("cashier_id") @db.Uuid
+  totalAmount   Int               @map("total_amount")
+  amountPaid    Int               @default(0) @map("amount_paid")
+  changeAmount  Int               @default(0) @map("change_amount")
+  paymentMethod PaymentMethod     @default(CASH) @map("payment_method")
+  status        TransactionStatus @default(COMPLETED)
+  note          String?           @db.Text
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  voidedAt      DateTime?         @map("voided_at") @db.Timestamptz
+  voidedBy      String?           @map("voided_by") @db.Uuid
+
+  // Relasi
+  cashier User              @relation("CashierTransactions", fields: [cashierId], references: [id])
+  voider  User?             @relation("VoidedTransactions", fields: [voidedBy], references: [id], onDelete: SetNull)
+  items   TransactionItem[]
+
+  @@index([createdAt], map: "idx_transactions_created")
+  @@index([status], map: "idx_transactions_status")
+  @@map("transactions")
+}
+
+model TransactionItem {
+  id            String @id @default(uuid()) @db.Uuid
+  transactionId String @map("transaction_id") @db.Uuid
+  productId     String @map("product_id") @db.Uuid
+  productName   String @map("product_name") @db.VarChar(120) // Snapshot nama
+  unitPrice     Int    @map("unit_price")                    // Snapshot harga
+  quantity      Int
+  subtotal      Int
+
+  // Relasi
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  product     Product     @relation(fields: [productId], references: [id])
+
+  @@index([transactionId], map: "idx_items_transaction")
+  @@index([productId], map: "idx_items_product")
+  @@map("transaction_items")
+}
+
+model StockMovement {
+  id             String       @id @default(uuid()) @db.Uuid
+  productId      String       @map("product_id") @db.Uuid
+  type           MovementType
+  quantityChange Int          @map("quantity_change")
+  stockBefore    Int          @map("stock_before")
+  stockAfter     Int          @map("stock_after")
+  purchasePrice  Int?         @map("purchase_price")
+  referenceId    String?      @map("reference_id") @db.Uuid
+  note           String?      @db.Text
+  createdBy      String?      @map("created_by") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relasi
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  creator User?   @relation("StockMovementCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@index([productId, createdAt], map: "idx_movements_product")
+  @@map("stock_movements")
+}
+
+model StoreProfile {
+  id           Int      @id @default(1)
+  name         String   @db.VarChar(120)
+  description  String?  @db.Text
+  address      String?  @db.Text
+  whatsapp     String?  @db.VarChar(20)
+  openingHours String?  @map("opening_hours") @db.Text
+  instagramUrl String?  @map("instagram_url") @db.Text
+  logoUrl      String?  @map("logo_url") @db.Text
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("store_profile")
+}
+
+model UserGuideProgress {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  guideKey  String   @map("guide_key") @db.VarChar(50)
+  completed Boolean  @default(false)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relasi
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, guideKey])
+  @@map("user_guide_progress")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  action    String   @db.VarChar(50)
+  entity    String   @db.VarChar(50)
+  entityId  String?  @map("entity_id") @db.VarChar(60)
+  detail    Json?    @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relasi
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+}
+
+// ==========================================
+// TABEL HASIL DATA SCIENCE & AI LOGS
+// ==========================================
+
+model ProductInsight {
+  id                   String   @id @default(uuid()) @db.Uuid
+  productId            String   @map("product_id") @db.Uuid
+  periodStart          DateTime @map("period_start") @db.Date
+  periodEnd            DateTime @map("period_end") @db.Date
+  unitsSold            Int?     @map("units_sold")
+  revenue              Int?
+  rankByUnits          Int?     @map("rank_by_units")
+  abcClass             String?  @map("abc_class") @db.Char(1)
+  avgDailySales        Decimal? @map("avg_daily_sales") @db.Decimal(10, 2)
+  forecast7d           Int?     @map("forecast_7d")
+  suggestedRestockQty  Int?     @map("suggested_restock_qty")
+  daysUntilStockout    Int?     @map("days_until_stockout")
+  method               String?  @db.VarChar(50)
+  generatedAt          DateTime @default(now()) @map("generated_at") @db.Timestamptz
+
+  // Relasi
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, periodStart, periodEnd, method])
+  @@map("product_insights")
+}
+
+model AiRequestLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String?  @map("user_id") @db.Uuid
+  feature       String   @db.VarChar(50)
+  promptSummary String?  @map("prompt_summary") @db.Text
+  model         String?  @db.VarChar(60)
+  inputTokens   Int?     @map("input_tokens")
+  outputTokens  Int?     @map("output_tokens")
+  status        String   @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relasi
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("ai_request_logs")
+}
