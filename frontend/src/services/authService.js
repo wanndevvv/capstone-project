@@ -111,3 +111,4 @@ export async function getMeApi() {
 export function logoutApi() {
   clearStoredAuth();
 }
+

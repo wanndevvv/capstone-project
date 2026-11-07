@@ -89,3 +89,4 @@ export async function updateProductApi(id, updates) {
     throw err;
   }
 }
+
