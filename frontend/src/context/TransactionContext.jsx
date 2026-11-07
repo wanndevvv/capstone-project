@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { TransactionContext } from './transaction-context-def';
 import { MOCK_TRANSACTIONS } from '../data/mockData';
+import { getTransactionsApi, createTransactionApi } from '../services/transactionService';
 
 const STORAGE_KEY = 'frozen_food_azizah_transactions';
 
 /**
  * Provider konteks transaksi untuk manajemen CRUD riwayat kasir.
- * Mendukung tambah transaksi dari POS, ubah transaksi, serta hapus aman dengan konfirmasi.
+ * Mendukung tambah transaksi dari POS, ubah transaksi, serta sinkronisasi
+ * otomatis dengan REST API backend Express (/api/v1/transactions).
  */
 export function TransactionProvider({ children }) {
   const [transactions, setTransactions] = useState(() => {
@@ -24,6 +26,25 @@ export function TransactionProvider({ children }) {
     return MOCK_TRANSACTIONS;
   });
 
+  // Sinkronisasi awal dengan backend saat aplikasi dimuat
+  useEffect(() => {
+    let isMounted = true;
+    async function syncWithBackend() {
+      try {
+        const data = await getTransactionsApi();
+        if (isMounted && Array.isArray(data) && data.length > 0) {
+          setTransactions(data);
+        }
+      } catch (err) {
+        console.info('Sinkronisasi riwayat transaksi backend offline:', err.message);
+      }
+    }
+    syncWithBackend();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
@@ -33,10 +54,18 @@ export function TransactionProvider({ children }) {
   }, [transactions]);
 
   /**
-   * Menambahkan transaksi baru ke urutan paling atas
+   * Menambahkan transaksi baru ke urutan paling atas dan menyinkronkan ke backend
    */
-  const addTransaction = (newTrx) => {
+  const addTransaction = async (newTrx) => {
+    // Optimistic update: langsung tampilkan di UI kasir
     setTransactions((prev) => [newTrx, ...prev]);
+
+    // Kirim ke backend (tersimpan ke database jika server & DB aktif)
+    try {
+      await createTransactionApi(newTrx);
+    } catch (err) {
+      console.info('Transaksi tersimpan lokal (backend belum terhubung):', err.message);
+    }
   };
 
   /**

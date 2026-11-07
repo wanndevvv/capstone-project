@@ -99,7 +99,7 @@ export function LoginPage() {
         <form onSubmit={handleManualLogin} className="space-y-4 text-left">
           <Input
             label="Nama Pengguna (Username)"
-            placeholder="ratna.wati atau ahmad.hidayat"
+            placeholder="masukan username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             icon={<User className="w-4 h-4" />}
@@ -110,7 +110,7 @@ export function LoginPage() {
           <Input
             label="Kata Sandi"
             type="password"
-            placeholder="Masukkan kata sandi akun"
+            placeholder="masukan password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             icon={<Lock className="w-4 h-4" />}

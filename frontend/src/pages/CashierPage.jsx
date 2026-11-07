@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CATEGORIES, MOCK_PRODUCTS } from '../data/mockData';
+import { getProductsApi, getCategoriesApi } from '../services/productService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -82,10 +83,54 @@ export function CashierPage() {
     return MOCK_PRODUCTS;
   });
 
+  const [categoriesList, setCategoriesList] = useState(CATEGORIES);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('TUNAI');
   const [cashGiven, setCashGiven] = useState('');
+
+  // Sinkronisasi data katalog & kategori dari REST API backend
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchCatalogData() {
+      try {
+        const [apiProds, apiCats] = await Promise.allSettled([
+          getProductsApi(),
+          getCategoriesApi(),
+        ]);
+        if (isMounted) {
+          if (apiProds.status === 'fulfilled' && Array.isArray(apiProds.value) && apiProds.value.length > 0) {
+            setProducts(apiProds.value);
+          }
+          if (apiCats.status === 'fulfilled' && Array.isArray(apiCats.value) && apiCats.value.length > 0) {
+            setCategoriesList(apiCats.value);
+          }
+        }
+      } catch (err) {
+        console.info('Katalog produk backend offline, menggunakan data lokal:', err.message);
+      }
+    }
+    fetchCatalogData();
+
+    // Dengarkan event pembaruan produk dari halaman lain
+    const handleProductsUpdated = () => {
+      try {
+        const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) setProducts(parsed);
+        }
+      } catch {
+        // Abaikan
+      }
+    };
+    window.addEventListener('products_updated', handleProductsUpdated);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener('products_updated', handleProductsUpdated);
+    };
+  }, []);
   // Keranjang POS disimpan secara persisten di localStorage
   const [cart, setCart] = useState(() => {
     try {
@@ -290,7 +335,7 @@ export function CashierPage() {
 
           {/* Tab Kategori */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-            {CATEGORIES.map((cat) => (
+            {categoriesList.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
