@@ -5,22 +5,48 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
-import { Lock, Mail, ShieldCheck, UserCheck, ArrowLeft } from 'lucide-react';
+import {
+  Lock,
+  User,
+  ShieldCheck,
+  UserCheck,
+  ArrowLeft,
+  AlertCircle,
+  Loader2,
+} from 'lucide-react';
 
 /**
  * Halaman Masuk (Login) Aplikasi Frozen Food Azizah.
- * Dilengkapi fitur masuk cepat satu-klik untuk simulasi pengujian peran.
+ * Terhubung langsung ke REST API backend (/api/v1/auth/login)
+ * serta dilengkapi fitur masuk cepat satu-klik untuk simulasi pengujian peran.
  */
 export function LoginPage() {
-  const { loginAs } = useAuth();
+  const { login, loginAs } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('ratna.wati@frozenazizah.id');
-  const [password, setPassword] = useState('••••••••');
+  const [username, setUsername] = useState('ratna.wati');
+  const [password, setPassword] = useState('password123');
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  const handleManualLogin = (e) => {
+  const handleManualLogin = async (e) => {
     e.preventDefault();
-    loginAs('owner');
-    navigate('/kasir');
+    setIsLoading(true);
+    setErrorMessage('');
+
+    try {
+      const user = await login({ username, password });
+      if (user.role === 'owner') {
+        navigate('/laporan');
+      } else {
+        navigate('/kasir');
+      }
+    } catch (err) {
+      setErrorMessage(
+        err.message || 'Gagal masuk. Periksa kembali username dan kata sandi Anda.'
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleQuickLogin = (role) => {
@@ -65,28 +91,48 @@ export function LoginPage() {
           Masukkan akun staf atau pemilik untuk membuka modul kasir & manajemen
         </p>
 
+        {/* Notifikasi Pesan Kesalahan */}
+        {errorMessage && (
+          <div className="p-3 mb-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-start gap-2.5 text-left animate-in fade-in">
+            <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">Gagal Masuk</div>
+              <div className="text-[11px] mt-0.5">{errorMessage}</div>
+            </div>
+          </div>
+        )}
+
         {/* Form Login */}
         <form onSubmit={handleManualLogin} className="space-y-4 text-left">
           <Input
-            label="Email / Nama Pengguna"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            icon={<Mail className="w-4 h-4" />}
+            label="Nama Pengguna (Username)"
+            placeholder="ratna.wati atau ahmad.hidayat"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            icon={<User className="w-4 h-4" />}
             required
+            autoComplete="username"
           />
 
           <Input
             label="Kata Sandi"
             type="password"
+            placeholder="Masukkan kata sandi akun"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             icon={<Lock className="w-4 h-4" />}
             required
+            autoComplete="current-password"
           />
 
-          <Button type="submit" isFullWidth size="lg">
-            Masuk Sekarang
+          <Button
+            type="submit"
+            isFullWidth
+            size="lg"
+            disabled={isLoading}
+            icon={isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : undefined}
+          >
+            {isLoading ? 'Memverifikasi...' : 'Masuk Sekarang'}
           </Button>
         </form>
 

@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { AuthContext } from './auth-context-def';
 import { MOCK_ROLES } from '../data/mockData';
+import {
+  loginApi,
+  getMeApi,
+  logoutApi,
+  getStoredAuth,
+  clearStoredAuth,
+} from '../services/authService';
 
 const ROLE_STORAGE_KEY = 'frozen_food_azizah_active_role';
 const STAFF_STORAGE_KEY = 'frozen_food_azizah_staff_list';
@@ -36,11 +43,40 @@ const DEFAULT_STAFF_LIST = [
  * sehingga saat halaman di-refresh data sesi pengguna tidak hilang.
  */
 export function AuthProvider({ children }) {
+  // Sesi pengguna terautentikasi (dari API backend / cache lokal)
+  const [currentUser, setCurrentUser] = useState(() => getStoredAuth()?.user || null);
+
   // Role aktif saat ini (disimpan persisten di localStorage)
   const [currentRole, setCurrentRole] = useState(() => {
+    const stored = getStoredAuth();
+    if (stored?.user?.role) return stored.user.role;
     const saved = localStorage.getItem(ROLE_STORAGE_KEY);
     return saved && MOCK_ROLES[saved.toUpperCase()] ? saved : 'public';
   });
+
+  // Sinkronkan dan verifikasi token aktif dengan backend saat aplikasi dimuat
+  useEffect(() => {
+    const stored = getStoredAuth();
+    if (stored?.token) {
+      getMeApi()
+        .then((user) => {
+          setCurrentUser(user);
+          setCurrentRole(user.role);
+        })
+        .catch((err) => {
+          // Jika backend offline atau token tidak valid
+          console.warn('Verifikasi token backend:', err.message);
+          if (stored.user?.role) {
+            setCurrentUser(stored.user);
+            setCurrentRole(stored.user.role);
+          } else {
+            clearStoredAuth();
+            setCurrentRole('public');
+            setCurrentUser(null);
+          }
+        });
+    }
+  }, []);
 
   // Daftar akun pegawai & kasir
   const [staffList, setStaffList] = useState(() => {
@@ -70,8 +106,8 @@ export function AuthProvider({ children }) {
     localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(staffList));
   }, [staffList]);
 
-  // Data profil user aktif disinkronkan dengan data staf di localStorage
-  const activeUser = (() => {
+  // Data profil user aktif disinkronkan dengan data sesi login backend atau fallback lokal
+  const activeUser = currentUser || (() => {
     if (currentRole === 'owner') {
       const found = staffList.find((s) => s.role === 'owner');
       return found ? { ...MOCK_ROLES.OWNER, ...found } : MOCK_ROLES.OWNER;
@@ -89,11 +125,33 @@ export function AuthProvider({ children }) {
     }
   };
 
+  /**
+   * Login resmi menghubungkan kredensial ke REST API backend Express (/api/v1/auth/login).
+   * @param {{ username: string, password: string }} credentials
+   * @returns {Promise<object>} Objek profil pengguna yang berhasil login
+   */
+  const login = async ({ username, password }) => {
+    const res = await loginApi(username, password);
+    setCurrentUser(res.user);
+    setCurrentRole(res.user.role);
+    return res.user;
+  };
+
   const loginAs = (roleName) => {
-    switchRole(roleName);
+    if (roleName === 'public') {
+      logout();
+      return;
+    }
+    const target = staffList.find((s) => s.role === roleName) || (
+      roleName === 'owner' ? MOCK_ROLES.OWNER : MOCK_ROLES.STAFF
+    );
+    setCurrentUser(target);
+    setCurrentRole(roleName);
   };
 
   const logout = () => {
+    logoutApi();
+    setCurrentUser(null);
     setCurrentRole('public');
   };
 
@@ -164,6 +222,7 @@ export function AuthProvider({ children }) {
   const value = {
     currentRole,
     activeUser,
+    currentUser,
     isOwner,
     isStaff,
     isPublic,
@@ -172,6 +231,7 @@ export function AuthProvider({ children }) {
     isStaffModalOpen,
     isSettingsModalOpen,
     switchRole,
+    login,
     loginAs,
     logout,
     addStaff,
