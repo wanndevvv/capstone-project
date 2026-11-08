@@ -9,6 +9,7 @@ import {
   recordStockMovementApi,
 } from '../services/productService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
+import { compressImageToWebP } from '../utils/imageCompressor';
 import { exportToCsv } from '../utils/csvExport';
 import { exportToExcelTable } from '../utils/excelExport';
 import { Card } from '../components/ui/Card';
@@ -271,11 +272,22 @@ export function ProductsPage() {
     reader.readAsDataURL(file);
   };
 
-  const handleApplyCroppedImage = (croppedDataUrl) => {
-    if (cropTargetForm === 'add') {
-      setNewProductForm((prev) => ({ ...prev, image: croppedDataUrl }));
-    } else if (cropTargetForm === 'edit') {
-      setEditProductForm((prev) => ({ ...prev, image: croppedDataUrl }));
+  const handleApplyCroppedImage = async (croppedDataUrl) => {
+    try {
+      // Pastikan gambar dikonversi ke format WebP terkompresi sebelum dikirim ke database
+      const optimizedWebP = await compressImageToWebP(croppedDataUrl, 600, 0.82);
+      if (cropTargetForm === 'add') {
+        setNewProductForm((prev) => ({ ...prev, image: optimizedWebP }));
+      } else if (cropTargetForm === 'edit') {
+        setEditProductForm((prev) => ({ ...prev, image: optimizedWebP }));
+      }
+    } catch {
+      // Fallback data URL asli jika kompresi gagal
+      if (cropTargetForm === 'add') {
+        setNewProductForm((prev) => ({ ...prev, image: croppedDataUrl }));
+      } else if (cropTargetForm === 'edit') {
+        setEditProductForm((prev) => ({ ...prev, image: croppedDataUrl }));
+      }
     }
     setIsCropperOpen(false);
     setCropImageRawSrc(null);
