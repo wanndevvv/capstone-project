@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MOCK_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES } from '../data/mockData';
+import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/mockData';
 import {
   getProductsApi,
   getCategoriesApi,
@@ -99,12 +99,12 @@ export function ProductsPage() {
       const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {
       // Fallback
     }
-    return MOCK_PRODUCTS;
+    return [];
   });
 
   // State Kategori
@@ -156,7 +156,7 @@ export function ProductsPage() {
           getCategoriesApi(),
         ]);
         if (isMounted) {
-          if (apiProds.status === 'fulfilled' && Array.isArray(apiProds.value) && apiProds.value.length > 0) {
+          if (apiProds.status === 'fulfilled' && Array.isArray(apiProds.value)) {
             setProducts(apiProds.value);
           }
           if (apiCats.status === 'fulfilled' && Array.isArray(apiCats.value) && apiCats.value.length > 0) {

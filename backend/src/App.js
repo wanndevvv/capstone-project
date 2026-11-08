@@ -8,6 +8,8 @@ const yaml = require("yamljs");
 
 const errorHandler = require("./middlewares/ErrorHandling");
 const authRoutes = require("./routes/authRoute");
+const productRoutes = require("./routes/productRoute");
+const categoryRoutes = require("./routes/categoryRoute");
 
 const app = express();
 
@@ -17,7 +19,8 @@ const swaggerDocument = yaml.load(path.join(__dirname, "../docs/openapi.yaml"));
 // Middlewares
 app.use(cors());
 app.use(helmet());
-app.use(express.json());
+app.use(express.json({ limit: "15mb" })); // Dukung base64 payload gambar produk terkompresi
+app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 
 // Endpoint Dokumentasi API Interaktif
 app.use("/api-docs", swaggerUI.serve, swaggerUI.setup(swaggerDocument));
@@ -32,6 +35,8 @@ app.get("/", (req, res) => {
 
 // Main Routes
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/products", productRoutes);
+app.use("/api/v1/categories", categoryRoutes);
 
 // Error Handling Middleware
 app.use(errorHandler);

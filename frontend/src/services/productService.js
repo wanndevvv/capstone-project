@@ -9,7 +9,7 @@
  */
 
 import { apiClient } from './api';
-import { MOCK_PRODUCTS, CATEGORIES } from '../data/mockData';
+import { CATEGORIES } from '../data/mockData';
 
 const PRODUCTS_STORAGE_KEY = 'frozen_food_azizah_products';
 const CATEGORIES_STORAGE_KEY = 'frozen_food_azizah_categories';
@@ -87,12 +87,12 @@ export async function getProductsApi() {
     const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch {
     // Abaikan error parse
   }
-  return MOCK_PRODUCTS;
+  return [];
 }
 
 /**
@@ -160,7 +160,7 @@ export async function createProductApi(productData) {
   // Update localStorage
   try {
     const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
-    const existing = saved ? JSON.parse(saved) : MOCK_PRODUCTS;
+    const existing = saved ? JSON.parse(saved) : [];
     const updated = [savedProduct, ...existing];
     localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated));
     window.dispatchEvent(new Event('products_updated'));
@@ -193,7 +193,7 @@ export async function updateProductApi(id, updates) {
   // Update localStorage
   try {
     const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
-    const existing = saved ? JSON.parse(saved) : MOCK_PRODUCTS;
+    const existing = saved ? JSON.parse(saved) : [];
     const nextList = existing.map((p) => {
       if (p.id === id) {
         return updatedProduct || { ...p, ...updates };
@@ -223,7 +223,7 @@ export async function deleteProductApi(id) {
 
   try {
     const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
-    const existing = saved ? JSON.parse(saved) : MOCK_PRODUCTS;
+    const existing = saved ? JSON.parse(saved) : [];
     const filtered = existing.filter((p) => p.id !== id);
     localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(filtered));
     window.dispatchEvent(new Event('products_updated'));
