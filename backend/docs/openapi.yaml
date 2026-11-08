@@ -15,152 +15,7 @@ components:
       scheme: bearer
       bearerFormat: JWT
 
-  schemas:
-    UserResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        username:
-          type: string
-        role:
-          type: string
-          enum: [OWNER, STAFF]
-
-    Category:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-          example: Nugget & Sosis
-
-    Product:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        categoryId:
-          type: string
-          format: uuid
-          nullable: true
-        name:
-          type: string
-          example: Kanzler Crispy Chicken Nugget
-        description:
-          type: string
-          nullable: true
-        imageUrl:
-          type: string
-          nullable: true
-        price:
-          type: integer
-          example: 48000
-        stock:
-          type: integer
-          example: 24
-        minStock:
-          type: integer
-          example: 5
-        unit:
-          type: string
-          example: pack 450gr
-        isActive:
-          type: boolean
-          example: true
-        category:
-          $ref: '#/components/schemas/Category'
-
-    TransactionItemInput:
-      type: object
-      required:
-        - productName
-        - unitPrice
-        - quantity
-        - subtotal
-      properties:
-        productId:
-          type: string
-          format: uuid
-          nullable: true
-        productName:
-          type: string
-          example: Kanzler Crispy Chicken Nugget
-        unitPrice:
-          type: integer
-          example: 48000
-        quantity:
-          type: integer
-          example: 2
-        subtotal:
-          type: integer
-          example: 96000
-
-    TransactionInput:
-      type: object
-      required:
-        - totalAmount
-        - amountPaid
-        - changeAmount
-        - paymentMethod
-        - items
-      properties:
-        invoiceNo:
-          type: string
-          example: TRX-20261108-001
-        totalAmount:
-          type: integer
-          example: 96000
-        amountPaid:
-          type: integer
-          example: 100000
-        changeAmount:
-          type: integer
-          example: 4000
-        paymentMethod:
-          type: string
-          enum: [CASH, TRANSFER, QRIS]
-          example: CASH
-        note:
-          type: string
-          nullable: true
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/TransactionItemInput'
-
-    StoreProfile:
-      type: object
-      properties:
-        id:
-          type: integer
-          example: 1
-        name:
-          type: string
-          example: Frozen Food Azizah
-        description:
-          type: string
-        address:
-          type: string
-        whatsapp:
-          type: string
-        openingHours:
-          type: string
-        instagramUrl:
-          type: string
-        logoUrl:
-          type: string
-
 paths:
-  # ==========================================
-  # MODUL 1: AUTENTIKASI
-  # ==========================================
   /auth/login:
     post:
       summary: Login Pengguna (Owner / Staff)
@@ -178,7 +33,7 @@ paths:
               properties:
                 username:
                   type: string
-                  example: ratna.wati
+                  example: ratnawati
                 password:
                   type: string
                   example: password123
@@ -201,63 +56,61 @@ paths:
         '401':
           description: Token tidak valid atau kadaluwarsa
 
-  # ==========================================
-  # MODUL 2: KATEGORI PRODUK
-  # ==========================================
-  /categories:
-    get:
-      summary: Ambil seluruh kategori makanan beku
-      tags:
-        - Kategori
-      responses:
-        '200':
-          description: Daftar kategori produk
-    post:
-      summary: Tambah kategori baru
-      tags:
-        - Kategori
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - name
-              properties:
-                name:
-                  type: string
-                  example: Dimsum & Olahan
-      responses:
-        '201':
-          description: Kategori berhasil dibuat
-
-  # ==========================================
-  # MODUL 3: PRODUK & KATALOG
-  # ==========================================
   /products:
     get:
-      summary: Ambil daftar produk aktif
+      summary: Ambil daftar seluruh produk
       tags:
         - Produk
+      security:
+        - bearerAuth: []
       parameters:
-        - in: query
-          name: categoryId
+        - name: search
+          in: query
+          required: false
           schema:
             type: string
-          description: Filter berdasarkan UUID kategori
-        - in: query
-          name: search
+          description: Cari nama produk
+        - name: categoryId
+          in: query
+          required: false
           schema:
             type: string
-          description: Cari nama atau deskripsi produk
+            format: uuid
+          description: Filter berdasarkan ID kategori
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Filter status aktif produk (true/false)
       responses:
         '200':
-          description: Daftar produk berhasil diambil
+          description: Berhasil mengambil daftar produk
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  - id: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
+                    name: "Nugget Ayam Crispy 500g"
+                    categoryId: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
+                    category:
+                      id: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
+                      name: "Nugget"
+                    description: "Nugget ayam olahan lezat dan renyah"
+                    imageUrl: "https://example.com/images/nugget.jpg"
+                    price: 35000
+                    stock: 50
+                    minStock: 10
+                    unit: "pack"
+                    isActive: true
+                    createdAt: "2026-11-08T10:00:00.000Z"
+                    updatedAt: "2026-11-08T10:00:00.000Z"
+        '401':
+          description: Token tidak valid atau tidak disertakan
+
     post:
-      summary: Tambah produk baru ke katalog
+      summary: Tambah produk baru
       tags:
         - Produk
       security:
@@ -274,48 +127,92 @@ paths:
               properties:
                 name:
                   type: string
-                  example: Kanzler Crispy Chicken Nugget
+                  example: "Sosis Sapi Premium 500g"
                 categoryId:
                   type: string
                   format: uuid
-                  nullable: true
+                  example: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
+                description:
+                  type: string
+                  example: "Sosis sapi pilihan isi 12 pcs"
+                imageUrl:
+                  type: string
+                  example: "https://example.com/images/sosis.jpg"
                 price:
                   type: integer
-                  example: 48000
+                  example: 45000
                 stock:
                   type: integer
-                  example: 24
+                  example: 30
                 minStock:
                   type: integer
                   example: 5
                 unit:
                   type: string
-                  example: pack 450gr
-                description:
-                  type: string
-                imageUrl:
-                  type: string
+                  example: "pack"
       responses:
         '201':
           description: Produk berhasil ditambahkan
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Produk berhasil ditambahkan"
+                data:
+                  id: "c32fb8e2-9f63-4f1f-c8e7-4f9ef422f932"
+                  name: "Sosis Sapi Premium 500g"
+                  categoryId: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
+                  price: 45000
+                  stock: 30
+                  minStock: 5
+                  unit: "pack"
+                  isActive: true
+        '400':
+          description: Data input tidak valid
+        '401':
+          description: Token tidak valid atau tidak disertakan
 
   /products/{id}:
     get:
-      summary: Ambil detail produk berdasarkan ID
+      summary: Ambil detail satu produk berdasarkan ID
       tags:
         - Produk
+      security:
+        - bearerAuth: []
       parameters:
-        - in: path
-          name: id
+        - name: id
+          in: path
           required: true
           schema:
             type: string
             format: uuid
+          description: ID produk (UUID)
       responses:
         '200':
-          description: Data produk ditemukan
+          description: Detail produk ditemukan
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  id: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
+                  name: "Nugget Ayam Crispy 500g"
+                  categoryId: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
+                  category:
+                    id: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
+                    name: "Nugget"
+                  description: "Nugget ayam olahan lezat dan renyah"
+                  imageUrl: "https://example.com/images/nugget.jpg"
+                  price: 35000
+                  stock: 50
+                  minStock: 10
+                  unit: "pack"
+                  isActive: true
+                  createdAt: "2026-11-08T10:00:00.000Z"
+                  updatedAt: "2026-11-08T10:00:00.000Z"
         '404':
           description: Produk tidak ditemukan
+
     put:
       summary: Perbarui data produk
       tags:
@@ -323,165 +220,90 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - in: path
-          name: id
+        - name: id
+          in: path
           required: true
           schema:
             type: string
             format: uuid
+          description: ID produk (UUID)
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-      responses:
-        '200':
-          description: Data produk berhasil diperbarui
-    delete:
-      summary: Hapus atau nonaktifkan produk
-      tags:
-        - Produk
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: Produk berhasil dihapus/dinonaktifkan
-
-  /products/{id}/stock:
-    post:
-      summary: Catat mutasi stok produk (Restok / Koreksi Opname)
-      tags:
-        - Produk
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-            format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - type
-                - quantityChange
               properties:
-                type:
+                name:
                   type: string
-                  enum: [RESTOCK, SALE, VOID_RETURN, ADJUSTMENT]
-                quantityChange:
+                  example: "Nugget Ayam Crispy Super 500g"
+                categoryId:
+                  type: string
+                  format: uuid
+                  example: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
+                description:
+                  type: string
+                  example: "Deskripsi terbaru produk nugget ayam"
+                imageUrl:
+                  type: string
+                  example: "https://example.com/images/nugget-new.jpg"
+                price:
+                  type: integer
+                  example: 38000
+                stock:
+                  type: integer
+                  example: 45
+                minStock:
                   type: integer
                   example: 10
-                note:
+                unit:
                   type: string
+                  example: "pack"
+                isActive:
+                  type: boolean
+                  example: true
       responses:
         '200':
-          description: Mutasi stok berhasil dicatat
+          description: Produk berhasil diperbarui
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Produk berhasil diperbarui"
+                data:
+                  id: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
+                  name: "Nugget Ayam Crispy Super 500g"
+                  price: 38000
+                  stock: 45
+                  minStock: 10
+                  unit: "pack"
+                  isActive: true
+        '400':
+          description: Validasi input gagal
+        '404':
+          description: Produk tidak ditemukan
 
-  # ==========================================
-  # MODUL 4: TRANSAKSI KASIR
-  # ==========================================
-  /transactions:
-    get:
-      summary: Ambil riwayat transaksi kasir
+    delete:
+      summary: Hapus produk (Soft delete atau hard delete)
       tags:
-        - Transaksi
+        - Produk
       security:
         - bearerAuth: []
       parameters:
-        - in: query
-          name: startDate
-          schema:
-            type: string
-            format: date
-        - in: query
-          name: endDate
-          schema:
-            type: string
-            format: date
-      responses:
-        '200':
-          description: Daftar transaksi kasir
-    post:
-      summary: Catat transaksi kasir baru
-      tags:
-        - Transaksi
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TransactionInput'
-      responses:
-        '201':
-          description: Transaksi berhasil dicatat dan stok terpotong
-
-  /transactions/{id}:
-    get:
-      summary: Ambil detail transaksi beserta item
-      tags:
-        - Transaksi
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: path
-          name: id
+        - name: id
+          in: path
           required: true
           schema:
             type: string
+            format: uuid
+          description: ID produk (UUID)
       responses:
         '200':
-          description: Data transaksi ditemukan
-
-  /transactions/stats/daily:
-    get:
-      summary: Rekap statistik penjualan kasir hari ini
-      tags:
-        - Transaksi
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Ringkasan omzet dan jumlah transaksi harian
-
-  # ==========================================
-  # MODUL 5: PROFIL TOKO
-  # ==========================================
-  /profile:
-    get:
-      summary: Ambil profil gerai Frozen Food Azizah
-      tags:
-        - Profil Toko
-      responses:
-        '200':
-          description: Data profil toko berhasil diambil
-    put:
-      summary: Perbarui profil gerai
-      tags:
-        - Profil Toko
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-      responses:
-        '200':
-          description: Profil toko berhasil diperbarui
+          description: Produk berhasil dihapus
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Produk berhasil dihapus"
+        '404':
+          description: Produk tidak ditemukan
