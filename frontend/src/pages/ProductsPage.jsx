@@ -1,5 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MOCK_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES } from '../data/mockData';
+import {
+  getProductsApi,
+  getCategoriesApi,
+  createProductApi,
+  updateProductApi,
+  deleteProductApi,
+  recordStockMovementApi,
+} from '../services/productService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { exportToCsv } from '../utils/csvExport';
 import { exportToExcelTable } from '../utils/excelExport';
@@ -136,6 +144,33 @@ export function ProductsPage() {
       // Fallback
     }
   }, [products, movements, categories]);
+
+  // Sinkronisasi data katalog produk & kategori dari REST API backend
+  useEffect(() => {
+    let isMounted = true;
+    async function loadCatalogFromBackend() {
+      try {
+        const [apiProds, apiCats] = await Promise.allSettled([
+          getProductsApi(),
+          getCategoriesApi(),
+        ]);
+        if (isMounted) {
+          if (apiProds.status === 'fulfilled' && Array.isArray(apiProds.value) && apiProds.value.length > 0) {
+            setProducts(apiProds.value);
+          }
+          if (apiCats.status === 'fulfilled' && Array.isArray(apiCats.value) && apiCats.value.length > 0) {
+            setCategories(apiCats.value);
+          }
+        }
+      } catch (err) {
+        console.info('Katalog produk backend offline, menggunakan data lokal:', err.message);
+      }
+    }
+    loadCatalogFromBackend();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -301,6 +336,13 @@ export function ProductsPage() {
     };
     setMovements((prev) => [newLog, ...prev]);
 
+    // Kirim mutasi stok ke backend secara asinkron
+    recordStockMovementApi(stockProduct.id, {
+      type: type === 'IN' ? 'RESTOCK' : 'ADJUSTMENT',
+      quantityChange: quantityDelta,
+      note: stockNote || typeName,
+    });
+
     setStockProduct(null);
     setStockAmount('10');
     setStockNote('');
@@ -333,6 +375,9 @@ export function ProductsPage() {
     };
 
     setProducts((prev) => [newProd, ...prev]);
+
+    // Sinkronkan pembuatan produk baru ke backend
+    createProductApi(newProd);
 
     if (initialStock > 0) {
       setMovements((prev) => [
@@ -413,6 +458,9 @@ export function ProductsPage() {
       prev.map((item) => (item.id === editingProduct.id ? updatedProduct : item))
     );
 
+    // Kirim pembaruan data produk ke backend
+    updateProductApi(editingProduct.id, updatedProduct);
+
     // Jika terjadi perubahan nilai stok langsung saat edit produk, catat ke log
     if (newStockVal !== oldStockVal) {
       const diff = newStockVal - oldStockVal;
@@ -443,6 +491,9 @@ export function ProductsPage() {
 
     // Hapus dari state produk
     setProducts((prev) => prev.filter((p) => p.id !== deletingProduct.id));
+
+    // Sinkronkan penghapusan produk ke backend
+    deleteProductApi(deletingProduct.id);
 
     // Catat mutasi penghapusan stok keluar
     if (deletingProduct.stock > 0) {

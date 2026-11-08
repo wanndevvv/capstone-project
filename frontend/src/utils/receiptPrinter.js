@@ -346,3 +346,4 @@ export function printThermalReceipt(transaction, settings = {}, paperWidth = '58
     }
   }, 120);
 }
+

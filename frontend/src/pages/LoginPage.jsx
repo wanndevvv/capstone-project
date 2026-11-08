@@ -4,31 +4,55 @@ import { useAuth } from '../context/useAuth';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Badge } from '../components/ui/Badge';
-import { Lock, Mail, ShieldCheck, UserCheck, ArrowLeft } from 'lucide-react';
+import {
+  Lock,
+  User,
+  ArrowLeft,
+  AlertCircle,
+  Loader2,
+} from 'lucide-react';
 
 /**
  * Halaman Masuk (Login) Aplikasi Frozen Food Azizah.
- * Dilengkapi fitur masuk cepat satu-klik untuk simulasi pengujian peran.
+ * Terhubung langsung ke REST API backend Express (/api/v1/auth/login).
+ * Wajib memasukkan username dan kata sandi yang valid di database.
  */
 export function LoginPage() {
-  const { loginAs } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('ratna.wati@frozenazizah.id');
-  const [password, setPassword] = useState('••••••••');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  const handleManualLogin = (e) => {
+  const handleManualLogin = async (e) => {
     e.preventDefault();
-    loginAs('owner');
-    navigate('/kasir');
-  };
+    if (!username.trim() || !password) {
+      setErrorMessage('Username dan kata sandi wajib diisi.');
+      return;
+    }
 
-  const handleQuickLogin = (role) => {
-    loginAs(role);
-    if (role === 'owner') {
-      navigate('/laporan');
-    } else {
-      navigate('/kasir');
+    setIsLoading(true);
+    setErrorMessage('');
+
+    try {
+      const user = await login({ username: username.trim(), password });
+      const role = (user?.role || '').toLowerCase();
+
+      // Pengalihan halaman berdasarkan role pengguna:
+      // - Role Owner: diarahkan ke Dashboard Laporan (/laporan)
+      // - Role Kasir / Staff: diarahkan ke Dashboard Kasir POS (/kasir)
+      if (role === 'owner') {
+        navigate('/laporan');
+      } else {
+        navigate('/kasir');
+      }
+    } catch (err) {
+      setErrorMessage(
+        err.message || 'Gagal masuk. Periksa kembali username dan kata sandi Anda.'
+      );
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -65,87 +89,50 @@ export function LoginPage() {
           Masukkan akun staf atau pemilik untuk membuka modul kasir & manajemen
         </p>
 
+        {/* Notifikasi Pesan Kesalahan */}
+        {errorMessage && (
+          <div className="p-3 mb-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-start gap-2.5 text-left animate-in fade-in">
+            <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">Gagal Masuk</div>
+              <div className="text-[11px] mt-0.5">{errorMessage}</div>
+            </div>
+          </div>
+        )}
+
         {/* Form Login */}
         <form onSubmit={handleManualLogin} className="space-y-4 text-left">
           <Input
-            label="Email / Nama Pengguna"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            icon={<Mail className="w-4 h-4" />}
+            label="Nama Pengguna (Username)"
+            placeholder="masukan username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            icon={<User className="w-4 h-4" />}
             required
+            autoComplete="username"
           />
 
           <Input
             label="Kata Sandi"
             type="password"
+            placeholder="masukan password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             icon={<Lock className="w-4 h-4" />}
             required
+            autoComplete="current-password"
           />
 
-          <Button type="submit" isFullWidth size="lg">
-            Masuk Sekarang
+          <Button
+            type="submit"
+            isFullWidth
+            size="lg"
+            disabled={isLoading}
+            icon={isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : undefined}
+          >
+            {isLoading ? 'Memverifikasi...' : 'Masuk Sekarang'}
           </Button>
         </form>
-
-        {/* Separator */}
-        <div className="relative my-6">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-          </div>
-          <div className="relative flex justify-center text-[11px] uppercase">
-            <span className="bg-white dark:bg-slate-900 px-3 text-slate-400 dark:text-slate-500 font-semibold tracking-wider">
-              Akses Cepat Pengujian (Demo)
-            </span>
-          </div>
-        </div>
-
-        {/* Tombol Akses Cepat */}
-        <div className="space-y-2.5">
-          <button
-            type="button"
-            onClick={() => handleQuickLogin('owner')}
-            className="w-full p-3 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/40 hover:bg-blue-100/50 dark:hover:bg-blue-900/50 flex items-center justify-between text-left transition-colors"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-blue-600 text-white">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
-                  Ibu Ratna Wati (Owner)
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                  Akses penuh: Kasir, Produk, Stok, Laporan
-                </div>
-              </div>
-            </div>
-            <Badge variant="info">Owner</Badge>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleQuickLogin('staff')}
-            className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between text-left transition-colors"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-slate-800 text-white">
-                <UserCheck className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
-                  Ahmad Hidayat (Kasir)
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                  Akses operasional: Kasir, Stok, Riwayat
-                </div>
-              </div>
-            </div>
-            <Badge variant="neutral">Staff</Badge>
-          </button>
-        </div>
       </Card>
     </div>
   );
