@@ -4,6 +4,8 @@
  * sehingga endpoint login dan sistem dapat langsung diuji secara riil.
  */
 
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcrypt');
 
@@ -64,6 +66,24 @@ async function main() {
     },
   });
   console.log('✅ Profil toko berhasil di-seed.');
+
+  // 5. Kategori Produk Dasar
+  const defaultCategories = [
+    'Nugget & Sosis',
+    'Dimsum & Olahan',
+    'Bakso & Seafood',
+    'Kentang & Camilan',
+    'Daging & Ayam',
+  ];
+
+  for (const catName of defaultCategories) {
+    await prisma.category.upsert({
+      where: { name: catName },
+      update: {},
+      create: { name: catName },
+    });
+  }
+  console.log('✅ Kategori produk dasar berhasil di-seed.');
 
   console.log('🎉 Seeding database selesai dengan sukses!');
 }

@@ -1,25 +1,31 @@
 const prisma = require('../config/db');
 
-// ambil semua data produk
+/**
+ * Controller Manajemen Produk Frozen Food Azizah.
+ * Mengelola operasi CRUD produk dan sinkronisasi dengan database PostgreSQL via Prisma.
+ */
+
+/**
+ * Mengambil daftar seluruh produk dengan opsi filter nama dan kategori.
+ */
 const getAllProducts = async (req, res, next) => {
   try {
     const { search, categoryId, isActive } = req.query;
-
     const where = {};
 
-    if (search) {
+    if (search && search.trim()) {
       where.name = {
-        contains: search,
+        contains: search.trim(),
         mode: 'insensitive',
       };
     }
 
-    if (categoryId) {
+    if (categoryId && categoryId !== 'all') {
       where.categoryId = categoryId;
     }
 
     if (isActive !== undefined) {
-      where.isActive = isActive === 'true';
+      where.isActive = isActive === 'true' || isActive === true;
     }
 
     const products = await prisma.product.findMany({
@@ -37,7 +43,7 @@ const getAllProducts = async (req, res, next) => {
       },
     });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       data: products,
     });
@@ -46,7 +52,9 @@ const getAllProducts = async (req, res, next) => {
   }
 };
 
-// ambil detail produk berdasarkan id
+/**
+ * Mengambil detail satu produk berdasarkan ID (UUID).
+ */
 const getProductById = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -66,11 +74,14 @@ const getProductById = async (req, res, next) => {
     if (!product) {
       return res.status(404).json({
         success: false,
-        error: { message: 'Produk tidak ditemukan' },
+        error: {
+          code: 'PRODUCT_NOT_FOUND',
+          message: 'Produk tidak ditemukan',
+        },
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       data: product,
     });
@@ -79,7 +90,9 @@ const getProductById = async (req, res, next) => {
   }
 };
 
-// tambah produk baru
+/**
+ * Menambahkan produk baru ke dalam database.
+ */
 const createProduct = async (req, res, next) => {
   try {
     const {
@@ -87,71 +100,63 @@ const createProduct = async (req, res, next) => {
       categoryId,
       description,
       imageUrl,
-      price,
-      stock,
-      minStock,
-      unit,
-    } = req.body;
-
-    if (categoryId) {
-      const categoryExists = await prisma.category.findUnique({
-        where: { id: categoryId },
-      });
-      if (!categoryExists) {
-        return res.status(400).json({
-          success: false,
-          error: { message: 'Kategori tidak valid atau tidak ditemukan' },
-        });
-      }
-    }
-
-    const product = await prisma.product.create({
-      data: {
-        name,
-        categoryId: categoryId || null,
-        description: description || null,
-        imageUrl: imageUrl || null,
-        price,
-        stock: stock !== undefined ? stock : 0,
-        minStock: minStock !== undefined ? minStock : 0,
-        unit: unit || 'pcs',
-      },
-    });
-
-    res.status(201).json({
-      success: true,
-      message: 'Produk berhasil ditambahkan',
-      data: {
-        id: product.id,
-        name: product.name,
-        categoryId: product.categoryId,
-        price: product.price,
-        stock: product.stock,
-        minStock: product.minStock,
-        unit: product.unit,
-        isActive: product.isActive,
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// perbarui data produk
-const updateProduct = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const {
-      name,
-      categoryId,
-      description,
-      imageUrl,
+      image,
       price,
       stock,
       minStock,
       unit,
       isActive,
     } = req.body;
+
+    // Verifikasi keberadaan kategori jika categoryId disertakan
+    let validCategoryId = null;
+    if (categoryId) {
+      const categoryExists = await prisma.category.findUnique({
+        where: { id: categoryId },
+      });
+      if (categoryExists) {
+        validCategoryId = categoryExists.id;
+      }
+    }
+
+    const newProduct = await prisma.product.create({
+      data: {
+        name: name.trim(),
+        categoryId: validCategoryId,
+        description: description ? description.trim() : null,
+        imageUrl: imageUrl || image || null,
+        price: Math.round(Number(price) || 0),
+        stock: Math.max(0, Math.round(Number(stock) || 0)),
+        minStock: Math.max(0, Math.round(Number(minStock) || 0)),
+        unit: unit ? unit.trim() : 'pcs',
+        isActive: isActive !== undefined ? Boolean(isActive) : true,
+      },
+      include: {
+        category: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Produk berhasil ditambahkan',
+      data: newProduct,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Memperbarui data produk yang sudah ada.
+ */
+const updateProduct = async (req, res, next) => {
+  try {
+    const { id } = req.params;
 
     const existingProduct = await prisma.product.findUnique({
       where: { id },
@@ -160,56 +165,71 @@ const updateProduct = async (req, res, next) => {
     if (!existingProduct) {
       return res.status(404).json({
         success: false,
-        error: { message: 'Produk tidak ditemukan' },
+        error: {
+          code: 'PRODUCT_NOT_FOUND',
+          message: 'Produk tidak ditemukan',
+        },
       });
     }
 
-    if (categoryId) {
-      const categoryExists = await prisma.category.findUnique({
-        where: { id: categoryId },
-      });
-      if (!categoryExists) {
-        return res.status(400).json({
-          success: false,
-          error: { message: 'Kategori tidak valid atau tidak ditemukan' },
-        });
+    const {
+      name,
+      categoryId,
+      description,
+      imageUrl,
+      image,
+      price,
+      stock,
+      minStock,
+      unit,
+      isActive,
+    } = req.body;
+
+    const updateData = {};
+    if (name !== undefined) updateData.name = name.trim();
+    if (description !== undefined) updateData.description = description ? description.trim() : null;
+    if (imageUrl !== undefined || image !== undefined) updateData.imageUrl = imageUrl || image || null;
+    if (price !== undefined) updateData.price = Math.round(Number(price));
+    if (stock !== undefined) updateData.stock = Math.max(0, Math.round(Number(stock)));
+    if (minStock !== undefined) updateData.minStock = Math.max(0, Math.round(Number(minStock)));
+    if (unit !== undefined) updateData.unit = unit.trim();
+    if (isActive !== undefined) updateData.isActive = Boolean(isActive);
+
+    if (categoryId !== undefined) {
+      if (categoryId) {
+        const cat = await prisma.category.findUnique({ where: { id: categoryId } });
+        updateData.categoryId = cat ? cat.id : null;
+      } else {
+        updateData.categoryId = null;
       }
     }
 
     const updatedProduct = await prisma.product.update({
       where: { id },
-      data: {
-        ...(name !== undefined && { name }),
-        ...(categoryId !== undefined && { categoryId: categoryId || null }),
-        ...(description !== undefined && { description }),
-        ...(imageUrl !== undefined && { imageUrl }),
-        ...(price !== undefined && { price }),
-        ...(stock !== undefined && { stock }),
-        ...(minStock !== undefined && { minStock }),
-        ...(unit !== undefined && { unit }),
-        ...(isActive !== undefined && { isActive }),
+      data: updateData,
+      include: {
+        category: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
       },
     });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: 'Produk berhasil diperbarui',
-      data: {
-        id: updatedProduct.id,
-        name: updatedProduct.name,
-        price: updatedProduct.price,
-        stock: updatedProduct.stock,
-        minStock: updatedProduct.minStock,
-        unit: updatedProduct.unit,
-        isActive: updatedProduct.isActive,
-      },
+      data: updatedProduct,
     });
   } catch (error) {
     next(error);
   }
 };
 
-// hapus produk
+/**
+ * Menghapus produk dari database.
+ */
 const deleteProduct = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -221,7 +241,10 @@ const deleteProduct = async (req, res, next) => {
     if (!existingProduct) {
       return res.status(404).json({
         success: false,
-        error: { message: 'Produk tidak ditemukan' },
+        error: {
+          code: 'PRODUCT_NOT_FOUND',
+          message: 'Produk tidak ditemukan',
+        },
       });
     }
 
@@ -229,7 +252,7 @@ const deleteProduct = async (req, res, next) => {
       where: { id },
     });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: 'Produk berhasil dihapus',
     });
@@ -240,6 +263,7 @@ const deleteProduct = async (req, res, next) => {
 
 module.exports = {
   getAllProducts,
+  getProducts: getAllProducts,
   getProductById,
   createProduct,
   updateProduct,

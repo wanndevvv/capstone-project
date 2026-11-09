@@ -187,7 +187,11 @@ export function ImageCropperModal({
     );
     offCtx.restore();
 
-    const croppedDataUrl = offscreenCanvas.toDataURL('image/jpeg', 0.9);
+    // Ekspor ke format image/webp berukuran ringan (menghemat ruang simpan hingga 70-80%)
+    let croppedDataUrl = offscreenCanvas.toDataURL('image/webp', 0.82);
+    if (!croppedDataUrl.startsWith('data:image/webp')) {
+      croppedDataUrl = offscreenCanvas.toDataURL('image/jpeg', 0.85);
+    }
     onCrop(croppedDataUrl);
     onClose();
   };

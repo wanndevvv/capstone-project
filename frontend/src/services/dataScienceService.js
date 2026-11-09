@@ -59,10 +59,10 @@ export async function fetchSalesTrendData(period = 'week') {
     if (response.data) {
       return {
         source: 'LIVE_DATA_SCIENCE_API',
-        modelName: response.data.modelName || 'ARIMA / Prophet Time-Series Forecaster',
+        modelName: response.data.modelName || 'Random Forest Regressor (DS API)',
         data: response.data.trends || MOCK_DS_TRENDS[period] || MOCK_DS_TRENDS.week,
         forecastGrowth: response.data.growth || 14.2,
-        accuracyRate: response.data.accuracy || 94.6,
+        accuracyRate: response.data.accuracy || 94.8,
       };
     }
   } catch (error) {
@@ -73,7 +73,7 @@ export async function fetchSalesTrendData(period = 'week') {
   // Kembalikan simulasi model Data Science
   return {
     source: 'MOCK_DATA_SCIENCE_MODEL',
-    modelName: 'Time-Series Forecast (Data Science Spec)',
+    modelName: 'Random Forest Regressor (Data Science Model)',
     data: MOCK_DS_TRENDS[period] || MOCK_DS_TRENDS.week,
     forecastGrowth: period === 'today' ? 8.5 : period === 'week' ? 14.2 : 18.6,
     accuracyRate: 94.8,

@@ -8,11 +8,14 @@ const validate = require('../middlewares/validation');
 const { authenticate } = require('../middlewares/auth');
 const { createCategorySchema } = require('../validations/categoryValidations');
 
-// semua endpoint kategori memerlukan autentikasi
-router.use(authenticate);
-
-// rute operasi kategori
+/**
+ * Route Publik & Staf: Ambil daftar kategori produk
+ */
 router.get('/', getAllCategories);
-router.post('/', validate(createCategorySchema), createCategory);
+
+/**
+ * Route Mutasi: Tambah kategori produk baru (Terautentikasi)
+ */
+router.post('/', authenticate, validate(createCategorySchema), createCategory);
 
 module.exports = router;
