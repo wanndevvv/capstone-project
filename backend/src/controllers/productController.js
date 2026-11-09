@@ -8,7 +8,7 @@ const prisma = require('../config/db');
 /**
  * Mengambil daftar seluruh produk dengan opsi filter nama dan kategori.
  */
-const getProducts = async (req, res, next) => {
+const getAllProducts = async (req, res, next) => {
   try {
     const { search, categoryId, isActive } = req.query;
     const where = {};
@@ -31,7 +31,12 @@ const getProducts = async (req, res, next) => {
     const products = await prisma.product.findMany({
       where,
       include: {
-        category: true,
+        category: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
       },
       orderBy: {
         createdAt: 'desc',
@@ -57,7 +62,12 @@ const getProductById = async (req, res, next) => {
     const product = await prisma.product.findUnique({
       where: { id },
       include: {
-        category: true,
+        category: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
       },
     });
 
@@ -122,7 +132,12 @@ const createProduct = async (req, res, next) => {
         isActive: isActive !== undefined ? Boolean(isActive) : true,
       },
       include: {
-        category: true,
+        category: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
       },
     });
 
@@ -137,7 +152,7 @@ const createProduct = async (req, res, next) => {
 };
 
 /**
- * Memperbarui data produk yang sudah ada berdasarkan ID.
+ * Memperbarui data produk yang sudah ada.
  */
 const updateProduct = async (req, res, next) => {
   try {
@@ -193,7 +208,12 @@ const updateProduct = async (req, res, next) => {
       where: { id },
       data: updateData,
       include: {
-        category: true,
+        category: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
       },
     });
 
@@ -242,10 +262,10 @@ const deleteProduct = async (req, res, next) => {
 };
 
 module.exports = {
-  getProducts,
+  getAllProducts,
+  getProducts: getAllProducts,
   getProductById,
   createProduct,
   updateProduct,
   deleteProduct,
 };
-

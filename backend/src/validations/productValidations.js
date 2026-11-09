@@ -2,7 +2,7 @@ const Joi = require('joi');
 
 /**
  * Skema validasi pembuatan produk baru.
- * Sesuai dengan spesifikasi openapi.yaml dan schema.prisma.
+ * Sesuai dengan spesifikasi OpenAPI dan schema Prisma.
  */
 const createProductSchema = Joi.object({
   name: Joi.string().trim().max(120).required().messages({
@@ -48,4 +48,3 @@ module.exports = {
   createProductSchema,
   updateProductSchema,
 };
-

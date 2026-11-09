@@ -2,12 +2,13 @@ const prisma = require('../config/db');
 
 /**
  * Controller Kategori Produk Frozen Food Azizah.
+ * Mengelola pembacaan dan pembuatan kategori di database PostgreSQL via Prisma.
  */
 
 /**
  * Mengambil seluruh kategori produk beserta jumlah produk terkait.
  */
-const getCategories = async (req, res, next) => {
+const getAllCategories = async (req, res, next) => {
   try {
     const categories = await prisma.category.findMany({
       include: {
@@ -60,7 +61,7 @@ const createCategory = async (req, res, next) => {
       });
     }
 
-    const newCategory = await prisma.category.create({
+    const category = await prisma.category.create({
       data: {
         name: name.trim(),
       },
@@ -69,7 +70,7 @@ const createCategory = async (req, res, next) => {
     return res.status(201).json({
       success: true,
       message: 'Kategori berhasil ditambahkan',
-      data: newCategory,
+      data: category,
     });
   } catch (error) {
     next(error);
@@ -77,7 +78,7 @@ const createCategory = async (req, res, next) => {
 };
 
 module.exports = {
-  getCategories,
+  getAllCategories,
+  getCategories: getAllCategories,
   createCategory,
 };
-

@@ -1,20 +1,21 @@
 const express = require('express');
 const router = express.Router();
 const {
-  getCategories,
+  getAllCategories,
   createCategory,
 } = require('../controllers/categoryController');
-const { authenticate, authorize } = require('../middlewares/auth');
+const validate = require('../middlewares/validation');
+const { authenticate } = require('../middlewares/auth');
+const { createCategorySchema } = require('../validations/categoryValidations');
 
 /**
- * Route Publik: Ambil daftar kategori produk
+ * Route Publik & Staf: Ambil daftar kategori produk
  */
-router.get('/', getCategories);
+router.get('/', getAllCategories);
 
 /**
- * Route Khusus Owner: Tambah kategori produk baru
+ * Route Mutasi: Tambah kategori produk baru (Terautentikasi)
  */
-router.post('/', authenticate, authorize('OWNER'), createCategory);
+router.post('/', authenticate, validate(createCategorySchema), createCategory);
 
 module.exports = router;
-

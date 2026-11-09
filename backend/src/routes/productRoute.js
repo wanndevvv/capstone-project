@@ -1,14 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const {
-  getProducts,
+  getAllProducts,
   getProductById,
   createProduct,
   updateProduct,
   deleteProduct,
 } = require('../controllers/productController');
 const validate = require('../middlewares/validation');
-const { authenticate, authorize } = require('../middlewares/auth');
+const { authenticate } = require('../middlewares/auth');
 const {
   createProductSchema,
   updateProductSchema,
@@ -17,34 +17,14 @@ const {
 /**
  * Route Publik & Staf: Ambil katalog produk
  */
-router.get('/', getProducts);
+router.get('/', getAllProducts);
 router.get('/:id', getProductById);
 
 /**
- * Route Khusus Owner: Tambah, edit, dan hapus produk
+ * Endpoint Mutasi Produk (Khusus Staf / Owner yang terautentikasi)
  */
-router.post(
-  '/',
-  authenticate,
-  authorize('OWNER'),
-  validate(createProductSchema),
-  createProduct
-);
-
-router.put(
-  '/:id',
-  authenticate,
-  authorize('OWNER'),
-  validate(updateProductSchema),
-  updateProduct
-);
-
-router.delete(
-  '/:id',
-  authenticate,
-  authorize('OWNER'),
-  deleteProduct
-);
+router.post('/', authenticate, validate(createProductSchema), createProduct);
+router.put('/:id', authenticate, validate(updateProductSchema), updateProduct);
+router.delete('/:id', authenticate, deleteProduct);
 
 module.exports = router;
-
