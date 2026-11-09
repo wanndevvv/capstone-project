@@ -8,6 +8,8 @@ const yaml = require("yamljs");
 
 const errorHandler = require("./middlewares/ErrorHandling");
 const authRoutes = require("./routes/authRoute");
+const productRoutes = require("./routes/productRoute");
+const categoryRoutes = require("./routes/categoryRoute");
 
 const app = express();
 
@@ -32,6 +34,8 @@ app.get("/", (req, res) => {
 
 // Main Routes
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/products", productRoutes);
+app.use("/api/v1/categories", categoryRoutes);
 
 // Error Handling Middleware
 app.use(errorHandler);
