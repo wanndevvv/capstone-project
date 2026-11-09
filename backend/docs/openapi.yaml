@@ -291,7 +291,7 @@ paths:
         - bearerAuth: []
       parameters:
         - name: id
-          in: path
+        - in: path
           required: true
           schema:
             type: string
@@ -307,3 +307,59 @@ paths:
                 message: "Produk berhasil dihapus"
         '404':
           description: Produk tidak ditemukan
+
+  /categories:
+    get:
+      summary: Ambil daftar seluruh kategori produk
+      tags:
+        - Kategori
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Berhasil mengambil daftar kategori
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  - id: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
+                    name: "Nugget & Sosis"
+                  - id: "9a852e5a-d068-4b35-89c6-4907deb20bfb"
+                    name: "Dimsum & Olahan"
+        '401':
+          description: Token tidak valid atau tidak disertakan
+
+    post:
+      summary: Tambah kategori produk baru
+      tags:
+        - Kategori
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  example: "Kentang & Camilan"
+      responses:
+        '201':
+          description: Kategori berhasil ditambahkan
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Kategori berhasil ditambahkan"
+                data:
+                  id: "efef8543-daba-45f0-b65c-30591c7c5bdb"
+                  name: "Kentang & Camilan"
+        '400':
+          description: Data input tidak valid atau kategori sudah ada
+        '401':
+          description: Token tidak valid atau tidak disertakan
