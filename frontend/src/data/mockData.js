@@ -27,68 +27,25 @@ export const STORE_PROFILE = {
 
 export const CATEGORIES = [
   { id: 'all', name: 'Semua Kategori' },
-  { id: 'nugget-sosis', name: 'Nugget & Sosis' },
-  { id: 'dimsum-ayam', name: 'Dimsum & Olahan' },
-  { id: 'bakso-seafood', name: 'Bakso & Seafood' },
-  { id: 'kentang-camilan', name: 'Kentang & Camilan' },
+  { id: 'indomina', name: 'Indomina' },
+  { id: 'cidea', name: 'Cidea' },
+  { id: 'shifudu', name: 'Shifudu' },
+  { id: 'sunfish', name: 'Sunfish' },
+  { id: 'daging-aneka', name: 'Daging & Aneka Olahan' },
+  { id: 'sosis-burger', name: 'Sosis & Burger Olahan' },
 ];
 
 export const MOCK_PRODUCTS = [];
 
-export const MOCK_TRANSACTIONS = [
-  {
-    id: 'TRX-20261031-001',
-    cashierName: 'Ahmad Pegawai',
-    date: '2026-10-31T20:15:00+08:00',
-    itemsCount: 3,
-    totalAmount: 135000,
-    paymentMethod: 'TUNAI',
-    cashGiven: 150000,
-    change: 15000,
-    status: 'SUKSES',
-    items: [
-      { name: 'Kanzler Crispy Chicken Nugget', qty: 2, price: 48000, subtotal: 96000 },
-      { name: 'Aviko Shoestring French Fries 1kg', qty: 1, price: 38000, subtotal: 38000 },
-    ],
-  },
-  {
-    id: 'TRX-20261031-002',
-    cashierName: 'Ratna Wati (Owner)',
-    date: '2026-10-31T18:40:00+08:00',
-    itemsCount: 2,
-    totalAmount: 87000,
-    paymentMethod: 'QRIS',
-    cashGiven: 87000,
-    change: 0,
-    status: 'SUKSES',
-    items: [
-      { name: 'Kanzler Beef Wiener Sausage', qty: 1, price: 52000, subtotal: 52000 },
-      { name: 'Dimsum Ayam Udang Premium (Isi 10)', qty: 1, price: 35000, subtotal: 35000 },
-    ],
-  },
-  {
-    id: 'TRX-20261031-003',
-    cashierName: 'Ahmad Pegawai',
-    date: '2026-10-31T15:20:00+08:00',
-    itemsCount: 1,
-    totalAmount: 45000,
-    paymentMethod: 'TUNAI',
-    cashGiven: 50000,
-    change: 5000,
-    status: 'SUKSES',
-    items: [
-      { name: 'Bakso Sapi Urat Super Azizah (Isi 25)', qty: 1, price: 45000, subtotal: 45000 },
-    ],
-  },
-];
+export const MOCK_TRANSACTIONS = [];
 
 export const MOCK_REVENUE_SUMMARY = {
-  todayRevenue: 267000,
-  todayTransactions: 3,
-  weeklyRevenue: 4320000,
-  monthlyRevenue: 18450000,
-  lowStockCount: 2,
-  outOfStockCount: 1,
+  todayRevenue: 0,
+  todayTransactions: 0,
+  weeklyRevenue: 0,
+  monthlyRevenue: 0,
+  lowStockCount: 0,
+  outOfStockCount: 0,
 };
 
 export const MOCK_ROLES = {

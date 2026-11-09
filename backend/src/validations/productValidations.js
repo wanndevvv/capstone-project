@@ -2,16 +2,14 @@ const Joi = require('joi');
 
 /**
  * Skema validasi pembuatan produk baru.
- * Sesuai dengan spesifikasi OpenAPI dan schema Prisma.
+ * Mendukung fleksibilitas categoryId berupa UUID maupun string identifier.
  */
 const createProductSchema = Joi.object({
   name: Joi.string().trim().max(120).required().messages({
     'string.empty': 'Nama produk tidak boleh kosong',
     'any.required': 'Nama produk wajib diisi',
   }),
-  categoryId: Joi.string().uuid().allow(null, '').optional().messages({
-    'string.guid': 'Format ID kategori tidak valid (harus UUID)',
-  }),
+  categoryId: Joi.string().allow(null, '').optional(),
   category: Joi.string().allow(null, '').optional(),
   description: Joi.string().allow('', null).optional(),
   imageUrl: Joi.string().allow('', null).optional(),
@@ -32,7 +30,7 @@ const createProductSchema = Joi.object({
  */
 const updateProductSchema = Joi.object({
   name: Joi.string().trim().max(120).optional(),
-  categoryId: Joi.string().uuid().allow(null, '').optional(),
+  categoryId: Joi.string().allow(null, '').optional(),
   category: Joi.string().allow(null, '').optional(),
   description: Joi.string().allow('', null).optional(),
   imageUrl: Joi.string().allow('', null).optional(),

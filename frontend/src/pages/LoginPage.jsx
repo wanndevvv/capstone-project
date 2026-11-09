@@ -79,6 +79,8 @@ export function LoginPage() {
             src="/logo-azizah.png"
             alt="Logo Resmi Toko Frozen Food Azizah"
             className="h-16 sm:h-20 w-auto object-contain drop-shadow-sm hover:scale-105 transition-transform duration-300"
+            loading="lazy"
+            decoding="async"
           />
         </div>
 

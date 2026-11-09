@@ -1,9 +1,56 @@
 const prisma = require('../config/db');
 
 /**
- * Controller Manajemen Produk Frozen Food Azizah.
- * Mengelola operasi CRUD produk dan sinkronisasi dengan database PostgreSQL via Prisma.
+ * Helper untuk memvalidasi string UUID v4.
  */
+function isUuid(str) {
+  if (!str || typeof str !== 'string') return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(str);
+}
+
+/**
+ * Helper untuk menyelesaikan Category ID baik dari UUID, nama, maupun slug.
+ */
+async function resolveCategoryId(categoryInput) {
+  if (!categoryInput || categoryInput === 'all') return null;
+
+  // 1. Jika UUID, cari langsung via ID
+  if (isUuid(categoryInput)) {
+    const byId = await prisma.category.findUnique({ where: { id: categoryInput } });
+    if (byId) return byId.id;
+  }
+
+  // 2. Cari via nama (case-insensitive)
+  const byName = await prisma.category.findFirst({
+    where: {
+      name: { equals: categoryInput.trim(), mode: 'insensitive' },
+    },
+  });
+  if (byName) return byName.id;
+
+  // 3. Cari jika berupa slug dengan spasi (misal 'daging-aneka' -> 'Daging & Aneka')
+  const partialName = categoryInput.replace(/-/g, ' ').trim();
+  const byPartial = await prisma.category.findFirst({
+    where: {
+      name: { contains: partialName, mode: 'insensitive' },
+    },
+  });
+  if (byPartial) return byPartial.id;
+
+  // 4. Jika kategori baru yang valid, buat otomatis
+  if (categoryInput.length <= 80 && !categoryInput.includes('http')) {
+    try {
+      const created = await prisma.category.create({
+        data: { name: categoryInput.trim() },
+      });
+      return created.id;
+    } catch {
+      // Abaikan jika race condition
+    }
+  }
+
+  return null;
+}
 
 /**
  * Mengambil daftar seluruh produk dengan opsi filter nama dan kategori.
@@ -21,7 +68,10 @@ const getAllProducts = async (req, res, next) => {
     }
 
     if (categoryId && categoryId !== 'all') {
-      where.categoryId = categoryId;
+      const resolvedCatId = await resolveCategoryId(categoryId);
+      if (resolvedCatId) {
+        where.categoryId = resolvedCatId;
+      }
     }
 
     if (isActive !== undefined) {
@@ -98,6 +148,7 @@ const createProduct = async (req, res, next) => {
     const {
       name,
       categoryId,
+      category,
       description,
       imageUrl,
       image,
@@ -108,16 +159,8 @@ const createProduct = async (req, res, next) => {
       isActive,
     } = req.body;
 
-    // Verifikasi keberadaan kategori jika categoryId disertakan
-    let validCategoryId = null;
-    if (categoryId) {
-      const categoryExists = await prisma.category.findUnique({
-        where: { id: categoryId },
-      });
-      if (categoryExists) {
-        validCategoryId = categoryExists.id;
-      }
-    }
+    const targetCategoryInput = categoryId || category;
+    const validCategoryId = await resolveCategoryId(targetCategoryInput);
 
     const newProduct = await prisma.product.create({
       data: {
@@ -175,6 +218,7 @@ const updateProduct = async (req, res, next) => {
     const {
       name,
       categoryId,
+      category,
       description,
       imageUrl,
       image,
@@ -195,13 +239,9 @@ const updateProduct = async (req, res, next) => {
     if (unit !== undefined) updateData.unit = unit.trim();
     if (isActive !== undefined) updateData.isActive = Boolean(isActive);
 
-    if (categoryId !== undefined) {
-      if (categoryId) {
-        const cat = await prisma.category.findUnique({ where: { id: categoryId } });
-        updateData.categoryId = cat ? cat.id : null;
-      } else {
-        updateData.categoryId = null;
-      }
+    const catInput = categoryId !== undefined ? categoryId : category;
+    if (catInput !== undefined) {
+      updateData.categoryId = await resolveCategoryId(catInput);
     }
 
     const updatedProduct = await prisma.product.update({
