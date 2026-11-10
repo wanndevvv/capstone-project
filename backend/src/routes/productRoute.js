@@ -14,14 +14,17 @@ const {
   updateProductSchema,
 } = require('../validations/productValidations');
 
-// semua endpoint produk memerlukan autentikasi
-router.use(authenticate);
-
-// rute operasi produk
+/**
+ * Route Publik & Staf: Ambil katalog produk
+ */
 router.get('/', getAllProducts);
-router.post('/', validate(createProductSchema), createProduct);
 router.get('/:id', getProductById);
-router.put('/:id', validate(updateProductSchema), updateProduct);
-router.delete('/:id', deleteProduct);
+
+/**
+ * Endpoint Mutasi Produk (Khusus Staf / Owner yang terautentikasi)
+ */
+router.post('/', authenticate, validate(createProductSchema), createProduct);
+router.put('/:id', authenticate, validate(updateProductSchema), updateProduct);
+router.delete('/:id', authenticate, deleteProduct);
 
 module.exports = router;

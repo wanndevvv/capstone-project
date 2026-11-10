@@ -98,6 +98,23 @@ export function AuthProvider({ children }) {
   // State global untuk modal Pengaturan (Owner & Kasir terpisah)
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
 
+  // State global untuk modal Panduan Pengguna UMKM (User Guide)
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
+
+  // Buka panduan otomatis sekali saja saat pengguna pertama kali masuk dashboard
+  useEffect(() => {
+    if (currentRole === 'owner' || currentRole === 'staff') {
+      const guideKey = `frozen_food_azizah_guide_seen_${currentRole}`;
+      const hasSeen = localStorage.getItem(guideKey);
+      if (!hasSeen) {
+        const timer = setTimeout(() => {
+          setIsGuideOpen(true);
+        }, 600);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [currentRole]);
+
   useEffect(() => {
     localStorage.setItem(ROLE_STORAGE_KEY, currentRole);
   }, [currentRole]);
@@ -214,6 +231,9 @@ export function AuthProvider({ children }) {
   const openSettings = () => setIsSettingsModalOpen(true);
   const closeSettings = () => setIsSettingsModalOpen(false);
 
+  const openGuide = () => setIsGuideOpen(true);
+  const closeGuide = () => setIsGuideOpen(false);
+
   const isOwner = currentRole === 'owner';
   const isStaff = currentRole === 'staff';
   const isPublic = currentRole === 'public';
@@ -230,6 +250,9 @@ export function AuthProvider({ children }) {
     staffList,
     isStaffModalOpen,
     isSettingsModalOpen,
+    isGuideOpen,
+    openGuide,
+    closeGuide,
     switchRole,
     login,
     loginAs,

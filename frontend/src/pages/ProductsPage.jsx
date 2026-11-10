@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MOCK_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES } from '../data/mockData';
+import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/mockData';
 import {
   getProductsApi,
   getCategoriesApi,
@@ -9,6 +9,7 @@ import {
   recordStockMovementApi,
 } from '../services/productService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
+import { compressImageToWebP } from '../utils/imageCompressor';
 import { exportToCsv } from '../utils/csvExport';
 import { exportToExcelTable } from '../utils/excelExport';
 import { Card } from '../components/ui/Card';
@@ -98,12 +99,12 @@ export function ProductsPage() {
       const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {
       // Fallback
     }
-    return MOCK_PRODUCTS;
+    return [];
   });
 
   // State Kategori
@@ -155,7 +156,7 @@ export function ProductsPage() {
           getCategoriesApi(),
         ]);
         if (isMounted) {
-          if (apiProds.status === 'fulfilled' && Array.isArray(apiProds.value) && apiProds.value.length > 0) {
+          if (apiProds.status === 'fulfilled' && Array.isArray(apiProds.value)) {
             setProducts(apiProds.value);
           }
           if (apiCats.status === 'fulfilled' && Array.isArray(apiCats.value) && apiCats.value.length > 0) {
@@ -271,11 +272,22 @@ export function ProductsPage() {
     reader.readAsDataURL(file);
   };
 
-  const handleApplyCroppedImage = (croppedDataUrl) => {
-    if (cropTargetForm === 'add') {
-      setNewProductForm((prev) => ({ ...prev, image: croppedDataUrl }));
-    } else if (cropTargetForm === 'edit') {
-      setEditProductForm((prev) => ({ ...prev, image: croppedDataUrl }));
+  const handleApplyCroppedImage = async (croppedDataUrl) => {
+    try {
+      // Pastikan gambar dikonversi ke format WebP terkompresi sebelum dikirim ke database
+      const optimizedWebP = await compressImageToWebP(croppedDataUrl, 600, 0.82);
+      if (cropTargetForm === 'add') {
+        setNewProductForm((prev) => ({ ...prev, image: optimizedWebP }));
+      } else if (cropTargetForm === 'edit') {
+        setEditProductForm((prev) => ({ ...prev, image: optimizedWebP }));
+      }
+    } catch {
+      // Fallback data URL asli jika kompresi gagal
+      if (cropTargetForm === 'add') {
+        setNewProductForm((prev) => ({ ...prev, image: croppedDataUrl }));
+      } else if (cropTargetForm === 'edit') {
+        setEditProductForm((prev) => ({ ...prev, image: croppedDataUrl }));
+      }
     }
     setIsCropperOpen(false);
     setCropImageRawSrc(null);

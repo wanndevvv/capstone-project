@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { STORE_PROFILE, CATEGORIES, MOCK_PRODUCTS } from '../data/mockData';
+import { STORE_PROFILE, CATEGORIES } from '../data/mockData';
+import { getProductsApi } from '../services/productService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -39,21 +40,28 @@ export function CatalogPage() {
 
   const PRODUCTS_STORAGE_KEY = 'frozen_food_azizah_products';
 
-  // Sinkronkan daftar produk dari penyimpanan lokal (localStorage)
+  // Sinkronkan daftar produk dari backend atau penyimpanan lokal
   const [products, setProducts] = useState(() => {
     try {
       const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {
       // Fallback
     }
-    return MOCK_PRODUCTS;
+    return [];
   });
 
   useEffect(() => {
+    // Ambil data produk murni dari REST API backend
+    getProductsApi().then((data) => {
+      if (Array.isArray(data)) {
+        setProducts(data);
+      }
+    });
+
     const syncProducts = () => {
       try {
         const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);

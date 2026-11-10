@@ -7,6 +7,7 @@ import { DashboardTopBar } from './DashboardTopBar';
 import { BottomNav } from './BottomNav';
 import { StaffManagementModal } from './StaffManagementModal';
 import { SettingsModal } from './SettingsModal';
+import { UserGuideModal } from './UserGuideModal';
 import { InteractiveGrid } from '../ui/interactive-grid';
 import { ThemeToggle } from '../ui/theme-toggle';
 import { useAuth } from '../../context/useAuth';
@@ -23,7 +24,15 @@ import { ArrowLeft, ShieldCheck, User } from 'lucide-react';
  * - Dukungan Penuh Mode Gelap (Dark Mode) di seluruh tata letak.
  */
 export function AppShell({ children }) {
-  const { isAuthenticated, isOwner, activeUser, isSettingsModalOpen, closeSettings } = useAuth();
+  const {
+    isAuthenticated,
+    isOwner,
+    activeUser,
+    isSettingsModalOpen,
+    closeSettings,
+    isGuideOpen,
+    closeGuide,
+  } = useAuth();
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
@@ -83,6 +92,15 @@ export function AppShell({ children }) {
 
         {/* Modal Pengaturan Terpisah untuk Owner dan Kasir */}
         <SettingsModal isOpen={isSettingsModalOpen} onClose={closeSettings} />
+
+        {/* Modal Panduan Pengguna UMKM (User Guide) */}
+        {isGuideOpen && (
+          <UserGuideModal
+            isOpen={isGuideOpen}
+            onClose={closeGuide}
+            isOwner={isOwner}
+          />
+        )}
       </div>
     );
   }

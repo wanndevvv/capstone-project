@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CATEGORIES, MOCK_PRODUCTS } from '../data/mockData';
+import { CATEGORIES } from '../data/mockData';
 import { getProductsApi, getCategoriesApi } from '../services/productService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { Card } from '../components/ui/Card';
@@ -69,18 +69,18 @@ export function CashierPage() {
   const { activeUser } = useAuth();
   const { addTransaction } = useTransactions();
 
-  // Sinkronkan produk dari localStorage dengan fallback MOCK_PRODUCTS
+  // Sinkronkan produk dari localStorage dengan fallback data kosong
   const [products, setProducts] = useState(() => {
     try {
       const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {
       // Fallback
     }
-    return MOCK_PRODUCTS;
+    return [];
   });
 
   const [categoriesList, setCategoriesList] = useState(CATEGORIES);
@@ -99,7 +99,7 @@ export function CashierPage() {
           getCategoriesApi(),
         ]);
         if (isMounted) {
-          if (apiProds.status === 'fulfilled' && Array.isArray(apiProds.value) && apiProds.value.length > 0) {
+          if (apiProds.status === 'fulfilled' && Array.isArray(apiProds.value)) {
             setProducts(apiProds.value);
           }
           if (apiCats.status === 'fulfilled' && Array.isArray(apiCats.value) && apiCats.value.length > 0) {
@@ -131,7 +131,7 @@ export function CashierPage() {
       window.removeEventListener('products_updated', handleProductsUpdated);
     };
   }, []);
-  // Keranjang POS disimpan secara persisten di localStorage
+  // Keranjang POS disimpan secara persisten di localStorage (Awalnya kosong)
   const [cart, setCart] = useState(() => {
     try {
       const saved = localStorage.getItem(CART_STORAGE_KEY);
@@ -142,10 +142,7 @@ export function CashierPage() {
     } catch {
       // Fallback
     }
-    return [
-      { ...MOCK_PRODUCTS[0], qty: 2 },
-      { ...MOCK_PRODUCTS[1], qty: 1 },
-    ];
+    return [];
   });
 
   // Simpan keranjang ke localStorage setiap kali ada perubahan
@@ -340,11 +337,10 @@ export function CashierPage() {
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                  selectedCategory === cat.id
+                className={`px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${selectedCategory === cat.id
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700/80'
-                }`}
+                  }`}
               >
                 {cat.name}
               </button>
@@ -361,9 +357,8 @@ export function CashierPage() {
               return (
                 <Card
                   key={product.id}
-                  className={`p-3 flex flex-col justify-between group transition-all duration-200 relative ${
-                    isOutOfStock ? 'opacity-60 bg-slate-50 dark:bg-slate-800/50' : 'hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md bg-white dark:bg-slate-900 dark:border-slate-800'
-                  }`}
+                  className={`p-3 flex flex-col justify-between group transition-all duration-200 relative ${isOutOfStock ? 'opacity-60 bg-slate-50 dark:bg-slate-800/50' : 'hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md bg-white dark:bg-slate-900 dark:border-slate-800'
+                    }`}
                 >
                   <div>
                     <div className="relative aspect-4/3 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 mb-2.5">
@@ -507,11 +502,10 @@ export function CashierPage() {
                 <button
                   type="button"
                   onClick={() => handleSelectPaymentMethod('TUNAI')}
-                  className={`p-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-all ${
-                    paymentMethod === 'TUNAI'
+                  className={`p-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-all ${paymentMethod === 'TUNAI'
                       ? 'border-blue-600 bg-blue-50/60 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 shadow-2xs'
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80'
-                  }`}
+                    }`}
                 >
                   <Banknote className="w-4 h-4" />
                   Tunai (Cash)
@@ -519,11 +513,10 @@ export function CashierPage() {
                 <button
                   type="button"
                   onClick={() => handleSelectPaymentMethod('QRIS')}
-                  className={`p-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-all ${
-                    paymentMethod === 'QRIS'
+                  className={`p-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-all ${paymentMethod === 'QRIS'
                       ? 'border-blue-600 bg-blue-50/60 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 shadow-2xs'
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80'
-                  }`}
+                    }`}
                 >
                   <CreditCard className="w-4 h-4" />
                   QRIS / Transfer
