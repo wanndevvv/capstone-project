@@ -363,3 +363,540 @@ paths:
           description: Data input tidak valid atau kategori sudah ada
         '401':
           description: Token tidak valid atau tidak disertakan
+
+  /transactions:
+    post:
+      summary: Simpan transaksi penjualan kasir (POS)
+      description: |
+        Menyimpan transaksi kasir secara atomik.
+        Sistem akan memvalidasi ketersediaan stok, mengunci baris produk,
+        menghitung subtotal & total berdasarkan harga database, mencatat item transaksi,
+        dan memotong stok produk secara otomatis.
+      tags:
+        - Transaksi
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - items
+                - paymentMethod
+              properties:
+                invoiceNo:
+                  type: string
+                  example: "INV-20261111-0001"
+                  description: Nomor invoice opsional (jika di-generate frontend) atau auto-generate di backend
+                paymentMethod:
+                  type: string
+                  enum: [CASH, TRANSFER, QRIS]
+                  example: "CASH"
+                amountPaid:
+                  type: integer
+                  example: 100000
+                  description: Jumlah uang tunai yang dibayarkan pembeli
+                changeAmount:
+                  type: integer
+                  example: 15000
+                  description: Jumlah kembalian pembeli
+                note:
+                  type: string
+                  example: "Pesanan Ibu Siti"
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - productId
+                      - quantity
+                    properties:
+                      productId:
+                        type: string
+                        format: uuid
+                        example: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
+                      quantity:
+                        type: integer
+                        example: 2
+                        minimum: 1
+      responses:
+        '201':
+          description: Transaksi berhasil disimpan dan stok produk berkurang
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Transaksi berhasil diproses"
+                data:
+                  id: "f83a5372-1c2b-4fa8-b0a1-7d921b34a6ef"
+                  invoiceNo: "INV-20261111-0001"
+                  cashierId: "e48ad890-3052-4a0b-8d59-679ad306db77"
+                  cashier:
+                    id: "e48ad890-3052-4a0b-8d59-679ad306db77"
+                    name: "Ratna Wati"
+                  totalAmount: 85000
+                  amountPaid: 100000
+                  changeAmount: 15000
+                  paymentMethod: "CASH"
+                  status: "COMPLETED"
+                  note: "Pesanan Ibu Siti"
+                  createdAt: "2026-11-11T09:30:00.000Z"
+                  items:
+                    - id: "29f34a10-2f63-472b-8a8b-1b203c9de431"
+                      productId: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
+                      productName: "Nugget Ayam Crispy 500g"
+                      unitPrice: 35000
+                      quantity: 2
+                      subtotal: 70000
+                    - id: "1a8b3e51-4e11-487a-bca2-5e602f1a2389"
+                      productId: "c32fb8e2-9f63-4f1f-c8e7-4f9ef422f932"
+                      productName: "Sosis Sapi Premium 500g"
+                      unitPrice: 15000
+                      quantity: 1
+                      subtotal: 15000
+        '400':
+          description: Validasi gagal (misal kuantitas melebihi stok yang tersedia)
+          content:
+            application/json:
+              example:
+                success: false
+                message: "Stok produk 'Nugget Ayam Crispy 500g' tidak mencukupi (sisa: 1)"
+        '401':
+          description: Token tidak valid atau sesi berakhir
+
+    get:
+      summary: Ambil daftar riwayat transaksi
+      description: Mengambil daftar riwayat transaksi dengan filter tanggal, status, dan kasir (Staff hanya melihat riwayat miliknya, Owner melihat semua).
+      tags:
+        - Transaksi
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Tanggal awal (format YYYY-MM-DD)
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Tanggal akhir (format YYYY-MM-DD)
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [COMPLETED, VOID]
+          description: Filter status transaksi
+        - name: paymentMethod
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [CASH, TRANSFER, QRIS]
+          description: Filter metode pembayaran
+        - name: cashierId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Filter kasir yang bertugas
+      responses:
+        '200':
+          description: Berhasil mengambil riwayat transaksi
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  - id: "f83a5372-1c2b-4fa8-b0a1-7d921b34a6ef"
+                    invoiceNo: "INV-20261111-0001"
+                    cashierId: "e48ad890-3052-4a0b-8d59-679ad306db77"
+                    cashier:
+                      name: "Ratna Wati"
+                    totalAmount: 85000
+                    amountPaid: 100000
+                    changeAmount: 15000
+                    paymentMethod: "CASH"
+                    status: "COMPLETED"
+                    note: "Pesanan Ibu Siti"
+                    createdAt: "2026-11-11T09:30:00.000Z"
+                    items:
+                      - productName: "Nugget Ayam Crispy 500g"
+                        unitPrice: 35000
+                        quantity: 2
+                        subtotal: 70000
+        '401':
+          description: Token tidak valid atau tidak disertakan
+
+  /transactions/{id}:
+    get:
+      summary: Ambil detail satu transaksi berdasarkan ID
+      tags:
+        - Transaksi
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID transaksi (UUID)
+      responses:
+        '200':
+          description: Detail transaksi ditemukan
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  id: "f83a5372-1c2b-4fa8-b0a1-7d921b34a6ef"
+                  invoiceNo: "INV-20261111-0001"
+                  cashierId: "e48ad890-3052-4a0b-8d59-679ad306db77"
+                  cashier:
+                    name: "Ratna Wati"
+                  totalAmount: 85000
+                  amountPaid: 100000
+                  changeAmount: 15000
+                  paymentMethod: "CASH"
+                  status: "COMPLETED"
+                  note: "Pesanan Ibu Siti"
+                  createdAt: "2026-11-11T09:30:00.000Z"
+                  items:
+                    - id: "29f34a10-2f63-472b-8a8b-1b203c9de431"
+                      productId: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
+                      productName: "Nugget Ayam Crispy 500g"
+                      unitPrice: 35000
+                      quantity: 2
+                      subtotal: 70000
+        '404':
+          description: Transaksi tidak ditemukan
+
+  /transactions/{id}/void:
+    post:
+      summary: Batalkan transaksi (Void) oleh Owner
+      description: Membatalkan transaksi yang keliru/retur. Status transaksi diubah menjadi VOID dan seluruh stok item dikembalikan ke database secara atomik.
+      tags:
+        - Transaksi
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID transaksi (UUID)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  example: "Pembeli salah pilih barang / salah input kasir"
+      responses:
+        '200':
+          description: Transaksi berhasil dibatalkan dan stok dikembalikan
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Transaksi INV-20261111-0001 berhasil dibatalkan"
+                data:
+                  id: "f83a5372-1c2b-4fa8-b0a1-7d921b34a6ef"
+                  status: "VOID"
+                  voidedAt: "2026-11-11T10:00:00.000Z"
+                  voidedBy: "e48ad890-3052-4a0b-8d59-679ad306db77"
+        '403':
+          description: Akses ditolak (Hanya Owner yang dapat membatalkan transaksi)
+        '404':
+          description: Transaksi tidak ditemukan
+
+  /reports/summary:
+    get:
+      summary: Ringkasan pendapatan dan transaksi (Laporan Omset)
+      description: Mengambil total pendapatan kotor, jumlah transaksi selesai, rata-rata transaksi, dan rincian omset per metode pembayaran berdasarkan rentang tanggal.
+      tags:
+        - Laporan
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          example: "2026-11-01"
+          description: Tanggal awal laporan (YYYY-MM-DD)
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          example: "2026-11-11"
+          description: Tanggal akhir laporan (YYYY-MM-DD)
+        - name: cashierId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Filter omset berdasarkan kasir tertentu
+      responses:
+        '200':
+          description: Berhasil mengambil ringkasan laporan omset
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  period:
+                    startDate: "2026-11-01"
+                    endDate: "2026-11-11"
+                  totalRevenue: 4250000
+                  totalTransactions: 68
+                  averagePerTransaction: 62500
+                  byPaymentMethod:
+                    CASH: 2750000
+                    TRANSFER: 500000
+                    QRIS: 1000000
+        '403':
+          description: Akses ditolak (Khusus Owner)
+
+  /reports/top-products:
+    get:
+      summary: Daftar produk terlaris
+      description: Mengambil urutan produk terlaris berdasarkan kuantitas unit terjual dan kontribusi omset pada periode tertentu.
+      tags:
+        - Laporan
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          example: "2026-11-01"
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          example: "2026-11-11"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 5
+          description: Batas jumlah produk yang ditampilkan
+      responses:
+        '200':
+          description: Berhasil mengambil daftar produk terlaris
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  - productId: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
+                    productName: "Nugget Ayam Crispy 500g"
+                    unitsSold: 45
+                    totalRevenue: 1575000
+                  - productId: "c32fb8e2-9f63-4f1f-c8e7-4f9ef422f932"
+                    productName: "Sosis Sapi Premium 500g"
+                    unitsSold: 30
+                    totalRevenue: 1350000
+        '403':
+          description: Akses ditolak (Khusus Owner)
+
+  /users:
+    get:
+      summary: Ambil daftar seluruh pengguna / pegawai (Khusus Owner)
+      tags:
+        - Manajemen Pegawai
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Berhasil mengambil daftar pengguna
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  - id: "e48ad890-3052-4a0b-8d59-679ad306db77"
+                    name: "Ratna Wati"
+                    username: "ratnawati"
+                    role: "OWNER"
+                    isActive: true
+                    createdAt: "2026-10-01T08:00:00.000Z"
+                  - id: "5a137ef2-7e9b-432a-bc91-231a4e101df4"
+                    name: "Ahmad Kasir"
+                    username: "ahmad"
+                    role: "STAFF"
+                    isActive: true
+                    createdAt: "2026-11-01T09:00:00.000Z"
+        '403':
+          description: Akses ditolak (Khusus Owner)
+
+    post:
+      summary: Tambah pegawai baru (Khusus Owner)
+      tags:
+        - Manajemen Pegawai
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - username
+                - password
+              properties:
+                name:
+                  type: string
+                  example: "Siti Rahmawati"
+                username:
+                  type: string
+                  example: "sitirahma"
+                password:
+                  type: string
+                  example: "kasir123"
+                role:
+                  type: string
+                  enum: [OWNER, STAFF]
+                  default: STAFF
+                  example: "STAFF"
+      responses:
+        '201':
+          description: Pegawai berhasil didaftarkan
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Pegawai baru berhasil ditambahkan"
+                data:
+                  id: "7b219e41-698f-4d32-aa1b-9f4c3a21051b"
+                  name: "Siti Rahmawati"
+                  username: "sitirahma"
+                  role: "STAFF"
+                  isActive: true
+                  createdAt: "2026-11-11T09:40:00.000Z"
+        '400':
+          description: Username sudah digunakan atau data tidak lengkap
+        '403':
+          description: Akses ditolak (Khusus Owner)
+
+  /users/{id}:
+    patch:
+      summary: Ubah data atau status aktif pegawai (Khusus Owner)
+      tags:
+        - Manajemen Pegawai
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID pengguna (UUID)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: "Siti Rahmawati S."
+                role:
+                  type: string
+                  enum: [OWNER, STAFF]
+                  example: "STAFF"
+                isActive:
+                  type: boolean
+                  example: false
+                  description: Nonaktifkan akun staf tanpa menghapus datanya
+      responses:
+        '200':
+          description: Data pegawai berhasil diperbarui
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Data pegawai berhasil diperbarui"
+                data:
+                  id: "7b219e41-698f-4d32-aa1b-9f4c3a21051b"
+                  name: "Siti Rahmawati S."
+                  username: "sitirahma"
+                  role: "STAFF"
+                  isActive: false
+        '403':
+          description: Akses ditolak (Khusus Owner)
+        '404':
+          description: Pengguna tidak ditemukan
+
+  /users/{id}/reset-password:
+    post:
+      summary: Reset kata sandi pegawai oleh Owner
+      tags:
+        - Manajemen Pegawai
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID pengguna (UUID)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - newPassword
+              properties:
+                newPassword:
+                  type: string
+                  example: "passwordBaru123"
+      responses:
+        '200':
+          description: Password pegawai berhasil direset
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Password pegawai berhasil direset"
+        '403':
+          description: Akses ditolak (Khusus Owner)
+        '404':
+          description: Pengguna tidak ditemukan
