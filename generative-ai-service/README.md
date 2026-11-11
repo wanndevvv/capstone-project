@@ -244,68 +244,69 @@ Susun jawaban dalam bahasa Indonesia yang sederhana
 
 | Bagian | Teknologi |
 |---|---|
-| Frontend | `TODO` (contoh: React / Next.js / Vue) |
-| Backend | `TODO` (contoh: Node.js / Laravel / FastAPI) |
-| Database | `TODO` (contoh: PostgreSQL / MySQL) |
-| Asisten AI | `TODO` (contoh: Claude API / model NLP lain) |
-| Visualisasi | `TODO` (contoh: Chart.js / Recharts) |
+| Frontend | `TODO` React |
+| Backend | `TODO` React |
+| Database | `TODO` Prisma |
+| Asisten AI | `TODO` Gemini 3.6 Flash or Gemini 3.1 Flash-Lite |
+
 
 ---
 
-## Struktur Data Minimal
+### Perbandingan Model Generative AI
 
-Agar fitur berjalan, sistem membutuhkan data berikut:
-
-**Produk**
-| Kolom | Keterangan |
+| Gemini 2.5 | GPT-6 |
 |---|---|
-| `id`, `nama`, `kategori` | Identitas produk |
-| `harga_beli`, `harga_jual` | Untuk hitung margin |
-| `stok_saat_ini` | Jumlah stok terkini |
-| `tanggal_kedaluwarsa` | Untuk prioritas jual & peringatan |
-| `lead_time_hari`, `min_order` | Info supplier untuk saran restok |
-
-**Transaksi**
-| Kolom | Keterangan |
-|---|---|
-| `id`, `tanggal` | Identitas & waktu transaksi |
-| `produk_id`, `jumlah`, `harga` | Detail item terjual |
+| `tes` | tes |
+| `tes` | tes |
+| `tes` | tes |
+| `tes` | tes |
 
 ---
 
 ## Cara Menjalankan Proyek
 
-> `TODO:` Sesuaikan perintah dengan stack yang dipakai.
+Panduan berikut menjalankan **layanan AI FastAPI** secara lokal. Jalankan perintah dari PowerShell.
 
-```bash
-# 1. Clone repositori
-git clone https://github.com/username/nama-repo.git
-cd nama-repo
+```powershell
+# Dari root repository
+cd .\generative-ai-service
 
-# 2. Install dependensi
-npm install
+# Buat dan aktifkan virtual environment Python
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
 
-# 3. Salin file environment
-cp .env.example .env
-# Isi variabel seperti DATABASE_URL dan API_KEY asisten
+# Install dependency
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 
-# 4. Jalankan migrasi database (jika ada)
-npm run migrate
+# Buat file konfigurasi lokal
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Buka .env dan isi GEMINI_API_KEY
 
-# 5. Jalankan aplikasi
-npm run dev
+# Jalankan API
+python -m uvicorn app.main:app --reload
 ```
 
-Buka `http://localhost:3000` di browser.
+Jika PowerShell menolak aktivasi virtual environment, jalankan `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, lalu ulangi perintah aktivasi.
+
+Isi `GEMINI_API_KEY` di file `.env` dengan API key Gemini milikmu sebelum menggunakan endpoint chat. Jangan unggah atau commit file `.env`. Model default dan model alternatif dapat diatur dengan `GEMINI_MODEL_MAIN`, `GEMINI_MODEL_ALT`, dan `DEFAULT_MODEL_KEY`.
+
+Setelah server berjalan, buka:
+
+- `http://127.0.0.1:8000/docs` untuk mencoba API lewat Swagger UI.
+- `http://127.0.0.1:8000/health` untuk mengecek status layanan.
+- `http://127.0.0.1:8000/models` untuk melihat pilihan model.
+
+Hentikan server dengan `Ctrl+C` di terminal.
 
 ### Variabel Environment
 
 | Variabel | Fungsi |
 |---|---|
-| `DATABASE_URL` | Koneksi ke database |
-| `AI_API_KEY` | Kunci API untuk asisten tanya-jawab |
-| `DEFAULT_SAFETY_STOCK_DAYS` | Cadangan stok default (hari) |
-| `DEFAULT_TARGET_STOCK_DAYS` | Target hari stok default |
+| `GEMINI_API_KEY` | API key Gemini yang dipakai endpoint chat |
+| `GEMINI_MODEL_MAIN` | Model utama (default: `gemini-3.6-flash`) |
+| `GEMINI_MODEL_ALT` | Model alternatif (default: `gemini-3.1-flash-lite`) |
+| `DEFAULT_MODEL_KEY` | Konfigurasi model default (default: `gemini-main`) |
 
 ---
 
@@ -329,7 +330,66 @@ Buka `http://localhost:3000` di browser.
 
 
 ---
+> ### ⚠️ Alert
+>
+> section ini mungkin tidak dapat dibaca karena pengaturan markdown. Coba baca dengan mode editor
+>
+
+
+generative-ai-service/
+├── .env                      
+│                             
+├── requirements.txt          # Daftar library yang dibutuhkan (fastapi, uvicorn, google-genai,
+│                             # python-dotenv). Dipakai teman setimmu lewat pip install -r.
+└── app/
+    ├── main.py               # Pintu masuk aplikasi. Membuat objek FastAPI, memasang router
+    │                         # dari routes.py, dan menyediakan endpoint /health.
+    │                         
+    │
+    ├── config.py             # Satu-satunya tempat membaca .env. File lain mengambil
+    │                         # pengaturan dari sini (API key, nama model, batas riwayat chat),
+    │                         # jadi tidak ada os.getenv berserakan di mana-mana.
+    │
+    ├── schemas.py            # Bentuk data masuk dan keluar API (Pydantic). Mendefinisikan isi
+    │                         # request (message, history, model_key) dan response (answer,
+    │                         # latency_ms, token, dll.). FastAPI memakainya untuk validasi
+    │                         # otomatis dan dokumentasi di /docs. Ini juga "kontrak API"
+    │                         # yang gw sepakati dengan temen gw yang full-stack.
+    │
+    ├── api/
+    │   ├── __init__.py       # File kosong. Menandai folder sebagai package Python
+    │   │                     # agar bisa di-import.
+    │   └── routes.py         # Daftar endpoint: POST /chat dan GET /models. Tugasnya hanya
+    │                         # menerima request, memilih model, menyusun riwayat + pesan baru,
+    │                         # memanggil provider, menangani error, dan membentuk response.
+    │                         # Tidak ada logika Gemini di sini.
+    │
+    └── services/
+        ├── __init__.py       # File kosong, penanda package.
+        │
+        ├── prompts.py        # Teks instruksi (system prompt) untuk model, yaitu peran
+        │                     # "konsultan bisnis" beserta aturannya. Dipisah supaya mudah
+        │                     # diubah dan dibandingkan tanpa menyentuh kode lain.
+        │
+        └── llm/
+            ├── __init__.py   # Registry: daftar nama model/konfigurasi -> provider-nya
+            │                 # (mis. "gemini-main", "gemini-alt"). Fungsi get_provider(key)
+            │                 # mengambil provider yang diminta. Untuk menambah model
+            │                 # pembanding, cukup tambah satu entri di sini.
+            │
+            ├── base.py       # Interface umum: LLMProvider (semua provider wajib punya
+            │                 # method generate()) dan LLMResult (bentuk hasil: teks, model,
+            │                 # latensi, token). Karena semua provider mengikuti aturan yang
+            │                 # sama, routes.py tidak perlu tahu model mana yang dipakai.
+            │
+            └── gemini.py     # Implementasi untuk Gemini. Mengubah riwayat chat ke format
+                              # Gemini, memasang system prompt dan temperature, memanggil API,
+                              # mencoba ulang saat error 503, serta mengukur latensi dan token.
+
+---
 
 > ### ⚠️ Caution
 >
 > File ini bersifat dinamis. cek secara berkala untuk update 
+
+---
