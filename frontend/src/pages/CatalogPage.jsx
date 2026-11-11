@@ -339,6 +339,7 @@ export function CatalogPage() {
                             alt={product.name}
                             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-out"
                             loading="lazy"
+                            decoding="async"
                           />
                           <div className="absolute top-3 right-3">
                             <Badge variant={status.variant} showDot>

@@ -16,14 +16,18 @@ export function TransactionProvider({ children }) {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+        if (Array.isArray(parsed)) {
+          // Bersihkan sisa transaksi dummy mock lama jika ada di storage
+          const cleanTransactions = parsed.filter(
+            (t) => !String(t.id).startsWith('TRX-20261031')
+          );
+          return cleanTransactions;
         }
       }
     } catch {
       // Fallback jika parsing JSON gagal
     }
-    return MOCK_TRANSACTIONS;
+    return [];
   });
 
   // Sinkronisasi awal dengan backend saat aplikasi dimuat

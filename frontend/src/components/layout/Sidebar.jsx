@@ -84,6 +84,8 @@ export function Sidebar({ isOpen, onClose }) {
                 src="/logo-azizah.png"
                 alt="Logo Toko Azizah"
                 className="h-9 w-auto object-contain group-hover:scale-105 transition-transform"
+                loading="lazy"
+                decoding="async"
               />
               <div className="min-w-0">
                 <span className="font-extrabold text-sm text-slate-900 dark:text-white tracking-tight block truncate">

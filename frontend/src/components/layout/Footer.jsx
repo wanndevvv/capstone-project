@@ -44,6 +44,8 @@ export function Footer() {
                   src="/logo-azizah.png"
                   alt="Toko Azizah Frozen Food"
                   className="h-9 w-auto object-contain"
+                  loading="lazy"
+                  decoding="async"
                 />
               </div>
               <span className="font-extrabold text-slate-900 dark:text-white text-lg tracking-tight">

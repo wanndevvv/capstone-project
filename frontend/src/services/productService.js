@@ -31,6 +31,7 @@ export function normalizeProductFromBackend(item) {
     name: item.name,
     category: categorySlug,
     categoryName: categoryName,
+    categoryId: item.categoryId || item.category?.id || null,
     price: Number(item.price) || 0,
     costPrice: Number(item.costPrice || Math.round(Number(item.price) * 0.85)) || 0,
     stock: Number(item.stock) || 0,
@@ -51,12 +52,14 @@ export function formatProductForBackend(product) {
   return {
     name: product.name,
     categoryId: product.categoryId || (product.category !== 'all' ? product.category : undefined),
+    category: product.category,
     price: Math.round(Number(product.price) || 0),
     stock: Math.round(Number(product.stock) || 0),
     minStock: Math.round(Number(product.minStock) || 0),
     unit: product.unit || 'pcs',
     description: product.description || '',
     imageUrl: product.image || product.imageUrl || '',
+    image: product.image || product.imageUrl || '',
     isActive: product.isAvailable !== undefined ? Boolean(product.isAvailable) : true,
   };
 }
@@ -70,16 +73,15 @@ export async function getProductsApi() {
     const response = await apiClient.get('/products');
     if (response.data && response.data.success && Array.isArray(response.data.data)) {
       const normalized = response.data.data.map(normalizeProductFromBackend);
-      // Simpan cache lokal untuk keandalan offline
       try {
         localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(normalized));
       } catch {
-        // Abaikan jika quota penuh
+        // Abaikan jika storage penuh
       }
       return normalized;
     }
   } catch (err) {
-    console.info('Endpoint produk backend belum aktif / offline, memuat data lokal:', err.message);
+    console.info('Endpoint produk backend offline, memuat data lokal:', err.message);
   }
 
   // Fallback persisten localStorage
@@ -114,8 +116,8 @@ export async function getCategoriesApi() {
       }
       return cats;
     }
-  } catch {
-    // Fallback kategori
+  } catch (err) {
+    console.info('Endpoint kategori backend offline, memuat data lokal:', err.message);
   }
 
   try {
@@ -129,6 +131,56 @@ export async function getCategoriesApi() {
   }
 
   return CATEGORIES;
+}
+
+/**
+ * Menambahkan kategori baru ke backend.
+ * @param {string} name - Nama kategori.
+ * @returns {Promise<object>} Objek kategori baru.
+ */
+export async function createCategoryApi(name) {
+  try {
+    const response = await apiClient.post('/categories', { name });
+    if (response.data && response.data.success) {
+      return response.data.data;
+    }
+  } catch (err) {
+    console.info('Penyimpanan kategori backend belum aktif / gagal:', err.message);
+  }
+  return { id: `cat-${Date.now()}`, name };
+}
+
+/**
+ * Memperbarui nama kategori di backend.
+ * @param {string} id - ID kategori.
+ * @param {string} name - Nama kategori baru.
+ * @returns {Promise<object>}
+ */
+export async function updateCategoryApi(id, name) {
+  try {
+    const response = await apiClient.put(`/categories/${id}`, { name });
+    if (response.data && response.data.success) {
+      return response.data.data;
+    }
+  } catch (err) {
+    console.info('Update kategori backend belum aktif:', err.message);
+  }
+  return { id, name };
+}
+
+/**
+ * Menghapus kategori di backend.
+ * @param {string} id - ID kategori.
+ * @returns {Promise<boolean>}
+ */
+export async function deleteCategoryApi(id) {
+  try {
+    await apiClient.delete(`/categories/${id}`);
+    return true;
+  } catch (err) {
+    console.info('Hapus kategori backend belum aktif:', err.message);
+    return false;
+  }
 }
 
 /**
@@ -210,7 +262,7 @@ export async function updateProductApi(id, updates) {
 }
 
 /**
- * Menghapus / menonaktifkan produk di backend dan storage lokal.
+ * Menghapus produk di backend dan storage lokal.
  * @param {string} id - ID produk.
  * @returns {Promise<boolean>}
  */

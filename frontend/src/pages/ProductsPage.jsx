@@ -3,6 +3,8 @@ import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/mockData';
 import {
   getProductsApi,
   getCategoriesApi,
+  createCategoryApi,
+  deleteCategoryApi,
   createProductApi,
   updateProductApi,
   deleteProductApi,
@@ -363,17 +365,19 @@ export function ProductsPage() {
   // ==========================================
   // HANDLER TAMBAH PRODUK BARU (CREATE)
   // ==========================================
-  const handleAddProductSubmit = (e) => {
+  const handleAddProductSubmit = async (e) => {
     e.preventDefault();
     if (!newProductForm.name || !newProductForm.price) return;
 
-    const matchedCat = categories.find((c) => c.id === newProductForm.category);
+    const matchedCat = categories.find(
+      (c) => c.id === newProductForm.category || c.name === newProductForm.category
+    );
     const initialStock = parseInt(newProductForm.stock, 10) || 0;
 
     const newProd = {
-      id: `prod-${Date.now().toString().slice(-4)}`,
-      sku: newProductForm.sku || `SKU-${Date.now().toString().slice(-4)}`,
       name: newProductForm.name,
+      sku: newProductForm.sku || `SKU-${Date.now().toString().slice(-4)}`,
+      categoryId: newProductForm.category,
       category: newProductForm.category,
       categoryName: matchedCat ? matchedCat.name : 'Frozen Food',
       price: Number(newProductForm.price) || 0,
@@ -386,10 +390,16 @@ export function ProductsPage() {
       image: newProductForm.image,
     };
 
-    setProducts((prev) => [newProd, ...prev]);
+    // 1. Simpan ke database via REST API backend
+    const saved = await createProductApi(newProd);
 
-    // Sinkronkan pembuatan produk baru ke backend
-    createProductApi(newProd);
+    // 2. Perbarui state lokal dengan hasil dari database
+    setProducts((prev) => [saved, ...prev]);
+
+    // 3. Sinkronkan ulang daftar produk secara asinkron dari database
+    getProductsApi().then((data) => {
+      if (Array.isArray(data) && data.length > 0) setProducts(data);
+    });
 
     if (initialStock > 0) {
       setMovements((prev) => [
@@ -402,17 +412,18 @@ export function ProductsPage() {
           sku: newProd.sku,
           quantity: initialStock,
           actor: `${activeUser?.name || 'Owner'} (${activeUser?.badge || 'Owner'})`,
-          note: 'Pendaftaran produk perdana ke katalog',
+          note: 'Pendaftaran produk perdana ke katalog dan database',
         },
         ...prev,
       ]);
     }
 
     setIsAddProductOpen(false);
+    const defaultCatId = categories.find((c) => c.id !== 'all')?.id || 'Indomina';
     setNewProductForm({
       name: '',
       sku: '',
-      category: 'nugget-sosis',
+      category: defaultCatId,
       price: '',
       costPrice: '',
       stock: '',
@@ -442,11 +453,13 @@ export function ProductsPage() {
     });
   };
 
-  const handleEditProductSubmit = (e) => {
+  const handleEditProductSubmit = async (e) => {
     e.preventDefault();
     if (!editingProduct) return;
 
-    const matchedCat = categories.find((c) => c.id === editProductForm.category);
+    const matchedCat = categories.find(
+      (c) => c.id === editProductForm.category || c.name === editProductForm.category
+    );
     const newStockVal = parseInt(editProductForm.stock, 10) || 0;
     const oldStockVal = editingProduct.stock;
 
@@ -454,6 +467,7 @@ export function ProductsPage() {
       ...editingProduct,
       name: editProductForm.name,
       sku: editProductForm.sku,
+      categoryId: editProductForm.category,
       category: editProductForm.category,
       categoryName: matchedCat ? matchedCat.name : editingProduct.categoryName,
       price: Number(editProductForm.price) || 0,
@@ -470,8 +484,8 @@ export function ProductsPage() {
       prev.map((item) => (item.id === editingProduct.id ? updatedProduct : item))
     );
 
-    // Kirim pembaruan data produk ke backend
-    updateProductApi(editingProduct.id, updatedProduct);
+    // Kirim pembaruan data produk ke database backend
+    await updateProductApi(editingProduct.id, updatedProduct);
 
     // Jika terjadi perubahan nilai stok langsung saat edit produk, catat ke log
     if (newStockVal !== oldStockVal) {
@@ -498,14 +512,14 @@ export function ProductsPage() {
   // ==========================================
   // HANDLER HAPUS PRODUK (DELETE)
   // ==========================================
-  const handleConfirmDeleteProduct = () => {
+  const handleConfirmDeleteProduct = async () => {
     if (!deletingProduct) return;
 
     // Hapus dari state produk
     setProducts((prev) => prev.filter((p) => p.id !== deletingProduct.id));
 
-    // Sinkronkan penghapusan produk ke backend
-    deleteProductApi(deletingProduct.id);
+    // Sinkronkan penghapusan produk ke backend database
+    await deleteProductApi(deletingProduct.id);
 
     // Catat mutasi penghapusan stok keluar
     if (deletingProduct.stock > 0) {
@@ -531,14 +545,31 @@ export function ProductsPage() {
   // ==========================================
   // HANDLER KATEGORI & EKSPOR CSV
   // ==========================================
-  const handleAddCategorySubmit = (e) => {
+  const handleAddCategorySubmit = async (e) => {
     e.preventDefault();
     if (!newCategoryName.trim()) return;
 
-    const id = newCategoryName.toLowerCase().replace(/\s+/g, '-');
-    setCategories((prev) => [...prev, { id, name: newCategoryName.trim() }]);
+    const savedCat = await createCategoryApi(newCategoryName.trim());
+    setCategories((prev) => [...prev, savedCat]);
     setNewCategoryName('');
     setIsAddCategoryOpen(false);
+
+    // Refresh kategori dari backend
+    getCategoriesApi().then((cats) => {
+      if (Array.isArray(cats) && cats.length > 0) setCategories(cats);
+    });
+  };
+
+  const handleDeleteCategory = async (catId) => {
+    if (!catId) return;
+    const cat = categories.find((c) => c.id === catId);
+    const confirmed = window.confirm(
+      `Apakah Anda yakin ingin menghapus kategori "${cat?.name || catId}"? Produk dengan kategori ini tidak akan dihapus.`
+    );
+    if (!confirmed) return;
+
+    await deleteCategoryApi(catId);
+    setCategories((prev) => prev.filter((c) => c.id !== catId));
   };
 
   // Ekspor Log Mutasi Stok ke Excel Berwarna (.xls)
@@ -764,6 +795,7 @@ export function ProductsPage() {
                       alt={p.name}
                       className="w-16 h-16 rounded-xl object-cover bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs"
                       loading="lazy"
+                      decoding="async"
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -959,9 +991,21 @@ export function ProductsPage() {
                       <div className="text-slate-400 text-[11px] font-mono">slug: {cat.id}</div>
                     </div>
                   </div>
-                  <Badge variant="neutral">
-                    {products.filter((p) => p.category === cat.id).length} Produk
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="neutral">
+                      {products.filter((p) => p.category === cat.id || p.categoryId === cat.id).length} Produk
+                    </Badge>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCategory(cat.id)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
+                        title="Hapus Kategori"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
           </div>
@@ -1107,6 +1151,8 @@ export function ProductsPage() {
                 src={newProductForm.image}
                 alt="Pratinjau Baru"
                 className="w-20 h-15 rounded-xl object-cover bg-white border border-slate-200 shrink-0"
+                loading="lazy"
+                decoding="async"
               />
               <div className="flex-1">
                 <p className="text-xs text-slate-600">
@@ -1233,6 +1279,8 @@ export function ProductsPage() {
                   src={editProductForm.image}
                   alt={editProductForm.name}
                   className="w-20 h-15 rounded-xl object-cover bg-white border border-slate-200 shrink-0"
+                  loading="lazy"
+                  decoding="async"
                 />
                 <div className="flex-1">
                   <p className="text-xs text-slate-600">
@@ -1367,6 +1415,8 @@ export function ProductsPage() {
                 src={deletingProduct.image}
                 alt={deletingProduct.name}
                 className="w-14 h-14 rounded-xl object-cover bg-white border border-slate-200 shrink-0"
+                loading="lazy"
+                decoding="async"
               />
               <div className="text-xs">
                 <div className="font-bold text-slate-900">{deletingProduct.name}</div>

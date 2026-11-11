@@ -119,6 +119,8 @@ export function Header() {
               src="/logo-azizah.png"
               alt="Toko Azizah Frozen Food"
               className="h-7 sm:h-8 w-auto object-contain"
+              loading="lazy"
+              decoding="async"
             />
           </Link>
         </div>
