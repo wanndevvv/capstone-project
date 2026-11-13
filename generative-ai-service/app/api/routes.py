@@ -4,7 +4,7 @@ from google.genai import errors
 from app import config
 from app.schemas import ChatRequest, ChatResponse
 from app.services.prompts import BUSINESS_CONSULTANT_PROMPT
-from app.services.llm import get_provider, available_models
+from app.services.llm.registry import get_provider, available_models
 
 router = APIRouter()
 

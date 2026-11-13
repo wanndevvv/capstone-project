@@ -6,7 +6,7 @@ class Message(BaseModel):
     role: Literal["user", "assistant"]
     content: str
 
-
+# ini kayanya buat nanti kontrak API dengan backend
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1)
     history: list[Message] = []

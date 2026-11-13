@@ -203,20 +203,9 @@ Ambil data yang relevan dari database toko
 Hitung / analisis (terlaris, restok, ringkasan)
         │
         ▼
-Susun jawaban dalam bahasa Indonesia yang sederhana
+Susun jawaban dalam bahasa Indonesia.
 ```
 
-### Prinsip jawaban asisten
-- **Berbahasa Indonesia santai namun jelas**, tidak memakai istilah teknis berlebihan.
-- **Berdasarkan data toko**, bukan tebakan. Jika data tidak cukup, asisten akan jujur mengatakannya.
-- **Menyertakan angka & alasan** supaya pemilik bisa memahami dasar sarannya.
-- **Saran bersifat pendukung keputusan**; keputusan akhir tetap di tangan pemilik toko.
-
-### Contoh percakapan
-
-> **Pengguna:** Nugget minggu ini aman nggak stoknya?
->
-> **Asisten:** Stok nugget ayam 500 g tinggal 12 pcs. Rata-rata terjual 40 pcs per hari, jadi diperkirakan habis dalam kurang dari 1 hari. Disarankan restok sekitar 80 pcs hari ini supaya cukup untuk 2 hari ke depan sambil menunggu pengiriman supplier.
 
 ---
 
@@ -238,28 +227,29 @@ Susun jawaban dalam bahasa Indonesia yang sederhana
 
 ---
 
-## Teknologi yang Digunakan
-
-> `TODO:` Sesuaikan dengan stack proyekmu.
-
-| Bagian | Teknologi |
-|---|---|
-| Frontend | `TODO` React |
-| Backend | `TODO` React |
-| Database | `TODO` Prisma |
-| Asisten AI | `TODO` Gemini 3.6 Flash or Gemini 3.1 Flash-Lite |
-
-
----
-
 ### Perbandingan Model Generative AI
 
-| Gemini 2.5 | GPT-6 |
-|---|---|
-| `tes` | tes |
-| `tes` | tes |
-| `tes` | tes |
-| `tes` | tes |
+cara menjalankan evaluasi :
+
+```powershell
+
+cd .\generative-ai-service
+
+
+python -m evaluation.judge .\evaluation\results\answers_20261111_140237.json
+
+```
+
+| Model | RPM | TPM | RPD | Latensi rata-rata (ms) | Output token rata-rata |
+|---|---|---|---|---|---|
+| `Gemini-main(3.6 Flash)` | 5 | 250k | 20 | 17257.5 | 899.75 |
+| `Gemini-alt(3.1 Flash Lite)` | 15 | 250k | 500 | 3132.5 | 732.5 |
+
+
+| Model |  relevance | Actionability | Accuracy | Clarity | Skor rata-rata |
+|---|---|---|---|---|---|
+| `Gemini-main(3.6 Flash)` | 5.0 | 5.0 | 5.0 | 5.0 | 5.0 |
+| `Gemini-alt(3.1 Flash Lite)` | 4.62 | 4.88 | 4.62 | 5.0 | 4.78 |
 
 ---
 
@@ -330,61 +320,53 @@ Hentikan server dengan `Ctrl+C` di terminal.
 
 
 ---
-> ### ⚠️ Alert
->
-> section ini mungkin tidak dapat dibaca karena pengaturan markdown. Coba baca dengan mode editor
->
 
+## Struktur file generative AI service
+
+
+```text
 
 generative-ai-service/
-├── .env                      
+├── .env.example              # Contoh konfigurasi lokal. Salin menjadi .env dan isi API key;
 │                             
-├── requirements.txt          # Daftar library yang dibutuhkan (fastapi, uvicorn, google-genai,
-│                             # python-dotenv). Dipakai teman setimmu lewat pip install -r.
-└── app/
-    ├── main.py               # Pintu masuk aplikasi. Membuat objek FastAPI, memasang router
-    │                         # dari routes.py, dan menyediakan endpoint /health.
-    │                         
-    │
-    ├── config.py             # Satu-satunya tempat membaca .env. File lain mengambil
-    │                         # pengaturan dari sini (API key, nama model, batas riwayat chat),
-    │                         # jadi tidak ada os.getenv berserakan di mana-mana.
-    │
-    ├── schemas.py            # Bentuk data masuk dan keluar API (Pydantic). Mendefinisikan isi
-    │                         # request (message, history, model_key) dan response (answer,
-    │                         # latency_ms, token, dll.). FastAPI memakainya untuk validasi
-    │                         # otomatis dan dokumentasi di /docs. Ini juga "kontrak API"
-    │                         # yang gw sepakati dengan temen gw yang full-stack.
-    │
-    ├── api/
-    │   ├── __init__.py       # File kosong. Menandai folder sebagai package Python
-    │   │                     # agar bisa di-import.
-    │   └── routes.py         # Daftar endpoint: POST /chat dan GET /models. Tugasnya hanya
-    │                         # menerima request, memilih model, menyusun riwayat + pesan baru,
-    │                         # memanggil provider, menangani error, dan membentuk response.
-    │                         # Tidak ada logika Gemini di sini.
-    │
-    └── services/
-        ├── __init__.py       # File kosong, penanda package.
-        │
-        ├── prompts.py        # Teks instruksi (system prompt) untuk model, yaitu peran
-        │                     # "konsultan bisnis" beserta aturannya. Dipisah supaya mudah
-        │                     # diubah dan dibandingkan tanpa menyentuh kode lain.
-        │
-        └── llm/
-            ├── __init__.py   # Registry: daftar nama model/konfigurasi -> provider-nya
-            │                 # (mis. "gemini-main", "gemini-alt"). Fungsi get_provider(key)
-            │                 # mengambil provider yang diminta. Untuk menambah model
-            │                 # pembanding, cukup tambah satu entri di sini.
-            │
-            ├── base.py       # Interface umum: LLMProvider (semua provider wajib punya
-            │                 # method generate()) dan LLMResult (bentuk hasil: teks, model,
-            │                 # latensi, token). Karena semua provider mengikuti aturan yang
-            │                 # sama, routes.py tidak perlu tahu model mana yang dipakai.
-            │
-            └── gemini.py     # Implementasi untuk Gemini. Mengubah riwayat chat ke format
-                              # Gemini, memasang system prompt dan temperature, memanggil API,
-                              # mencoba ulang saat error 503, serta mengukur latensi dan token.
+├── requirements.txt          # Daftar dependency layanan dan evaluasi
+│                             
+├── README.md                 # Dokumentasi cara menjalankan API dan evaluasi model.
+├── app/
+│   ├── main.py               # Membuat aplikasi FastAPI, memasang router API, dan menyediakan
+│   │                         # endpoint /health untuk mengecek status layanan.
+│   ├── config.py             # Membaca konfigurasi dari environment/.env, seperti API key,
+│   │                         # model utama dan alternatif, model default, serta batas riwayat.
+│   ├── schemas.py            # Skema request dan response Pydantic. Mendefinisikan validasi
+│   │                         # input chat dan bentuk data yang dikembalikan API.
+│   ├── api/
+│   │   ├── __init__.py       # Menandai folder api sebagai package Python.
+│   │   └── routes.py         # Endpoint POST /chat dan GET /models. Mengatur request,
+│   │                         # riwayat percakapan, pemilihan provider, dan response API.
+│   └── services/
+│       ├── __init__.py       # Menandai folder services sebagai package Python.
+│       ├── prompts.py        # System prompt yang menetapkan peran dan aturan asisten bisnis.
+│       └── llm/
+│           ├── __init__.py   # Menandai folder llm sebagai package Python.
+│           ├── registry.py   # Mendaftarkan konfigurasi model dan memilih provider melalui
+│           │                 # get_provider(). Tambahkan entri di sini untuk membandingkan
+│           │                 # konfigurasi model lain.
+│           ├── base.py       # Kontrak umum LLMProvider dan bentuk hasil LLMResult, agar
+│           │                 # endpoint tidak bergantung pada implementasi provider tertentu.
+│           └── gemini.py     # Provider Gemini: mengirim prompt dan riwayat, mencoba ulang
+│                             # saat gangguan server, serta mencatat latensi dan token.
+├── data/
+│   └── eval/
+│       └── test_set.json     # Pertanyaan uji dan poin acuan untuk mengevaluasi jawaban model.
+└── evaluation/
+    ├── __init__.py           # Menandai folder evaluation sebagai package Python.
+    ├── run_eval.py           # Menjalankan test set ke model terpilih dan menyimpan jawaban
+    │                         # beserta metriknya ke evaluation/results/.
+    ├── judge.py              # Menilai jawaban dengan model judge dan menghasilkan CSV detail
+    │                         # serta ringkasan skor.
+    └── results/              # Hasil evaluasi JSON dan CSV. File baru dibuat saat evaluasi
+                              # dijalankan.
+```
 
 ---
 
