@@ -227,10 +227,6 @@ Susun jawaban dalam bahasa Indonesia.
 
 ---
 
-
-
----
-
 ### Perbandingan Model Generative AI
 
 cara menjalankan evaluasi :
@@ -327,11 +323,8 @@ Hentikan server dengan `Ctrl+C` di terminal.
 
 ## Struktur file generative AI service
 
-> ### ⚠️ Alert
->
-> section ini mungkin tidak dapat dibaca karena pengaturan markdown. Coba baca dengan mode editor
->
 
+```text
 
 generative-ai-service/
 ├── .env.example              # Contoh konfigurasi lokal. Salin menjadi .env dan isi API key;
@@ -373,6 +366,7 @@ generative-ai-service/
     │                         # serta ringkasan skor.
     └── results/              # Hasil evaluasi JSON dan CSV. File baru dibuat saat evaluasi
                               # dijalankan.
+```
 
 ---
 
