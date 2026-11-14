@@ -36,7 +36,7 @@ export function BottomNav() {
       requiresOwner: true,
     },
     {
-      to: '/',
+      to: '/katalog',
       label: 'Etalase',
       icon: Store,
       requiresAuth: false,
@@ -50,7 +50,7 @@ export function BottomNav() {
   });
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 pb-safe shadow-[0_-4px_16px_rgba(0,0,0,0.04)] dark:shadow-[0_-4px_16px_rgba(0,0,0,0.4)] transition-colors">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-700 pb-safe shadow-[0_-4px_16px_rgba(0,0,0,0.04)] dark:shadow-[0_-4px_16px_rgba(0,0,0,0.4)] transition-colors">
       <div className="max-w-md mx-auto px-2 h-16 flex items-center justify-around">
         {visibleItems.map((item) => {
           const Icon = item.icon;

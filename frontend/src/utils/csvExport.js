@@ -8,8 +8,8 @@
  */
 export function exportToCsv(filename, rows, columns) {
   if (!rows || !rows.length) {
-    alert('Tidak ada data yang dapat diekspor saat ini.');
-    return;
+    console.warn('Ekspor CSV dibatalkan: tidak ada data.');
+    return false;
   }
 
   // Buat baris header

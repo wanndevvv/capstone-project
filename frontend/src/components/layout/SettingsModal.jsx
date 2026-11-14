@@ -17,6 +17,7 @@ import {
   Database,
   CheckCircle2,
   AlertTriangle,
+  AlertCircle,
   RotateCcw,
   ShieldCheck,
   User,
@@ -78,6 +79,8 @@ export function SettingsModal({ isOpen, onClose }) {
   // State Pengaturan Kasir & Struk Thermal
   const [cashierSettings, setCashierSettings] = useState(getReceiptSettings);
   const [isTestPrintOpen, setIsTestPrintOpen] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
 
   // Perbarui preferensi saat modal dibuka
   useEffect(() => {
@@ -135,21 +138,22 @@ export function SettingsModal({ isOpen, onClose }) {
   // Handler Simpan Sandi Owner
   const handleSaveOwnerPassword = (e) => {
     e.preventDefault();
+    setFormError('');
     if (ownerPasswordForm.newPassword !== ownerPasswordForm.confirmPassword) {
-      alert('Konfirmasi kata sandi baru tidak cocok!');
+      setFormError('Konfirmasi kata sandi baru tidak cocok!');
       return;
     }
     triggerSuccess('Kata sandi Owner berhasil diperbarui!');
     setOwnerPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
   };
 
-
   // Handler Simpan Profil / Sandi Kasir Sendiri
   const handleSaveCashierProfile = (e) => {
     e.preventDefault();
+    setFormError('');
     if (cashierPasswordForm.newPassword) {
       if (cashierPasswordForm.newPassword !== cashierPasswordForm.confirmPassword) {
-        alert('Konfirmasi kata sandi baru tidak cocok!');
+        setFormError('Konfirmasi kata sandi baru tidak cocok!');
         return;
       }
     }
@@ -171,27 +175,24 @@ export function SettingsModal({ isOpen, onClose }) {
   };
 
   // Handler Reset Data Penyimpanan Lokal Frontend
-  const handleResetLocalStorage = () => {
-    const confirmReset = window.confirm(
-      'PERINGATAN: Ini akan mereset data dummy lokal (transaksi dan stok) kembali ke data bawaan awal. Lanjutkan?'
-    );
-    if (!confirmReset) return;
-
+  const handleExecuteResetLocalStorage = () => {
     localStorage.removeItem('frozen_food_azizah_transactions');
     localStorage.removeItem('frozen_food_azizah_products');
     localStorage.removeItem('frozen_food_azizah_stock_movements');
     localStorage.removeItem('frozen_food_azizah_pos_cart');
 
+    setIsResetConfirmOpen(false);
     triggerSuccess('Data penyimpanan sementara lokal telah di-reset ke kondisi awal.');
     setTimeout(() => window.location.reload(), 1200);
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={isOwner ? 'Pengaturan Toko & Pemilik (Owner)' : 'Pengaturan Akun Kasir (POS)'}
-    >
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        title={isOwner ? 'Pengaturan Toko & Pemilik (Owner)' : 'Pengaturan Akun Kasir (POS)'}
+      >
       <div className="space-y-4">
         {/* Pesan Sukses Simpan */}
         {saveSuccess && (
@@ -339,6 +340,13 @@ export function SettingsModal({ isOpen, onClose }) {
         {/* ========================================================= */}
         {isOwner && activeTab === 'security' && (
           <form onSubmit={handleSaveOwnerPassword} className="space-y-3.5 text-xs">
+            {formError && (
+              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span className="font-semibold">{formError}</span>
+              </div>
+            )}
+
             <div className="p-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-800 text-[11px] flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
               <span>Akun Pemilik Utama memiliki wewenang penuh atas laporan dan akun staf.</span>
@@ -407,7 +415,7 @@ export function SettingsModal({ isOpen, onClose }) {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={handleResetLocalStorage}
+                onClick={() => setIsResetConfirmOpen(true)}
                 icon={<RotateCcw className="w-3.5 h-3.5 text-amber-600" />}
                 className="mt-2 text-amber-800 border-amber-300 hover:bg-amber-100 font-semibold"
               >
@@ -428,6 +436,13 @@ export function SettingsModal({ isOpen, onClose }) {
         {/* ========================================================= */}
         {!isOwner && activeTab === 'cashierProfile' && (
           <form onSubmit={handleSaveCashierProfile} className="space-y-3.5 text-xs">
+            {formError && (
+              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span className="font-semibold">{formError}</span>
+              </div>
+            )}
+
             <Input
               label="Nama Lengkap Kasir"
               value={cashierPasswordForm.name}
@@ -613,13 +628,45 @@ export function SettingsModal({ isOpen, onClose }) {
           </form>
         )}
       </div>
-
-      {/* Modal Uji Cetak Struk */}
-      <ReceiptModal
-        isOpen={isTestPrintOpen}
-        onClose={() => setIsTestPrintOpen(false)}
-        transaction={sampleTestTransaction}
-      />
     </Modal>
+
+    {/* Modal Uji Cetak Struk */}
+    <ReceiptModal
+      isOpen={isTestPrintOpen}
+      onClose={() => setIsTestPrintOpen(false)}
+      transaction={sampleTestTransaction}
+    />
+
+    {/* Modal Konfirmasi Reset Data Lokal (UI Card Modern, Tanpa Window Confirm) */}
+    <Modal
+      isOpen={isResetConfirmOpen}
+      onClose={() => setIsResetConfirmOpen(false)}
+      title="Konfirmasi Reset Data Lokal"
+    >
+      <div className="space-y-4">
+        <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold">Apakah Anda yakin ingin mereset data lokal?</p>
+            <p className="mt-1 text-amber-800 dark:text-amber-300">
+              Tindakan ini akan mengosongkan cache transaksi kasir lokal dan sisa keranjang sementara, lalu mengembalikan data awal.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <Button variant="secondary" onClick={() => setIsResetConfirmOpen(false)} className="rounded-xl text-xs">
+            Batal
+          </Button>
+          <Button
+            onClick={handleExecuteResetLocalStorage}
+            className="bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl text-xs"
+          >
+            Ya, Reset Data Sekarang
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  </>
   );
 }

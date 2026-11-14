@@ -131,24 +131,26 @@ export function CashierPage() {
       window.removeEventListener('products_updated', handleProductsUpdated);
     };
   }, []);
-  // Keranjang POS disimpan secara persisten di localStorage (Awalnya kosong)
-  const [cart, setCart] = useState(() => {
-    try {
-      const saved = localStorage.getItem(CART_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // Fallback
-    }
-    return [];
-  });
+  // Keranjang POS selalu diawali KOSONG (murni kosong sampai kasir/owner mengklik produk)
+  const [cart, setCart] = useState([]);
 
-  // Simpan keranjang ke localStorage setiap kali ada perubahan
+  // Bersihkan sisa penyimpanan keranjang lama saat halaman kasir dimuat
   useEffect(() => {
     try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      localStorage.removeItem(CART_STORAGE_KEY);
+    } catch {
+      // Abaikan
+    }
+  }, []);
+
+  // Simpan keranjang ke localStorage saat ada transaksi aktif
+  useEffect(() => {
+    try {
+      if (cart.length > 0) {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      } else {
+        localStorage.removeItem(CART_STORAGE_KEY);
+      }
     } catch {
       // Fallback
     }
@@ -157,10 +159,43 @@ export function CashierPage() {
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [lastCompletedTrx, setLastCompletedTrx] = useState(null);
 
-  // Filter produk
+  // Filter produk dengan pencocokan kategori yang tangguh (UUID, nama, dan slug)
   const filteredProducts = products.filter((product) => {
-    const matchCategory =
-      selectedCategory === 'all' || product.category === selectedCategory;
+    const matchCategory = (() => {
+      if (selectedCategory === 'all') return true;
+      if (product.category === selectedCategory || product.categoryId === selectedCategory) return true;
+
+      const selectedCatObj = categoriesList.find((c) => c.id === selectedCategory);
+      const targetName = (selectedCatObj?.name || selectedCategory).toLowerCase().trim();
+      const prodCatName = (product.categoryName || '').toLowerCase().trim();
+
+      if (
+        prodCatName &&
+        (prodCatName === targetName ||
+          prodCatName.includes(targetName) ||
+          targetName.includes(prodCatName))
+      ) {
+        return true;
+      }
+
+      const cleanTarget = targetName.replace(/[^a-z0-9]/g, '');
+      const cleanProdCat = prodCatName.replace(/[^a-z0-9]/g, '');
+      if (
+        cleanTarget &&
+        cleanProdCat &&
+        (cleanProdCat.includes(cleanTarget) || cleanTarget.includes(cleanProdCat))
+      ) {
+        return true;
+      }
+
+      const prodCatRaw = String(product.category || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (cleanTarget && prodCatRaw && (prodCatRaw.includes(cleanTarget) || cleanTarget.includes(prodCatRaw))) {
+        return true;
+      }
+
+      return false;
+    })();
+
     const matchSearch =
       product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       product.sku.toLowerCase().includes(searchQuery.toLowerCase());
@@ -244,6 +279,8 @@ export function CashierPage() {
       change: change,
       status: 'SUKSES',
       items: cart.map((item) => ({
+        id: item.id,
+        productId: item.id,
         name: item.name,
         qty: item.qty,
         price: item.price,
@@ -287,10 +324,10 @@ export function CashierPage() {
   return (
     <div className="space-y-6">
       {/* Header Kasir Desktop */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white dark:text-white tracking-tight">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Sistem Kasir Digital (POS)
             </h1>
             <Badge variant="info">Operasional Toko</Badge>
@@ -357,7 +394,7 @@ export function CashierPage() {
               return (
                 <Card
                   key={product.id}
-                  className={`p-3 flex flex-col justify-between group transition-all duration-200 relative ${isOutOfStock ? 'opacity-60 bg-slate-50 dark:bg-slate-800/50' : 'hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md bg-white dark:bg-slate-900 dark:border-slate-800'
+                  className={`p-3 flex flex-col justify-between group transition-all duration-200 relative ${isOutOfStock ? 'opacity-60 bg-slate-50 dark:bg-slate-800/50' : 'hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
                     }`}
                 >
                   <div>
@@ -392,7 +429,7 @@ export function CashierPage() {
                     </p>
                   </div>
 
-                  <div className="pt-2.5 mt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  <div className="pt-2.5 mt-2 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between">
                     <div>
                       <div className="text-xs font-black text-slate-900 dark:text-white">
                         {formatRupiah(product.price)}
@@ -419,8 +456,8 @@ export function CashierPage() {
 
         {/* Kolom Kanan: Panel Kasir & Keranjang (4 Kolom di Layar Lebar) */}
         <div className="md:col-span-5 lg:col-span-4">
-          <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4 sticky top-24">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <Card className="p-5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs space-y-4 sticky top-24">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
                   <ShoppingBag className="w-5 h-5" />
@@ -443,7 +480,7 @@ export function CashierPage() {
             </div>
 
             {/* Daftar Produk di Keranjang */}
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto pr-1">
+            <div className="divide-y divide-slate-100 dark:divide-slate-700 max-h-56 overflow-y-auto pr-1">
               {cart.length === 0 ? (
                 <div className="py-12 text-center text-slate-400 text-xs">
                   <ShoppingBag className="w-8 h-8 mx-auto mb-2 text-slate-300" />
@@ -458,7 +495,7 @@ export function CashierPage() {
                       </h4>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         {formatRupiah(item.price)} × {item.qty} ={' '}
-                        <span className="font-bold text-slate-900">
+                        <span className="font-bold text-slate-900 dark:text-slate-200">
                           {formatRupiah(item.price * item.qty)}
                         </span>
                       </div>
@@ -472,7 +509,7 @@ export function CashierPage() {
                       >
                         <Minus className="w-3 h-3" />
                       </button>
-                      <span className="w-6 text-center text-xs font-bold text-slate-900">
+                      <span className="w-6 text-center text-xs font-bold text-slate-900 dark:text-white">
                         {item.qty}
                       </span>
                       <button
@@ -497,8 +534,8 @@ export function CashierPage() {
             </div>
 
             {/* Metode Pembayaran */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 dark:text-slate-300 block">Metode Pembayaran</span>
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-700 space-y-2.5">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">Metode Pembayaran</span>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -527,10 +564,10 @@ export function CashierPage() {
               {/* Input Uang Diterima (Wajib Diisi oleh Kasir maupun Owner) */}
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     Uang Diterima dari Pembeli <span className="text-rose-600 font-bold">*Wajib Diisi</span>
                   </label>
-                  <span className="text-[10px] text-slate-400">Total: {formatRupiah(totalAmount)}</span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500">Total: {formatRupiah(totalAmount)}</span>
                 </div>
 
                 <Input
@@ -598,20 +635,20 @@ export function CashierPage() {
             </div>
 
             {/* Rincian Total & Kembalian */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-700 space-y-2 text-xs">
               <div className="flex justify-between text-slate-500 dark:text-slate-400">
                 <span>Subtotal ({totalItems} item)</span>
                 <span>{formatRupiah(totalAmount)}</span>
               </div>
               {numericCashGiven > 0 && (
-                <div className="flex justify-between font-medium text-emerald-700">
+                <div className="flex justify-between font-medium text-emerald-700 dark:text-emerald-400">
                   <span>Kembalian</span>
                   <span>{formatRupiah(change)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-base font-bold text-slate-900 dark:text-white pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex justify-between text-base font-bold text-slate-900 dark:text-white pt-2 border-t border-slate-100 dark:border-slate-700">
                 <span>Total Akhir</span>
-                <span className="text-blue-600 text-lg">{formatRupiah(totalAmount)}</span>
+                <span className="text-blue-600 dark:text-blue-400 text-lg">{formatRupiah(totalAmount)}</span>
               </div>
 
               <div className="pt-2">
@@ -633,40 +670,40 @@ export function CashierPage() {
       {/* Modal Simulasi Transaksi Sukses */}
       {isSuccessModalOpen && lastCompletedTrx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
-          <Card className="max-w-md w-full p-6 text-center space-y-4">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shadow-xs">
+          <Card className="max-w-md w-full p-6 text-center space-y-4 border-slate-200 dark:border-slate-700">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xs">
               <CheckCircle2 className="w-9 h-9" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-900">Transaksi Kasir Berhasil!</h3>
-              <p className="text-xs text-slate-500 mt-1">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Transaksi Kasir Berhasil!</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Struk transaksi kasir telah tercatat di riwayat penjualan toko.
               </p>
             </div>
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700/80 text-xs text-left space-y-2 text-slate-700 dark:text-slate-300">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700 text-xs text-left space-y-2 text-slate-700 dark:text-slate-300">
               <div className="flex justify-between">
                 <span>No. Struk Transaksi:</span>
-                <span className="font-mono font-bold text-slate-900">{lastCompletedTrx.id}</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white">{lastCompletedTrx.id}</span>
               </div>
               <div className="flex justify-between">
                 <span>Kasir / Petugas:</span>
-                <span className="font-semibold text-slate-800">{lastCompletedTrx.cashierName}</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">{lastCompletedTrx.cashierName}</span>
               </div>
               <div className="flex justify-between">
                 <span>Total Belanja:</span>
-                <span className="font-bold text-slate-900">{formatRupiah(lastCompletedTrx.totalAmount)}</span>
+                <span className="font-bold text-slate-900 dark:text-white">{formatRupiah(lastCompletedTrx.totalAmount)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Metode:</span>
-                <span className="font-semibold text-slate-800">{lastCompletedTrx.paymentMethod}</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">{lastCompletedTrx.paymentMethod}</span>
               </div>
               <div className="flex justify-between">
                 <span>Uang Diterima:</span>
-                <span className="font-semibold text-slate-800">{formatRupiah(lastCompletedTrx.cashGiven)}</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">{formatRupiah(lastCompletedTrx.cashGiven)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Kembalian:</span>
-                <span className="font-bold text-emerald-600">{formatRupiah(lastCompletedTrx.change)}</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatRupiah(lastCompletedTrx.change)}</span>
               </div>
             </div>
             <div className="flex gap-2">
