@@ -1,0 +1,13 @@
+synthetic_product_id,product_name,category,backend_product_uuid,mapping_status
+P001,Sosis Ayam,Sosis,,PENDING_BACKEND_MAPPING
+P002,Sosis Sapi,Sosis,,PENDING_BACKEND_MAPPING
+P003,Nugget Ayam 500g,Nugget,,PENDING_BACKEND_MAPPING
+P004,Nugget Crispy 500g,Nugget,,PENDING_BACKEND_MAPPING
+P005,Kentang Goreng 1kg,Frozen Snack,,PENDING_BACKEND_MAPPING
+P006,Dimsum Ayam  dimsum,Dimsum,,PENDING_BACKEND_MAPPING
+P007,Cireng Isi,Camilan,,PENDING_BACKEND_MAPPING
+P008,Otak-otak Ikan,Olahan Ikan,,PENDING_BACKEND_MAPPING
+P009,tempura,Olahan Ikan,,PENDING_BACKEND_MAPPING
+P010,Bakso Sapi 500g,Olahan Daging,,PENDING_BACKEND_MAPPING
+P011,Kebab Mini,Camilan,,PENDING_BACKEND_MAPPING
+P012,Chicken Wings 500g,Olahan Ayam,,PENDING_BACKEND_MAPPING
