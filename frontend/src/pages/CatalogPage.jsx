@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { STORE_PROFILE, CATEGORIES } from '../data/mockData';
-import { getProductsApi } from '../services/productService';
+import { getProductsApi, getCategoriesApi } from '../services/productService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -14,7 +14,7 @@ import {
   Search,
   ShieldCheck,
   Truck,
-  Sparkles,
+  ShoppingBag,
   Snowflake,
   Clock,
   MapPin,
@@ -22,6 +22,9 @@ import {
   PhoneCall,
   ExternalLink,
   Navigation,
+  Eye,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 
 /**
@@ -37,6 +40,8 @@ import {
 export function CatalogPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isViewAll, setIsViewAll] = useState(false);
+  const [categoriesList, setCategoriesList] = useState(CATEGORIES);
 
   const PRODUCTS_STORAGE_KEY = 'frozen_food_azizah_products';
 
@@ -59,6 +64,15 @@ export function CatalogPage() {
     getProductsApi().then((data) => {
       if (Array.isArray(data)) {
         setProducts(data);
+      }
+    });
+
+    // Ambil daftar kategori produk dari backend Express
+    getCategoriesApi().then((cats) => {
+      if (Array.isArray(cats) && cats.length > 0) {
+        const hasAll = cats.some((c) => c.id === 'all');
+        const finalCats = hasAll ? cats : [{ id: 'all', name: 'Semua Kategori' }, ...cats];
+        setCategoriesList(finalCats);
       }
     });
 
@@ -87,20 +101,124 @@ export function CatalogPage() {
   }, []);
 
   const filteredProducts = products.filter((product) => {
-    const matchCategory =
-      selectedCategory === 'all' || product.category === selectedCategory;
+    // Pencocokan kategori yang fleksibel terhadap UUID, nama, dan slug kategori
+    const matchCategory = (() => {
+      if (selectedCategory === 'all') return true;
+
+      // 1. Cocokkan ID atau Category ID (UUID dari DB atau slug)
+      if (product.category === selectedCategory || product.categoryId === selectedCategory) {
+        return true;
+      }
+
+      // 2. Cocokkan nama kategori berdasarkan objek terpilih di categoriesList
+      const selectedCatObj = categoriesList.find((c) => c.id === selectedCategory);
+      const targetName = (selectedCatObj?.name || selectedCategory).toLowerCase().trim();
+      const prodCatName = (product.categoryName || '').toLowerCase().trim();
+
+      if (
+        prodCatName &&
+        (prodCatName === targetName ||
+          prodCatName.includes(targetName) ||
+          targetName.includes(prodCatName))
+      ) {
+        return true;
+      }
+
+      // 3. Normalisasi karakter alfanumerik (misal 'daging-aneka' vs 'Daging & Aneka Olahan')
+      const cleanTarget = targetName.replace(/[^a-z0-9]/g, '');
+      const cleanProdCat = prodCatName.replace(/[^a-z0-9]/g, '');
+      if (
+        cleanTarget &&
+        cleanProdCat &&
+        (cleanProdCat.includes(cleanTarget) || cleanTarget.includes(cleanProdCat))
+      ) {
+        return true;
+      }
+
+      // 4. Periksa jika product.category menyimpan string slug atau nama langsung
+      const prodCatRaw = String(product.category || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (cleanTarget && prodCatRaw && (prodCatRaw.includes(cleanTarget) || cleanTarget.includes(prodCatRaw))) {
+        return true;
+      }
+
+      return false;
+    })();
+
     const matchSearch =
       product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (product.description ? product.description.toLowerCase().includes(searchQuery.toLowerCase()) : false);
     return matchCategory && matchSearch;
   });
 
+  // Hitung daftar produk yang ditampilkan ke pelanggan (mode Unggulan hemat scroll vs View All)
+  const displayedProducts = (() => {
+    // 1. Jika pelanggan sedang mengetik pencarian atau mode View All aktif, tampilkan seluruh hasil
+    if (searchQuery.trim() || isViewAll) {
+      return filteredProducts;
+    }
+
+    // 2. Jika pelanggan memilih salah satu kategori spesifik (bukan 'all')
+    if (selectedCategory !== 'all') {
+      // Tampilkan 3 menu unggulan teratas dari kategori tersebut
+      return filteredProducts.slice(0, 3);
+    }
+
+    // 3. Jika kategori 'Semua Kategori' (all): ambil 2 hingga 3 menu unggulan dari masing-masing kategori
+    const realCategories = categoriesList.filter((c) => c.id !== 'all');
+    const selectedIds = new Set();
+    const featured = [];
+
+    // Ambil maksimal 3 produk unggulan dari masing-masing kategori (misal: 3 Cidea, 3 Indomina, dll)
+    realCategories.forEach((cat) => {
+      const targetName = (cat.name || '').toLowerCase().trim();
+      const cleanTarget = targetName.replace(/[^a-z0-9]/g, '');
+
+      const catProducts = filteredProducts.filter((p) => {
+        if (selectedIds.has(p.id)) return false;
+        if (p.category === cat.id || p.categoryId === cat.id) return true;
+
+        const pName = (p.categoryName || '').toLowerCase().trim();
+        if (pName && (pName === targetName || pName.includes(targetName) || targetName.includes(pName))) {
+          return true;
+        }
+
+        const cleanProdCat = pName.replace(/[^a-z0-9]/g, '');
+        if (cleanTarget && cleanProdCat && (cleanProdCat.includes(cleanTarget) || cleanTarget.includes(cleanProdCat))) {
+          return true;
+        }
+
+        return false;
+      });
+
+      // Ambil hingga 3 produk unggulan dari kategori ini
+      catProducts.slice(0, 3).forEach((p) => {
+        selectedIds.add(p.id);
+        featured.push(p);
+      });
+    });
+
+    // Jika produk belum terpetakan ke kategori atau list unggulan terlalu sedikit, lengkapi dari filteredProducts
+    if (featured.length < 6 && filteredProducts.length > 0) {
+      filteredProducts.forEach((p) => {
+        if (!selectedIds.has(p.id) && featured.length < 15) {
+          selectedIds.add(p.id);
+          featured.push(p);
+        }
+      });
+    }
+
+    return featured;
+  })();
+
+  const isLimitingView =
+    !isViewAll && !searchQuery.trim() && filteredProducts.length > displayedProducts.length;
+
   return (
     <div className="w-full">
       {/* 1. SECTION BERANDA — HERO VIDEO FULL-BLEED ALAMI */}
       <section
         id="beranda"
-        className="relative w-full -mt-16 sm:-mt-20 pt-24 sm:pt-32 pb-14 sm:pb-20 px-4 sm:px-8 lg:px-14 min-h-[480px] sm:min-h-[560px] lg:min-h-[660px] xl:min-h-[720px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-center text-center bg-slate-950 border-b border-slate-200/80 dark:border-slate-800"
+        className="relative w-full -mt-16 sm:-mt-20 pt-24 sm:pt-32 pb-14 sm:pb-20 px-4 sm:px-8 lg:px-14 min-h-[480px] sm:min-h-[560px] lg:min-h-[660px] xl:min-h-[720px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-center text-center bg-slate-950 border-b border-slate-200/80 dark:border-slate-700"
       >
         {/* Video Latar Full Penuh di SEMUA Ukuran Layar (HP, Tablet, dan Desktop) */}
         <video
@@ -201,6 +319,38 @@ export function CatalogPage() {
       <div className="max-w-[1536px] 2xl:max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 space-y-16 py-8">
         {/* 2. SECTION KATALOG PRODUK (#katalog) */}
         <section id="katalog" className="space-y-8 scroll-mt-24">
+          {/* Bar Pencarian Menu di Bagian Atas Sebelah Kiri */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.4 }}
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/90 dark:border-slate-700 shadow-xs"
+          >
+            <div className="w-full sm:max-w-md text-left">
+              <label
+                htmlFor="katalog-search-input"
+                className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider"
+              >
+                Cari Produk & Varian Olahan
+              </label>
+              <Input
+                id="katalog-search-input"
+                placeholder="Cari nugget, cidea, sosis, bakso, dimsum..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                icon={<Search className="w-4 h-4 text-blue-600 dark:text-blue-400" />}
+                className="w-full bg-white dark:bg-slate-950 shadow-2xs text-sm"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 self-start sm:self-end text-xs">
+              <span className="px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border border-slate-200 dark:border-slate-700 shadow-2xs">
+                {filteredProducts.length} Menu Siap Masak
+              </span>
+            </div>
+          </motion.div>
+
           {/* Bar Filter Kategori */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -223,73 +373,90 @@ export function CatalogPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              {CATEGORIES.map((cat, idx) => {
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7 gap-2.5">
+              {categoriesList.map((cat, idx) => {
                 const isSelected = selectedCategory === cat.id;
                 return (
                   <motion.button
                     key={cat.id}
                     type="button"
-                    onClick={() => setSelectedCategory(cat.id)}
+                    onClick={() => {
+                      setSelectedCategory(cat.id);
+                      setIsViewAll(false);
+                    }}
                     initial={{ opacity: 0, y: 16 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
-                    transition={{ duration: 0.35, delay: idx * 0.05 }}
+                    transition={{ duration: 0.35, delay: idx * 0.04 }}
                     whileHover={{ y: -3, scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
-                    className={`p-3.5 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between ${
+                    className={`p-3.5 rounded-2xl border text-left transition-all duration-200 flex items-center justify-between gap-2 ${
                       isSelected
                         ? 'border-blue-600 bg-blue-600 text-white shadow-md'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/80'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/80'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <Sparkles
-                        className={`w-4 h-4 ${
-                          isSelected ? 'text-blue-200' : 'text-slate-400 dark:text-slate-500'
-                        }`}
-                      />
-                      {isSelected && (
-                        <span className="w-2 h-2 rounded-full bg-white" />
-                      )}
-                    </div>
-                    <div className="font-bold text-xs leading-snug">{cat.name}</div>
+                    <span className="font-bold text-xs leading-snug">{cat.name}</span>
+                    {isSelected && (
+                      <span className="w-2 h-2 rounded-full bg-white shrink-0" />
+                    )}
                   </motion.button>
                 );
               })}
             </div>
           </motion.div>
 
-          {/* Header Koleksi & Kolom Pencarian */}
+          {/* Header Koleksi Menu Siap Masak */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-700"
           >
             <div className="text-left">
               <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Koleksi Menu Siap Masak
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Klik tombol 'Pesan' untuk memesan langsung ke toko Frozen Food Azizah via WhatsApp
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Klik tombol 'Pesan' untuk memesan langsung ke toko Frozen Food Azizah via WhatsApp.
               </p>
             </div>
 
-            <div className="w-full sm:w-80">
-              <Input
-                placeholder="Cari nugget, sosis, bakso, dimsum..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                icon={<Search className="w-4 h-4" />}
-              />
-            </div>
+            {/* Tombol Toggle View All di Header */}
+            {!searchQuery.trim() && filteredProducts.length > 3 && (
+              <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 self-start sm:self-auto shrink-0 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setIsViewAll(false)}
+                  className={`px-3.5 py-1.5 rounded-xl font-bold transition-all ${
+                    !isViewAll
+                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs border border-slate-200/60 dark:border-slate-700'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Menu Pilihan
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsViewAll(true)}
+                  className={`px-3.5 py-1.5 rounded-xl font-bold transition-all flex items-center gap-1.5 ${
+                    isViewAll
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Lihat Semua ({filteredProducts.length})</span>
+                </button>
+              </div>
+            )}
           </motion.div>
 
           {/* Grid Kartu Produk dengan Animasi Framer Motion */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {filteredProducts.length === 0 ? (
+            {displayedProducts.length === 0 ? (
               <div className="col-span-full py-6">
                 <EmptyState
                   title="Produk Tidak Ditemukan"
@@ -301,6 +468,7 @@ export function CatalogPage() {
                       onClick={() => {
                         setSelectedCategory('all');
                         setSearchQuery('');
+                        setIsViewAll(false);
                       }}
                       className="mt-2 text-xs font-semibold"
                     >
@@ -310,11 +478,11 @@ export function CatalogPage() {
                 />
               </div>
             ) : (
-              filteredProducts.map((product, index) => {
+              displayedProducts.map((product, index) => {
                 const status = getStockStatus(product.stock, product.minStock);
                 const isOutOfStock = product.stock <= 0;
 
-                const orderUrl = `https://wa.me/6281234567890?text=${encodeURIComponent(
+                const orderUrl = `https://wa.me/6285251791031?text=${encodeURIComponent(
                   `Halo Frozen Food Azizah, saya ingin memesan: ${product.name} (${formatRupiah(
                     product.price
                   )}). Apakah stok masih tersedia?`
@@ -330,7 +498,7 @@ export function CatalogPage() {
                     whileHover={{ y: -6 }}
                     className="flex"
                   >
-                    <Card className="flex flex-col justify-between w-full group hover:border-blue-300 hover:shadow-lg transition-all duration-300 bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden">
+                    <Card className="flex flex-col justify-between w-full group hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-lg transition-all duration-300 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 rounded-3xl overflow-hidden">
                       <div>
                         {/* Foto Produk */}
                         <div className="relative aspect-4/3 overflow-hidden bg-slate-100 dark:bg-slate-800">
@@ -349,9 +517,15 @@ export function CatalogPage() {
                         </div>
 
                         <div className="p-4 space-y-2 text-left">
-                          <span className="text-[10px] text-blue-600 font-bold uppercase tracking-wider block">
-                            {product.unit}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] text-blue-600 dark:text-blue-400 font-extrabold uppercase tracking-wider">
+                              {product.categoryName || 'Olahan Beku'}
+                            </span>
+                            <span className="text-slate-300 dark:text-slate-600">•</span>
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+                              {product.unit}
+                            </span>
+                          </div>
                           <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-1">
                             {product.name}
                           </h3>
@@ -362,7 +536,7 @@ export function CatalogPage() {
                       </div>
 
                       <div className="p-4 pt-0">
-                        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <div className="pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
                           <div className="text-left">
                             <div className="text-base font-black text-slate-900 dark:text-white">
                               {formatRupiah(product.price)}
@@ -397,6 +571,55 @@ export function CatalogPage() {
                   </motion.div>
                 );
               })
+            )}
+
+            {/* Card Ajakan View All di Bagian Bawah Grid (Khusus Pelanggan Mobile / Tablet) */}
+            {isLimitingView && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                className="col-span-full pt-4 pb-2"
+              >
+                <div className="p-6 sm:p-8 rounded-3xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-center space-y-3.5 max-w-xl mx-auto shadow-xs">
+                  <h3 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+                    Lihat Seluruh Pilihan Menu
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-md mx-auto">
+                    Tersedia {filteredProducts.length} pilihan olahan beku lezat dan higienis siap masak untuk keluarga Anda.
+                  </p>
+                  <div className="pt-2">
+                    <Button
+                      size="lg"
+                      onClick={() => setIsViewAll(true)}
+                      className="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-md hover:shadow-lg px-7 py-3.5 w-full sm:w-auto mx-auto flex items-center justify-center gap-2 active:scale-95 transition-all"
+                    >
+                      <Eye className="w-4 h-4" />
+                      <span>Lihat Semua Produk ({filteredProducts.length} Menu)</span>
+                      <ChevronDown className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Tombol Ciutkan Kembali Jika Sudah Melihat Semua */}
+            {isViewAll && !searchQuery.trim() && filteredProducts.length > 6 && (
+              <div className="col-span-full pt-6 flex justify-center">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setIsViewAll(false);
+                    const el = document.getElementById('katalog');
+                    if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="rounded-2xl text-xs font-bold flex items-center gap-1.5 px-5 py-2.5 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200"
+                >
+                  <ChevronUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>Kembali ke Menu Pilihan</span>
+                </Button>
+              </div>
             )}
           </div>
         </section>
@@ -440,7 +663,7 @@ export function CatalogPage() {
                 desc: 'Siap antar langsung ke rumah Anda di wilayah Kapuas Kuala & sekitarnya. Dikemas rapi agar tidak lumer saat di perjalanan.',
               },
               {
-                icon: Sparkles,
+                icon: ShoppingBag,
                 color: 'rose',
                 title: 'Harga UMKM Bersahabat',
                 desc: 'Harga hemat bersaing, sangat cocok untuk kebutuhan lauk sehari-hari, bekal anak, maupun pasokan usaha kuliner.',
@@ -462,7 +685,7 @@ export function CatalogPage() {
                   transition={{ duration: 0.4, delay: idx * 0.1 }}
                   whileHover={{ y: -6 }}
                 >
-                  <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 h-full hover:border-blue-200 dark:hover:border-blue-800/60 hover:shadow-md transition-all">
+                  <Card className="p-5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-3 h-full hover:border-blue-200 dark:hover:border-blue-700/80 hover:shadow-md transition-all">
                     <div
                       className={`w-12 h-12 rounded-2xl flex items-center justify-center font-bold ${
                         colorMap[item.color]
@@ -490,7 +713,7 @@ export function CatalogPage() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
-            className="bg-white dark:bg-slate-900/95 rounded-3xl p-6 sm:p-10 border border-slate-200/90 dark:border-slate-800 shadow-xs"
+            className="bg-white dark:bg-slate-900/95 rounded-3xl p-6 sm:p-10 border border-slate-200/90 dark:border-slate-700 shadow-xs"
           >
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
               {/* Kolom Kiri: Profil & Komitmen Mutu UMKM */}
@@ -562,7 +785,7 @@ export function CatalogPage() {
 
                 {/* Banner Gerai Fisik Toko Azizah (Video Fasad Toko Asli) */}
                 <div className="pt-2">
-                  <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs aspect-21/9 bg-slate-900 group">
+                  <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-xs aspect-21/9 bg-slate-900 group">
                     <video
                       src="/toko_azizah_hero.mp4"
                       autoPlay
@@ -630,7 +853,7 @@ export function CatalogPage() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5 }}
-          className="bg-white dark:bg-slate-900/95 rounded-3xl py-10 sm:py-14 px-6 sm:px-10 lg:px-14 border border-slate-200/90 dark:border-slate-800 text-left shadow-xs space-y-8"
+          className="bg-white dark:bg-slate-900/95 rounded-3xl py-10 sm:py-14 px-6 sm:px-10 lg:px-14 border border-slate-200/90 dark:border-slate-700 text-left shadow-xs space-y-8"
         >
           {/* Header Seksi Terpusat & Rapi */}
           <div className="text-center max-w-2xl mx-auto space-y-2">
@@ -664,7 +887,7 @@ export function CatalogPage() {
                 num: '3',
                 icon: <Truck className="w-5 h-5 text-blue-600 dark:text-blue-400" />,
                 title: 'Diantar & Bayar Mudah',
-                desc: 'Pesanan dikemas higienis dengan standar -18°C dan diantar ke alamat Anda. Bayar aman via QRIS, Transfer BCA, atau Tunai di tempat.',
+                desc: 'Pesanan dikemas higienis dengan standar -18°C dan diantar ke alamat Anda. Bayar aman via QRIS, Transfer Bank BRI, atau Tunai di tempat.',
                 badge: 'Suhu Terjaga -18°C',
               },
             ].map((step, idx) => (
@@ -736,7 +959,7 @@ export function CatalogPage() {
               viewport={{ once: true }}
               transition={{ duration: 0.5 }}
               whileHover={{ y: -4 }}
-              className="lg:col-span-5 flex flex-col justify-between bg-white dark:bg-slate-900/95 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6"
+              className="lg:col-span-5 flex flex-col justify-between bg-white dark:bg-slate-900/95 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-700 shadow-sm space-y-6"
             >
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
@@ -757,7 +980,7 @@ export function CatalogPage() {
                   </p>
                 </div>
 
-                <div className="space-y-3 pt-3 text-xs text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800">
+                <div className="space-y-3 pt-3 text-xs text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-700">
                   <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/70 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/80 transition-colors">
                     <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
                       <MapPin className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -801,7 +1024,7 @@ export function CatalogPage() {
                     Metode Pembayaran Resmi:
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Tunai (Cash), QRIS All Payment, serta Transfer Bank BCA ({STORE_PROFILE.bankAccount.number} a.n {STORE_PROFILE.bankAccount.holder}).
+                    Tunai (Cash), QRIS All Payment, serta Transfer Bank BRI.
                   </p>
                 </div>
               </div>
@@ -832,7 +1055,7 @@ export function CatalogPage() {
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: 0.15 }}
               whileHover={{ y: -4 }}
-              className="lg:col-span-7 rounded-3xl bg-slate-900 border border-slate-800 p-5 sm:p-7 text-white shadow-xl flex flex-col justify-between space-y-4"
+              className="lg:col-span-7 rounded-3xl bg-slate-900 border border-slate-700 p-5 sm:p-7 text-white shadow-xl flex flex-col justify-between space-y-4"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start sm:items-center gap-3">

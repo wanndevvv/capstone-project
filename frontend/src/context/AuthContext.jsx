@@ -8,6 +8,7 @@ import {
   getStoredAuth,
   clearStoredAuth,
 } from '../services/authService';
+import { apiClient } from '../services/api';
 
 const ROLE_STORAGE_KEY = 'frozen_food_azizah_active_role';
 const STAFF_STORAGE_KEY = 'frozen_food_azizah_staff_list';
@@ -92,6 +93,39 @@ export function AuthProvider({ children }) {
     return DEFAULT_STAFF_LIST;
   });
 
+  // Sinkronkan daftar kasir & pengguna dari REST API backend database
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchUsers() {
+      try {
+        const res = await apiClient.get('/users');
+        if (isMounted && res.data && res.data.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+          const mapped = res.data.data.map((u) => {
+            const roleLower = (u.role || 'STAFF').toLowerCase();
+            const isOwnerRole = roleLower === 'owner';
+            return {
+              id: u.id,
+              name: u.name,
+              username: u.username,
+              email: `${u.username}@frozenazizah.id`,
+              role: roleLower,
+              badge: isOwnerRole ? 'Owner' : 'Kasir',
+              status: u.isActive ? 'ACTIVE' : 'INACTIVE',
+              createdAt: u.createdAt,
+            };
+          });
+          setStaffList(mapped);
+        }
+      } catch (err) {
+        console.info('Endpoint users backend offline / menggunakan data lokal:', err.message);
+      }
+    }
+    fetchUsers();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // State global untuk modal Kelola Kasir (hanya Owner)
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
 
@@ -148,10 +182,38 @@ export function AuthProvider({ children }) {
    * @returns {Promise<object>} Objek profil pengguna yang berhasil login
    */
   const login = async ({ username, password }) => {
-    const res = await loginApi(username, password);
-    setCurrentUser(res.user);
-    setCurrentRole(res.user.role);
-    return res.user;
+    try {
+      const res = await loginApi(username, password);
+      setCurrentUser(res.user);
+      setCurrentRole(res.user.role);
+      return res.user;
+    } catch (err) {
+      const msg = err.message || '';
+      // Jika pesan error spesifik dari backend (seperti akun dinonaktifkan atau kredensial salah), lempar langsung
+      if (msg.includes('dinonaktifkan') || msg.includes('Username atau password salah')) {
+        throw err;
+      }
+
+      // Fallback jika backend offline: cek keanggotaan staff lokal
+      const cleanUsername = username.trim().toLowerCase();
+      const localAccount = staffList.find(
+        (s) => (s.username || '').toLowerCase() === cleanUsername
+      );
+      if (localAccount) {
+        if (localAccount.status === 'INACTIVE' || localAccount.isActive === false) {
+          throw new Error(
+            'Akun Anda telah dinonaktifkan oleh pemilik toko (Owner). Silakan hubungi Owner untuk mengaktifkan kembali akses kasir Anda.'
+          );
+        }
+        if (localAccount.password && localAccount.password !== password) {
+          throw new Error('Username atau password salah');
+        }
+        setCurrentUser(localAccount);
+        setCurrentRole(localAccount.role);
+        return localAccount;
+      }
+      throw err;
+    }
   };
 
   const loginAs = (roleName) => {
@@ -173,11 +235,12 @@ export function AuthProvider({ children }) {
   };
 
   // Tambah akun kasir baru
-  const addStaff = ({ name, username, email, password, role = 'staff' }) => {
+  const addStaff = async ({ name, username, email, password, role = 'staff' }) => {
+    const cleanUsername = username ? username.trim().toLowerCase() : email.split('@')[0].toLowerCase();
     const newStaff = {
       id: `staff-${Date.now().toString().slice(-4)}`,
       name: name.trim(),
-      username: username ? username.trim() : email.split('@')[0],
+      username: cleanUsername,
       email: email.trim(),
       password: password || 'kasir123',
       role,
@@ -187,11 +250,28 @@ export function AuthProvider({ children }) {
     };
 
     setStaffList((prev) => [...prev, newStaff]);
+
+    try {
+      const res = await apiClient.post('/users', {
+        name: name.trim(),
+        username: cleanUsername,
+        password: password || 'kasir123',
+        role: role.toUpperCase(),
+      });
+      if (res.data?.success && res.data?.data?.id) {
+        setStaffList((prev) =>
+          prev.map((s) => (s.username === cleanUsername ? { ...s, id: res.data.data.id } : s))
+        );
+      }
+    } catch (err) {
+      console.info('Penyimpanan kasir backend offline / gagal:', err.message);
+    }
+
     return newStaff;
   };
 
   // Ubah akun kasir (Username, Nama, dan Sandi Baru)
-  const updateStaff = (id, updatedFields) => {
+  const updateStaff = async (id, updatedFields) => {
     setStaffList((prev) =>
       prev.map((staff) => {
         if (staff.id === id) {
@@ -204,25 +284,66 @@ export function AuthProvider({ children }) {
         return staff;
       })
     );
+
+    try {
+      await apiClient.patch(`/users/${id}`, {
+        name: updatedFields.name,
+        username: updatedFields.username,
+        password: updatedFields.password,
+        role: updatedFields.role ? updatedFields.role.toUpperCase() : undefined,
+      });
+      if (updatedFields.password && String(updatedFields.password).trim().length > 0) {
+        await apiClient.post(`/users/${id}/reset-password`, {
+          newPassword: updatedFields.password,
+        }).catch(() => {});
+      }
+    } catch (err) {
+      console.info('Update kasir backend offline / gagal:', err.message);
+    }
+  };
+
+  // Reset password kasir langsung (sesuai openapi.yaml: POST /users/{id}/reset-password)
+  const resetStaffPassword = async (id, newPassword) => {
+    try {
+      await apiClient.post(`/users/${id}/reset-password`, { newPassword });
+    } catch (err) {
+      console.info('Reset password kasir backend offline / gagal:', err.message);
+    }
   };
 
   // Toggle status aktif / nonaktif kasir
-  const toggleStaffStatus = (id) => {
+  const toggleStaffStatus = async (id) => {
+    let nextStatus = 'ACTIVE';
+
     setStaffList((prev) =>
       prev.map((staff) => {
         if (staff.id === id) {
           if (staff.role === 'owner') return staff;
-          const nextStatus = staff.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+          nextStatus = staff.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
           return { ...staff, status: nextStatus };
         }
         return staff;
       })
     );
+
+    try {
+      await apiClient.patch(`/users/${id}`, {
+        isActive: nextStatus === 'ACTIVE',
+      });
+    } catch (err) {
+      console.info('Toggle status kasir backend offline / gagal:', err.message);
+    }
   };
 
   // Hapus akun kasir
-  const deleteStaff = (id) => {
+  const deleteStaff = async (id) => {
     setStaffList((prev) => prev.filter((s) => s.id !== id || s.role === 'owner'));
+
+    try {
+      await apiClient.delete(`/users/${id}`);
+    } catch (err) {
+      console.info('Hapus kasir backend offline / gagal:', err.message);
+    }
   };
 
   const openStaffManagement = () => setIsStaffModalOpen(true);
@@ -259,6 +380,7 @@ export function AuthProvider({ children }) {
     logout,
     addStaff,
     updateStaff,
+    resetStaffPassword,
     toggleStaffStatus,
     deleteStaff,
     openStaffManagement,

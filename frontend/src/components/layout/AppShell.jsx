@@ -122,22 +122,27 @@ export function AppShell({ children }) {
              Tampilkan navbar publik resmi normal.
         */}
         {isAuthenticated && isCatalog ? (
-          <div className="sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 shadow-2xs px-4 sm:px-8 py-2.5 flex items-center justify-between">
+          <div className="sticky top-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-700 shadow-2xs px-3 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex items-center justify-between gap-2 transition-colors">
+            {/* Tombol Kembali ke Dashboard (Responsif: Ramping di Layar Ponsel) */}
             <Link
               to={isOwner ? '/laporan' : '/kasir'}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-all active:scale-95 shrink-0"
+              title="Kembali ke Dashboard Kerja"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Kembali ke Dashboard ({isOwner ? 'Owner' : 'Kasir'})</span>
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Kembali ke Dashboard ({isOwner ? 'Owner' : 'Kasir'})</span>
+              <span className="sm:hidden font-semibold">Dashboard</span>
             </Link>
 
-            <div className="flex items-center gap-2.5">
-              <span className="hidden sm:inline text-xs font-medium text-slate-500 dark:text-slate-400">
-                Mode Pratinjau Etalase Toko
+            {/* Area Informasi Petugas & Pengatur Tema */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              <span className="hidden md:inline text-xs font-medium text-slate-500 dark:text-slate-400">
+                Mode Pratinjau Etalase
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-900/60">
-                {isOwner ? <ShieldCheck className="w-3.5 h-3.5" /> : <User className="w-3.5 h-3.5" />}
-                <span>{activeUser?.name} ({activeUser?.badge})</span>
+              <span className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-900/60 whitespace-nowrap shadow-2xs">
+                {isOwner ? <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" /> : <User className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
+                <span className="hidden sm:inline">{activeUser?.name} ({activeUser?.badge})</span>
+                <span className="sm:hidden max-w-[100px] truncate">{activeUser?.name?.split(' ')[0] || (isOwner ? 'Owner' : 'Kasir')}</span>
               </span>
               <ThemeToggle />
             </div>

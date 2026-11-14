@@ -22,8 +22,15 @@ const MOVEMENTS_STORAGE_KEY = 'frozen_food_azizah_stock_movements';
  */
 export function normalizeProductFromBackend(item) {
   if (!item) return null;
-  const categoryName = item.category?.name || item.categoryName || 'Semua Kategori';
-  const categorySlug = item.category?.id || item.categoryId || item.category || 'all';
+  const categoryName =
+    typeof item.category === 'object' && item.category !== null
+      ? item.category.name
+      : item.categoryName || (typeof item.category === 'string' ? item.category : 'Semua Kategori');
+  const categoryId =
+    item.categoryId ||
+    (typeof item.category === 'object' && item.category !== null ? item.category.id : null);
+  const categorySlug =
+    categoryId || (typeof item.category === 'string' ? item.category : 'all');
 
   return {
     id: item.id,
@@ -31,7 +38,7 @@ export function normalizeProductFromBackend(item) {
     name: item.name,
     category: categorySlug,
     categoryName: categoryName,
-    categoryId: item.categoryId || item.category?.id || null,
+    categoryId: categoryId,
     price: Number(item.price) || 0,
     costPrice: Number(item.costPrice || Math.round(Number(item.price) * 0.85)) || 0,
     stock: Number(item.stock) || 0,

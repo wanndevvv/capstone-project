@@ -33,8 +33,8 @@ export function exportToExcelTable({
   totals = null,
 }) {
   if (!rows || rows.length === 0) {
-    alert('Tidak ada data yang dapat diekspor.');
-    return;
+    console.warn('Ekspor Excel dibatalkan: tidak ada data.');
+    return false;
   }
 
   const exportDate = new Date().toLocaleString('id-ID', {

@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { TransactionContext } from './transaction-context-def';
 import { MOCK_TRANSACTIONS } from '../data/mockData';
-import { getTransactionsApi, createTransactionApi } from '../services/transactionService';
+import {
+  getTransactionsApi,
+  createTransactionApi,
+  deleteTransactionApi,
+} from '../services/transactionService';
 
 const STORAGE_KEY = 'frozen_food_azizah_transactions';
 
@@ -82,10 +86,31 @@ export function TransactionProvider({ children }) {
   };
 
   /**
-   * Menghapus transaksi berdasarkan ID
+   * Menghapus transaksi berdasarkan ID atau objek transaksi.
+   * Menghapus dari state lokal, localStorage, dan database PostgreSQL backend.
    */
-  const deleteTransaction = (id) => {
-    setTransactions((prev) => prev.filter((trx) => trx.id !== id));
+  const deleteTransaction = async (id, targetTrx = null) => {
+    const trxToDelete =
+      targetTrx ||
+      transactions.find((t) => t.id === id || t.invoiceNo === id || t.backendId === id);
+    const identifier = trxToDelete?.backendId || trxToDelete?.invoiceNo || trxToDelete?.id || id;
+
+    // Optimistic update pada state UI
+    setTransactions((prev) =>
+      prev.filter(
+        (trx) =>
+          trx.id !== id &&
+          trx.invoiceNo !== id &&
+          (!trxToDelete?.backendId || trx.backendId !== trxToDelete.backendId)
+      )
+    );
+
+    // Kirim permintaan penghapusan ke REST API backend Express & PostgreSQL
+    try {
+      await deleteTransactionApi(identifier);
+    } catch (err) {
+      console.warn('Gagal menghapus transaksi dari database:', err.message);
+    }
   };
 
   /**

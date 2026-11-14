@@ -67,19 +67,21 @@ export function formatTransactionForBackend(trx) {
   if (mappedPayment === 'TUNAI') mappedPayment = 'CASH';
 
   return {
-    invoiceNo: trx.id || `TRX-${Date.now()}`,
+    invoiceNo: trx.id || trx.invoiceNo || `INV-${Date.now()}`,
     totalAmount: Math.round(Number(trx.totalAmount || 0)),
-    amountPaid: Math.round(Number(trx.cashGiven || trx.totalAmount || 0)),
-    changeAmount: Math.round(Number(trx.change || 0)),
+    amountPaid: Math.round(Number(trx.cashGiven || trx.amountPaid || trx.totalAmount || 0)),
+    changeAmount: Math.round(Number(trx.change || trx.changeAmount || 0)),
     paymentMethod: mappedPayment || 'CASH',
     note: trx.note || 'Transaksi POS Kasir Frozen Food Azizah',
     items: Array.isArray(trx.items)
       ? trx.items.map((item) => ({
-          productId: item.id && item.id.length > 20 ? item.id : undefined,
-          productName: item.name,
-          unitPrice: Math.round(Number(item.price || 0)),
-          quantity: Math.round(Number(item.qty || 1)),
-          subtotal: Math.round(Number(item.subtotal || (item.price * item.qty))),
+          productId: item.productId || (item.id && item.id.length > 20 ? item.id : undefined),
+          id: item.productId || item.id,
+          name: item.name || item.productName,
+          productName: item.name || item.productName,
+          unitPrice: Math.round(Number(item.price || item.unitPrice || 0)),
+          quantity: Math.round(Number(item.qty || item.quantity || 1)),
+          subtotal: Math.round(Number(item.subtotal || ((item.price || item.unitPrice || 0) * (item.qty || item.quantity || 1)))),
         }))
       : [],
   };
@@ -186,4 +188,40 @@ export async function getDailySalesStatsApi() {
   } catch {
     return { totalRevenue: 0, totalTransactions: 0, averagePerTransaction: 0 };
   }
+}
+
+/**
+ * Menghapus data transaksi di REST API backend Express & PostgreSQL (/api/v1/transactions/:id)
+ * dan menyinkronkan data di penyimpanan lokal persisten (localStorage).
+ * @param {string} id - UUID transaksi atau nomor invoice unik.
+ * @returns {Promise<boolean>} Status keberhasilan penghapusan di backend.
+ */
+export async function deleteTransactionApi(id) {
+  if (!id) return false;
+
+  let isDeletedFromBackend = false;
+  try {
+    const response = await apiClient.delete(`/transactions/${encodeURIComponent(id)}`);
+    if (response.data && response.data.success) {
+      isDeletedFromBackend = true;
+    }
+  } catch (err) {
+    console.info('Pemberitahuan: Transaksi dihapus dari penyimpanan lokal (backend info:', err.message, ')');
+  }
+
+  // Sinkronkan penghapusan ke penyimpanan lokal
+  try {
+    const raw = localStorage.getItem(TRANSACTIONS_STORAGE_KEY);
+    if (raw) {
+      const existing = JSON.parse(raw);
+      const filtered = existing.filter(
+        (t) => t.id !== id && t.invoiceNo !== id && t.backendId !== id
+      );
+      localStorage.setItem(TRANSACTIONS_STORAGE_KEY, JSON.stringify(filtered));
+    }
+  } catch (err) {
+    console.error('Gagal memperbarui storage lokal setelah transaksi dihapus:', err);
+  }
+
+  return isDeletedFromBackend;
 }

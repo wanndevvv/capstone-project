@@ -39,6 +39,7 @@ export function StaffManagementModal() {
 
   const [isAddMode, setIsAddMode] = useState(false);
   const [editingStaff, setEditingStaff] = useState(null);
+  const [staffToDelete, setStaffToDelete] = useState(null);
   const [successMessage, setSuccessMessage] = useState('');
 
   // Form tambah kasir baru
@@ -111,17 +112,17 @@ export function StaffManagementModal() {
     setEditingStaff(null);
   };
 
-  // Handler Hapus Kasir
+  // Handler Buka Dialog Konfirmasi Hapus Kasir (Card UI Modern, Tanpa Alert)
   const handleDelete = (staff) => {
-    if (staff.role === 'owner') {
-      alert('Akun Pemilik Utama (Owner) tidak dapat dihapus!');
-      return;
-    }
+    if (staff.role === 'owner') return;
+    setStaffToDelete(staff);
+  };
 
-    if (window.confirm(`Hapus akun kasir "${staff.name}" dari sistem?`)) {
-      deleteStaff(staff.id);
-      showNotification(`Akun kasir "${staff.name}" telah dihapus.`);
-    }
+  const handleConfirmDeleteStaff = () => {
+    if (!staffToDelete) return;
+    deleteStaff(staffToDelete.id);
+    showNotification(`Akun kasir "${staffToDelete.name}" telah berhasil dihapus dari sistem.`);
+    setStaffToDelete(null);
   };
 
   return (
@@ -129,6 +130,7 @@ export function StaffManagementModal() {
       isOpen={isStaffModalOpen}
       onClose={closeStaffManagement}
       title="Kelola Akun Pegawai & Kasir Toko"
+      className="sm:max-w-2xl"
     >
       <div className="space-y-4 text-slate-800 dark:text-slate-200">
         {/* Notifikasi Sukses */}
@@ -145,14 +147,14 @@ export function StaffManagementModal() {
             onSubmit={handleAddSubmit}
             className="p-4 rounded-2xl bg-blue-50/60 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/60 space-y-3"
           >
-            <div className="flex items-center justify-between pb-1 border-b border-blue-100">
+            <div className="flex items-center justify-between pb-1 border-b border-blue-100 dark:border-blue-900/60">
               <span className="text-xs font-bold text-blue-900 dark:text-blue-300">
                 Pendaftaran Akun Kasir Baru
               </span>
               <button
                 type="button"
                 onClick={() => setIsAddMode(false)}
-                className="text-xs text-slate-500 hover:text-slate-800 font-medium"
+                className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-medium"
               >
                 Batal
               </button>
@@ -228,15 +230,15 @@ export function StaffManagementModal() {
             onSubmit={handleEditSubmit}
             className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-900/60 space-y-3"
           >
-            <div className="flex items-center justify-between pb-1 border-b border-amber-100">
+            <div className="flex items-center justify-between pb-1 border-b border-amber-100 dark:border-amber-900/60">
               <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-300">
-                <Edit2 className="w-3.5 h-3.5 text-amber-700" />
+                <Edit2 className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                 <span>Ubah Akun Kasir: {editingStaff.name}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingStaff(null)}
-                className="text-xs text-slate-500 hover:text-slate-800 font-medium"
+                className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-medium"
               >
                 Tutup
               </button>
@@ -280,7 +282,7 @@ export function StaffManagementModal() {
               />
             </div>
 
-            <p className="text-[11px] text-amber-800">
+            <p className="text-[11px] text-amber-800 dark:text-amber-300">
               *Masukkan kata sandi baru untuk mengganti password kasir, atau kosongkan bila sandi tetap.
             </p>
 
@@ -305,132 +307,224 @@ export function StaffManagementModal() {
           </form>
         )}
 
-        {/* HEADER DAFTAR PETUGAS */}
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-          <div>
-            <div className="text-xs font-bold text-slate-900 dark:text-white dark:text-white">
-              Daftar Petugas Gerai Toko ({staffList.length} Akun)
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Owner berwenang menambah kasir, mengganti username/password, dan menonaktifkan akses
-            </p>
-          </div>
+        {/* BAGIAN 1: AKUN PEMILIK UTAMA (OWNER) */}
+        {(() => {
+          const ownerAccount = staffList.find((s) => s.role === 'owner');
+          if (!ownerAccount) return null;
 
-          {!isAddMode && !editingStaff && (
-            <Button
-              size="sm"
-              onClick={() => setIsAddMode(true)}
-              icon={<UserPlus className="w-3.5 h-3.5" />}
-              className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold"
-            >
-              Tambah Kasir
-            </Button>
-          )}
-        </div>
+          return (
+            <div className="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/50 shadow-2xs space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-blue-800 dark:text-blue-300 uppercase tracking-wider">
+                  Akun Pemilik Toko (Owner Utama)
+                </span>
+                <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">
+                  Dilindungi • Tidak Dapat Dihapus
+                </span>
+              </div>
 
-        {/* TABEL / DAFTAR AKUN KASIR */}
-        <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-          {staffList.map((staff) => {
-            const isOwnerStaff = staff.role === 'owner';
-            const isActive = staff.status === 'ACTIVE';
-
-            return (
-              <div
-                key={staff.id}
-                className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
-                      isOwnerStaff
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {isOwnerStaff ? (
-                      <ShieldCheck className="w-5 h-5" />
-                    ) : (
-                      staff.name.slice(0, 2).toUpperCase()
-                    )}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                    <ShieldCheck className="w-5 h-5" />
                   </div>
-
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900">{staff.name}</span>
-                      <Badge variant={isOwnerStaff ? 'info' : 'secondary'}>
-                        {staff.badge || (isOwnerStaff ? 'Owner' : 'Kasir')}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-bold text-slate-900 dark:text-white truncate">
+                        {ownerAccount.name}
+                      </span>
+                      <Badge variant="info" className="text-[10px] px-1.5 py-0.5">
+                        Owner
                       </Badge>
-                      <Badge variant={isActive ? 'success' : 'danger'}>
-                        {isActive ? 'Aktif' : 'Nonaktif'}
+                      <Badge variant="success" className="text-[10px] px-1.5 py-0.5">
+                        Aktif Permanen
                       </Badge>
                     </div>
-
-                    <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
-                      <span>Username: <strong className="text-slate-700">{staff.username || staff.email.split('@')[0]}</strong></span>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5 truncate">
+                      <span>Username: <strong className="text-slate-700 dark:text-slate-300">{ownerAccount.username}</strong></span>
                       <span>•</span>
-                      <span>Email: {staff.email}</span>
+                      <span className="truncate">Email: {ownerAccount.email}</span>
                     </div>
                   </div>
                 </div>
 
-                {/* Aksi Baris Akun */}
                 <div className="flex items-center gap-1.5 self-end sm:self-auto shrink-0">
-                  {/* Tombol Ubah (Username & Sandi) */}
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => handleOpenEdit(staff)}
-                    icon={<Edit2 className="w-3 h-3 text-slate-600" />}
-                    className="rounded-xl text-[11px] h-8 px-2.5"
-                    title="Ubah username, nama, atau kata sandi"
+                    onClick={() => handleOpenEdit(ownerAccount)}
+                    icon={<Edit2 className="w-3 h-3 text-slate-600 dark:text-slate-400" />}
+                    className="rounded-xl text-[11px] h-8 px-2.5 font-medium bg-white dark:bg-slate-900"
+                    title="Ubah sandi atau username Owner"
                   >
-                    Ubah
+                    Ubah Sandi / Profil
                   </Button>
-
-                  {/* Tombol Nonaktifkan / Aktifkan Kasir */}
-                  {!isOwnerStaff && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => toggleStaffStatus(staff.id)}
-                      icon={
-                        isActive ? (
-                          <UserX className="w-3 h-3 text-amber-600" />
-                        ) : (
-                          <UserCheck className="w-3 h-3 text-emerald-600" />
-                        )
-                      }
-                      className="rounded-xl text-[11px] h-8 px-2.5"
-                      title={isActive ? 'Nonaktifkan akun kasir' : 'Aktifkan akun kasir'}
-                    >
-                      {isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                    </Button>
-                  )}
-
-                  {/* Tombol Hapus Kasir */}
-                  {!isOwnerStaff && (
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(staff)}
-                      className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 flex items-center justify-center transition-colors"
-                      title="Hapus akun kasir"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
                 </div>
               </div>
-            );
-          })}
-        </div>
+            </div>
+          );
+        })()}
 
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+        {/* HEADER DAFTAR KASIR TOKO */}
+        {(() => {
+          const cashierAccounts = staffList.filter((s) => s.role !== 'owner');
+
+          return (
+            <div className="space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-white">
+                    Daftar Akun Kasir Gerai ({cashierAccounts.length} Akun)
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Owner berwenang menambah kasir, mengganti kata sandi, dan menonaktifkan akun
+                  </p>
+                </div>
+
+                {!isAddMode && !editingStaff && (
+                  <Button
+                    size="sm"
+                    onClick={() => setIsAddMode(true)}
+                    icon={<UserPlus className="w-3.5 h-3.5" />}
+                    className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shrink-0"
+                  >
+                    Tambah Kasir Baru
+                  </Button>
+                )}
+              </div>
+
+              {/* LIST AKUN KASIR */}
+              <div className="space-y-2.5 max-h-64 overflow-y-auto overflow-x-hidden pr-1">
+                {cashierAccounts.length === 0 ? (
+                  <div className="p-6 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs">
+                    <p className="font-semibold text-slate-700 dark:text-slate-300">Belum ada akun kasir tambahan.</p>
+                    <p className="text-[11px] mt-0.5">Klik tombol "+ Tambah Kasir Baru" untuk mendaftarkan akun petugas kasir toko.</p>
+                  </div>
+                ) : (
+                  cashierAccounts.map((staff) => {
+                    const isActive = staff.status === 'ACTIVE';
+
+                    return (
+                      <div
+                        key={staff.id}
+                        className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs transition-colors"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center font-bold text-xs shrink-0">
+                            {staff.name.slice(0, 2).toUpperCase()}
+                          </div>
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-bold text-slate-900 dark:text-white truncate">
+                                {staff.name}
+                              </span>
+                              <Badge variant="secondary" className="text-[10px] px-1.5 py-0.5">
+                                {staff.badge || 'Kasir'}
+                              </Badge>
+                              <Badge variant={isActive ? 'success' : 'danger'} className="text-[10px] px-1.5 py-0.5">
+                                {isActive ? 'Aktif' : 'Nonaktif'}
+                              </Badge>
+                            </div>
+
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5 truncate">
+                              <span>
+                                Username: <strong className="text-slate-700 dark:text-slate-300">{staff.username || staff.email.split('@')[0]}</strong>
+                              </span>
+                              <span>•</span>
+                              <span className="truncate">Email: {staff.email}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Aksi Baris Akun Kasir */}
+                        <div className="flex items-center gap-1.5 self-end sm:self-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800 w-full sm:w-auto justify-end">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleOpenEdit(staff)}
+                            icon={<Edit2 className="w-3 h-3 text-slate-600 dark:text-slate-400" />}
+                            className="rounded-xl text-[11px] h-8 px-2.5 font-medium"
+                            title="Ubah username, nama, atau kata sandi kasir"
+                          >
+                            Ubah
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => toggleStaffStatus(staff.id)}
+                            icon={
+                              isActive ? (
+                                <UserX className="w-3 h-3 text-amber-600" />
+                              ) : (
+                                <UserCheck className="w-3 h-3 text-emerald-600" />
+                              )
+                            }
+                            className="rounded-xl text-[11px] h-8 px-2.5 font-medium"
+                            title={isActive ? 'Nonaktifkan akun kasir' : 'Aktifkan akun kasir'}
+                          >
+                            {isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                          </Button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(staff)}
+                            className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:border-rose-200 dark:hover:border-rose-900 flex items-center justify-center transition-colors shrink-0"
+                            title="Hapus akun kasir"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
           <span>*Perubahan username dan sandi kasir langsung aktif dan tersimpan persisten.</span>
           <Button size="sm" variant="outline" onClick={closeStaffManagement} className="rounded-xl text-xs">
             Tutup
           </Button>
         </div>
       </div>
+
+      {/* MODAL KONFIRMASI HAPUS KASIR (CARD UI MODERN) */}
+      <Modal
+        isOpen={Boolean(staffToDelete)}
+        onClose={() => setStaffToDelete(null)}
+        title="Konfirmasi Hapus Akun Kasir"
+      >
+        {staffToDelete && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-3">
+              <Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Apakah Anda yakin ingin menghapus akun kasir ini?</p>
+                <p className="mt-1 text-rose-800 dark:text-rose-300">
+                  Akun <span className="font-semibold underline">{staffToDelete.name}</span> (Username: <strong>{staffToDelete.username}</strong>) akan dihapus secara permanen dari daftar akses gerai toko.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <Button variant="secondary" onClick={() => setStaffToDelete(null)} className="rounded-xl text-xs">
+                Batal
+              </Button>
+              <Button
+                onClick={handleConfirmDeleteStaff}
+                className="bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl text-xs"
+              >
+                Ya, Hapus Akun Kasir
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </Modal>
   );
 }

@@ -20,6 +20,7 @@ import {
   Plus,
   Search,
   AlertTriangle,
+  AlertCircle,
   User,
   FileSpreadsheet,
 } from 'lucide-react';
@@ -66,6 +67,7 @@ export function HistoryPage() {
 
   // State untuk Tambah Transaksi Manual
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [addError, setAddError] = useState('');
   const [addForm, setAddForm] = useState({
     cashierName: activeUser?.name || 'Kasir',
     itemName: 'Paket Frozen Food Campur',
@@ -129,24 +131,31 @@ export function HistoryPage() {
   };
 
   // Handler Eksekusi Hapus Transaksi
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (deletingTrx) {
-      deleteTransaction(deletingTrx.id);
-      if (selectedTrx?.id === deletingTrx.id) {
+      const target = deletingTrx;
+      setDeletingTrx(null);
+      if (selectedTrx?.id === target.id || selectedTrx?.invoiceNo === target.invoiceNo) {
         setSelectedTrx(null);
       }
-      setDeletingTrx(null);
+      await deleteTransaction(target.backendId || target.id || target.invoiceNo, target);
     }
   };
 
   // Handler Tambah Transaksi Manual
   const handleSaveManualTrx = (e) => {
     e.preventDefault();
+    setAddError('');
     const numericTotal = Number(addForm.totalAmount) || 0;
     const numericCash = Number(addForm.cashGiven) || 0;
 
-    if (numericTotal <= 0 || numericCash < numericTotal) {
-      alert('Nominal uang diterima harus sama dengan atau lebih besar dari total belanja!');
+    if (numericTotal <= 0) {
+      setAddError('Total belanja harus lebih besar dari Rp 0!');
+      return;
+    }
+
+    if (numericCash < numericTotal) {
+      setAddError('Nominal uang diterima harus sama dengan atau lebih besar dari total belanja!');
       return;
     }
 
@@ -264,7 +273,7 @@ export function HistoryPage() {
   return (
     <div className="space-y-6">
       {/* Header Halaman Riwayat */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
@@ -318,7 +327,7 @@ export function HistoryPage() {
               onClick={() => setMethodFilter(method)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${methodFilter === method
                   ? 'bg-blue-600 text-white shadow-2xs'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80'
                 }`}
             >
               {method === 'ALL' ? 'Semua Metode' : method}
@@ -330,7 +339,7 @@ export function HistoryPage() {
       {/* Daftar Kartu Transaksi */}
       <div className="space-y-3">
         {filteredTransactions.length === 0 ? (
-          <Card className="p-12 text-center text-slate-400 text-xs">
+          <Card className="p-12 text-center text-slate-400 text-xs border-slate-200 dark:border-slate-700">
             <Receipt className="w-10 h-10 mx-auto mb-2 text-slate-300" />
             Tidak ada riwayat transaksi yang cocok dengan kriteria pencarian.
           </Card>
@@ -340,7 +349,7 @@ export function HistoryPage() {
               key={trx.id}
               isInteractive
               onClick={() => setSelectedTrx(trx)}
-              className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-blue-300 dark:hover:border-blue-500 transition-all bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800"
+              className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-blue-300 dark:hover:border-blue-500 transition-all bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-700"
             >
               {/* Info Sisi Kiri */}
               <div className="flex items-start gap-3.5">
@@ -564,7 +573,7 @@ export function HistoryPage() {
                 >
                   <option value="TUNAI">TUNAI (Cash)</option>
                   <option value="QRIS">QRIS / Transfer</option>
-                  <option value="TRANSFER">Transfer Bank BCA</option>
+                  <option value="TRANSFER">Transfer Bank BRI</option>
                 </select>
               </div>
 
@@ -700,6 +709,13 @@ export function HistoryPage() {
         }
       >
         <form onSubmit={handleSaveManualTrx} className="space-y-4 text-xs text-left">
+          {addError && (
+            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2 animate-in fade-in">
+              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+              <span className="font-medium">{addError}</span>
+            </div>
+          )}
+
           <div className="space-y-1">
             <label className="font-semibold text-slate-700">Nama Kasir / Petugas</label>
             <Input
@@ -754,7 +770,7 @@ export function HistoryPage() {
             >
               <option value="TUNAI">TUNAI (Cash)</option>
               <option value="QRIS">QRIS / Transfer</option>
-              <option value="TRANSFER">Transfer Bank BCA</option>
+              <option value="TRANSFER">Transfer Bank BRI</option>
             </select>
           </div>
         </form>

@@ -53,7 +53,7 @@ export function Header() {
     { to: '/produk', label: 'Produk & Stok', icon: Package },
     { to: '/riwayat', label: 'Riwayat Transaksi', icon: History },
     ...(isOwner ? [{ to: '/laporan', label: 'Laporan Omset', icon: BarChart3 }] : []),
-    { to: '/', label: 'Etalase Toko', icon: Store },
+    { to: '/katalog', label: 'Etalase Toko', icon: Store },
   ];
 
   const toggleMobileMenu = () => setIsMobileMenuOpen((prev) => !prev);
@@ -238,7 +238,7 @@ export function Header() {
 
       {/* Dropdown Menu Mengambang (Khusus Tablet & HP < 1024px) */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden mt-2 rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/80 dark:border-slate-800 shadow-2xl p-4 text-slate-800 dark:text-slate-100 animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="lg:hidden mt-2 rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/80 dark:border-slate-700 shadow-2xl p-4 text-slate-800 dark:text-slate-100 animate-in fade-in slide-in-from-top-2 duration-200">
           <nav className="flex flex-col gap-1 text-sm">
             {/* Switcher Tema di Menu Mobile (Sliding Pill) */}
             <div className="p-2.5 mb-2 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between">
@@ -248,7 +248,7 @@ export function Header() {
 
             {isAuthenticated ? (
               <>
-                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-800 mb-1">
+                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-700 mb-1">
                   Menu Operasional ({activeUser?.role})
                 </div>
                 {internalNavItems.map((item) => {
@@ -273,7 +273,7 @@ export function Header() {
               </>
             ) : (
               <>
-                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-800 mb-1">
+                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-700 mb-1">
                   Navigasi Halaman
                 </div>
                 {publicNavItems.map((item) => {
@@ -299,7 +299,7 @@ export function Header() {
             )}
 
             {/* Aksi Bawah Mobile & Tablet */}
-            <div className="pt-3 mt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2">
+            <div className="pt-3 mt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col gap-2">
               <a
                 href={STORE_PROFILE.whatsappUrl}
                 target="_blank"

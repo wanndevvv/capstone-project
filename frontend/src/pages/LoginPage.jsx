@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { Card } from '../components/ui/Card';
@@ -18,12 +18,19 @@ import {
  * Wajib memasukkan username dan kata sandi yang valid di database.
  */
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, isAuthenticated, isOwner } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // Jika sudah terautentikasi (sesi login aktif), langsung alihkan ke dashboard
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(isOwner ? '/laporan' : '/kasir', { replace: true });
+    }
+  }, [isAuthenticated, isOwner, navigate]);
 
   const handleManualLogin = async (e) => {
     e.preventDefault();
@@ -43,9 +50,9 @@ export function LoginPage() {
       // - Role Owner: diarahkan ke Dashboard Laporan (/laporan)
       // - Role Kasir / Staff: diarahkan ke Dashboard Kasir POS (/kasir)
       if (role === 'owner') {
-        navigate('/laporan');
+        navigate('/laporan', { replace: true });
       } else {
-        navigate('/kasir');
+        navigate('/kasir', { replace: true });
       }
     } catch (err) {
       setErrorMessage(
@@ -61,18 +68,18 @@ export function LoginPage() {
       {/* Tombol Navigasi Keluar / Kembali ke Beranda Publik */}
       <div className="mb-4 flex items-center justify-between">
         <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm border border-slate-200/90 dark:border-slate-800 shadow-xs hover:border-blue-300 dark:hover:border-blue-500 transition-all active:scale-95"
+          to="/katalog"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm border border-slate-200/90 dark:border-slate-700 shadow-xs hover:border-blue-300 dark:hover:border-blue-500 transition-all active:scale-95"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Kembali ke Beranda</span>
+          <span>Kembali ke Etalase</span>
         </Link>
         <span className="text-[11px] text-slate-500 font-medium">
           Frozen Food Azizah
         </span>
       </div>
 
-      <Card className="p-6 sm:p-8 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm text-center">
+      <Card className="p-6 sm:p-8 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm text-center">
         {/* Logo Resmi Frozen Food Azizah */}
         <div className="flex justify-center mx-auto mb-4">
           <img
@@ -93,11 +100,27 @@ export function LoginPage() {
 
         {/* Notifikasi Pesan Kesalahan */}
         {errorMessage && (
-          <div className="p-3 mb-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-start gap-2.5 text-left animate-in fade-in">
-            <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+          <div
+            className={`p-3.5 mb-4 rounded-2xl border text-xs flex items-start gap-2.5 text-left animate-in fade-in ${
+              errorMessage.toLowerCase().includes('dinonaktifkan')
+                ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+                : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300'
+            }`}
+          >
+            <AlertCircle
+              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                errorMessage.toLowerCase().includes('dinonaktifkan')
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-red-600 dark:text-red-400'
+              }`}
+            />
             <div>
-              <div className="font-bold">Gagal Masuk</div>
-              <div className="text-[11px] mt-0.5">{errorMessage}</div>
+              <div className="font-bold">
+                {errorMessage.toLowerCase().includes('dinonaktifkan')
+                  ? 'Akses Akun Dinonaktifkan'
+                  : 'Gagal Masuk'}
+              </div>
+              <div className="text-[11px] mt-0.5 leading-relaxed">{errorMessage}</div>
             </div>
           </div>
         )}

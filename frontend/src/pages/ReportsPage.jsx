@@ -12,7 +12,7 @@ import {
   BarChart2,
   Calendar,
   Users,
-  Sparkles,
+  Award,
   Cpu,
   RefreshCw,
   CheckCircle2,
@@ -345,10 +345,10 @@ export function ReportsPage() {
   return (
     <div className="space-y-6">
       {/* Header Halaman Utama */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white dark:text-white tracking-tight">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Laporan Pendapatan & Bisnis
             </h1>
             <Badge variant="info">Khusus Owner</Badge>
@@ -415,8 +415,8 @@ export function ReportsPage() {
       {/* ========================================================= */}
       {/* PANEL FILTER REKAPITULASI PENDAPATAN (Bukan Jadi Satu)    */}
       {/* ========================================================= */}
-      <Card className="p-4 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-3">
-        <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+      <Card className="p-4 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-slate-100 dark:border-slate-700">
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-blue-600" />
             <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
@@ -538,7 +538,7 @@ export function ReportsPage() {
       {/* Grid 4 Kartu Metrik Rekapitulasi Pendapatan Terfilter */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Kartu 1: Total Omset */}
-        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+        <Card className="p-5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-3">
             <span className="text-xs font-semibold uppercase tracking-wider">
               Total Omset Terfilter
@@ -557,7 +557,7 @@ export function ReportsPage() {
         </Card>
 
         {/* Kartu 2: Total Pesanan */}
-        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+        <Card className="p-5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-3">
             <span className="text-xs font-semibold uppercase tracking-wider">
               Total Volume Pesanan
@@ -570,12 +570,12 @@ export function ReportsPage() {
             {recapMetrics.totalOrders} Pesanan
           </div>
           <div className="text-xs text-slate-500 mt-2.5">
-            Rata-rata keranjang: <span className="font-semibold text-slate-800">{formatRupiah(recapMetrics.averageOrderValue)}</span>
+            Rata-rata keranjang: <span className="font-semibold text-slate-800 dark:text-slate-200">{formatRupiah(recapMetrics.averageOrderValue)}</span>
           </div>
         </Card>
 
         {/* Kartu 3: Estimasi Laba Kotor */}
-        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+        <Card className="p-5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-3">
             <span className="text-xs font-semibold uppercase tracking-wider">
               Estimasi Laba Kotor
@@ -593,7 +593,7 @@ export function ReportsPage() {
         </Card>
 
         {/* Kartu 4: Proyeksi Pertumbuhan DS */}
-        <Card className="p-5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+        <Card className="p-5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-3">
             <span className="text-xs font-semibold uppercase tracking-wider">
               Forecasting Model DS
@@ -618,8 +618,8 @@ export function ReportsPage() {
         {/* KOLOM KIRI: TREN PENJUALAN - INTEGRASI TIM DATA SCIENCE   */}
         {/* ========================================================= */}
         <div className="lg:col-span-7">
-          <Card className="p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <Card className="p-6 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-700">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -631,12 +631,12 @@ export function ReportsPage() {
                     Model Data Science
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Analisis pergerakan volume transaksi harian di gerai Lupak Dalam, Kapuas Kuala
                 </p>
               </div>
 
-              <div className="text-right text-[11px] text-slate-500 flex items-center gap-1.5 shrink-0">
+              <div className="text-right text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
                 <span>Akurasi Model: </span>
                 <span className="font-bold text-emerald-600">{dsData.accuracyRate}%</span>
@@ -647,9 +647,9 @@ export function ReportsPage() {
             <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
               <div className="flex items-center gap-1.5 truncate">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span className="truncate">Sumber: <strong className="text-slate-800">{dsData.modelName || 'Forecasting DS API'}</strong></span>
+                <span className="truncate">Sumber: <strong className="text-slate-800 dark:text-slate-200">{dsData.modelName || 'Forecasting DS API'}</strong></span>
               </div>
-              <span className="text-[10px] text-blue-600 font-mono font-semibold shrink-0">
+              <span className="text-[10px] text-blue-600 dark:text-blue-400 font-mono font-semibold shrink-0">
                 {dsData.source === 'LIVE_DATA_SCIENCE_API' ? '● LIVE API DS' : '● SIMULASI MODEL DS'}
               </span>
             </div>
@@ -658,20 +658,20 @@ export function ReportsPage() {
             <div className="h-60 pt-6 flex items-end justify-between gap-2 sm:gap-3 px-2">
               {dsData.data.map((bar, idx) => (
                 <div key={idx} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                  <span className="text-[10px] font-semibold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
                     {formatRupiah(bar.amount)}
                   </span>
                   <div
                     className="w-full max-w-10 bg-blue-100 dark:bg-blue-950/80 group-hover:bg-blue-600 dark:group-hover:bg-blue-500 rounded-t-xl transition-all duration-300 relative shadow-2xs"
                     style={{ height: bar.height }}
                   />
-                  <span className="text-xs font-semibold text-slate-700 whitespace-nowrap">{bar.day}</span>
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">{bar.day}</span>
                 </div>
               ))}
             </div>
 
             {/* Sorotan Wawasan Data Science (Payday & Weekend Effect) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-700 text-[11px]">
               <div className="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/40">
                 <div className="text-slate-500 font-medium">Tren Akhir Pekan</div>
                 <div className="text-xs font-bold text-blue-700 dark:text-blue-300 mt-0.5">
@@ -703,32 +703,36 @@ export function ReportsPage() {
         {/* KOLOM KANAN: PRODUK TERLARIS - INTEGRASI TIM GEN AI       */}
         {/* ========================================================= */}
         <div className="lg:col-span-5">
-          <Card className="p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <Card className="p-6 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-700">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     Produk Terlaris
                   </h3>
                   <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
-                    <Sparkles className="w-3 h-3 text-purple-600" />
+                    <Award className="w-3 h-3 text-purple-600" />
                     Model Rekomendasi AI
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Pemeringkatan otomatis berbasis pola pembelian pelanggan
                 </p>
               </div>
 
               <span className="text-[10px] text-purple-700 font-mono font-semibold shrink-0">
-                {aiData.source === 'LIVE_GEN_AI_API' ? '● LIVE AI API' : '● SIMULASI GEN AI'}
+                {aiData.source === 'LIVE_DATABASE_REPORTS'
+                  ? '● LIVE DB REPORTS'
+                  : aiData.source === 'LIVE_GEN_AI_API'
+                  ? '● LIVE AI API'
+                  : '● SIMULASI GEN AI'}
               </span>
             </div>
 
             {/* Banner Ringkasan Insight AI */}
             {aiData.modelSummary && (
               <div className="p-3 rounded-2xl bg-purple-50/70 dark:bg-purple-950/40 border border-purple-100 dark:border-purple-900/50 text-xs text-purple-900 dark:text-purple-200 flex items-start gap-2">
-                <Sparkles className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
+                <Award className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
                 <p className="leading-relaxed">
                   <strong className="font-semibold">Insight AI:</strong> {aiData.modelSummary}
                 </p>

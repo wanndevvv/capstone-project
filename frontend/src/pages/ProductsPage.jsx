@@ -238,6 +238,7 @@ export function ProductsPage() {
   // ==========================================
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
+  const [deletingCategory, setDeletingCategory] = useState(null);
 
   // Filter Produk berdasarkan kategori dan query pencarian
   const filteredProducts = products.filter((p) => {
@@ -560,16 +561,13 @@ export function ProductsPage() {
     });
   };
 
-  const handleDeleteCategory = async (catId) => {
-    if (!catId) return;
-    const cat = categories.find((c) => c.id === catId);
-    const confirmed = window.confirm(
-      `Apakah Anda yakin ingin menghapus kategori "${cat?.name || catId}"? Produk dengan kategori ini tidak akan dihapus.`
-    );
-    if (!confirmed) return;
+  const handleConfirmDeleteCategory = async () => {
+    if (!deletingCategory) return;
+    const catId = deletingCategory.id;
 
     await deleteCategoryApi(catId);
     setCategories((prev) => prev.filter((c) => c.id !== catId));
+    setDeletingCategory(null);
   };
 
   // Ekspor Log Mutasi Stok ke Excel Berwarna (.xls)
@@ -642,7 +640,7 @@ export function ProductsPage() {
       />
 
       {/* Header Halaman */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-700">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Katalog Produk & Stok</h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
@@ -663,27 +661,31 @@ export function ProductsPage() {
         </div>
       </div>
 
-      {/* Tab Navigasi Sub-Modul */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700 w-fit">
+      {/* Tab Navigasi Sub-Modul (Sejajar Rapi di Semua Ukuran Layar) */}
+      <div className="flex items-center gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700 overflow-x-auto max-w-full">
         <button
           type="button"
           onClick={() => setActiveTab('products')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === 'products'
-              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
+          className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+            activeTab === 'products'
+              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
         >
-          <Package className="w-4 h-4 text-blue-600" />
+          <Package className="w-4 h-4 text-blue-600 shrink-0" />
           <span>Katalog Produk ({products.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('movements')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === 'movements'
-              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
+          className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+            activeTab === 'movements'
+              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
         >
-          <History className="w-4 h-4 text-emerald-600" />
+          <History className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>Riwayat Pergerakan Stok ({movements.length})</span>
         </button>
 
@@ -691,13 +693,14 @@ export function ProductsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('categories')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === 'categories'
-                ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
-              }`}
+            className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+              activeTab === 'categories'
+                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
           >
-            <Tag className="w-4 h-4 text-purple-600" />
-            <span>Kategori ({categories.length - 1})</span>
+            <Tag className="w-4 h-4 text-purple-600 shrink-0" />
+            <span>Kategori ({categories.filter((c) => c.id !== 'all').length})</span>
           </button>
         )}
       </div>
@@ -707,14 +710,14 @@ export function ProductsPage() {
         <div className="space-y-5">
           {/* Kartu Ringkasan Stok */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Card className="p-3.5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <Card className="p-3.5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 Total Produk
               </div>
               <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">{products.length} SKU</div>
             </Card>
 
-            <Card className="p-3.5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <Card className="p-3.5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 Stok Aman
               </div>
@@ -723,7 +726,7 @@ export function ProductsPage() {
               </div>
             </Card>
 
-            <Card className="p-3.5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <Card className="p-3.5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 Stok Menipis
               </div>
@@ -732,7 +735,7 @@ export function ProductsPage() {
               </div>
             </Card>
 
-            <Card className="p-3.5 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <Card className="p-3.5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 Stok Habis
               </div>
@@ -786,7 +789,7 @@ export function ProductsPage() {
               const status = getStockStatus(p.stock, p.minStock);
 
               return (
-                <Card key={p.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-2xs rounded-2xl"
+                <Card key={p.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-slate-300 dark:hover:border-slate-600 transition-colors bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 shadow-2xs rounded-2xl"
                 >
                   {/* Bagian Kiri: Thumbnail & Metadata Produk */}
                   <div className="flex items-center gap-3.5 min-w-0">
@@ -806,7 +809,7 @@ export function ProductsPage() {
                           {status.label}
                         </Badge>
                       </div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white dark:text-white mt-1 truncate">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-1 truncate">
                         {p.name}
                       </h3>
                       <div className="text-xs text-slate-500 mt-0.5">
@@ -897,7 +900,7 @@ export function ProductsPage() {
             {movements.map((log) => (
               <div
                 key={log.id}
-                className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
               >
                 <div className="flex items-center gap-3">
                   <div
@@ -916,7 +919,7 @@ export function ProductsPage() {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900">{log.productName}</span>
+                      <span className="font-bold text-slate-900 dark:text-white">{log.productName}</span>
                       <Badge
                         variant={
                           log.type === 'IN'
@@ -959,55 +962,67 @@ export function ProductsPage() {
       {/* KONTEN TAB 3: KELOLA KATEGORI */}
       {activeTab === 'categories' && isOwner && (
         <div className="space-y-4 max-w-2xl">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-700">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Kategori Frozen Food</h2>
-              <p className="text-xs text-slate-500">Kelola kelompok menu makanan beku di etalase dan POS</p>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Kategori Frozen Food</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Kelola kelompok menu makanan beku di etalase dan POS</p>
             </div>
             <Button
               size="sm"
               onClick={() => setIsAddCategoryOpen(true)}
               icon={<Plus className="w-4 h-4" />}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-xs"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-xs self-start sm:self-auto shrink-0 shadow-xs"
             >
               Tambah Kategori
             </Button>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {categories
               .filter((c) => c.id !== 'all')
-              .map((cat, idx) => (
-                <div
-                  key={cat.id}
-                  className="p-3.5 rounded-2xl bg-white border border-slate-200/90 flex items-center justify-between text-xs"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 font-bold flex items-center justify-center text-xs">
-                      {idx + 1}
-                    </span>
-                    <div>
-                      <div className="font-bold text-slate-900">{cat.name}</div>
-                      <div className="text-slate-400 text-[11px] font-mono">slug: {cat.id}</div>
+              .map((cat, idx) => {
+                const count = products.filter(
+                  (p) =>
+                    p.category === cat.id ||
+                    p.categoryId === cat.id ||
+                    p.categoryName?.toLowerCase() === cat.name?.toLowerCase()
+                ).length;
+
+                return (
+                  <div
+                    key={cat.id}
+                    className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 shadow-2xs flex items-center justify-between gap-3 text-xs transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center text-xs shrink-0 border border-slate-200/60 dark:border-slate-700">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 dark:text-white text-sm truncate">{cat.name}</div>
+                        <div className="text-slate-400 dark:text-slate-500 text-[11px] truncate">
+                          Varian Menu Makanan Beku UMKM
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 whitespace-nowrap shadow-2xs">
+                        {count} Produk
+                      </span>
+                      {isOwner && (
+                        <button
+                          type="button"
+                          onClick={() => setDeletingCategory(cat)}
+                          className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:border-rose-200 dark:hover:border-rose-900 flex items-center justify-center transition-colors shrink-0"
+                          title="Hapus Kategori"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="neutral">
-                      {products.filter((p) => p.category === cat.id || p.categoryId === cat.id).length} Produk
-                    </Badge>
-                    {isOwner && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCategory(cat.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
-                        title="Hapus Kategori"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
           </div>
         </div>
       )}
@@ -1434,6 +1449,41 @@ export function ProductsPage() {
                 className="bg-rose-600 hover:bg-rose-700 text-white font-semibold"
               >
                 Ya, Hapus Produk
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ========================================================= */}
+      {/* MODAL 4B: KONFIRMASI HAPUS KATEGORI (CARD UI MODERN)      */}
+      {/* ========================================================= */}
+      <Modal
+        isOpen={Boolean(deletingCategory)}
+        onClose={() => setDeletingCategory(null)}
+        title="Hapus Kategori Frozen Food"
+      >
+        {deletingCategory && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Apakah Anda yakin ingin menghapus kategori ini?</p>
+                <p className="mt-1 text-rose-800 dark:text-rose-300">
+                  Kategori <span className="font-semibold underline">"{deletingCategory.name}"</span> akan dihapus dari daftar. Produk yang masuk ke kategori ini tidak akan dihapus dari sistem toko.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+              <Button variant="secondary" onClick={() => setDeletingCategory(null)} className="rounded-xl text-xs">
+                Batal
+              </Button>
+              <Button
+                onClick={handleConfirmDeleteCategory}
+                className="bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl text-xs"
+              >
+                Ya, Hapus Kategori
               </Button>
             </div>
           </div>
