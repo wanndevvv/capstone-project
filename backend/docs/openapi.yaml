@@ -364,6 +364,106 @@ paths:
         '401':
           description: Token tidak valid atau tidak disertakan
 
+  /categories/{id}:
+    get:
+      summary: Ambil detail kategori berdasarkan ID
+      tags:
+        - Kategori
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID kategori produk (UUID)
+      responses:
+        '200':
+          description: Detail kategori ditemukan
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  id: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
+                  name: "Nugget & Sosis"
+                  _count:
+                    products: 8
+        '404':
+          description: Kategori tidak ditemukan
+
+    put:
+      summary: Perbarui nama kategori produk
+      tags:
+        - Kategori
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID kategori produk (UUID)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  example: "Nugget & Sosis Pilihan"
+      responses:
+        '200':
+          description: Kategori berhasil diperbarui
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Kategori berhasil diperbarui"
+                data:
+                  id: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
+                  name: "Nugget & Sosis Pilihan"
+        '400':
+          description: Nama kategori wajib diisi atau sudah ada
+        '401':
+          description: Token tidak valid atau tidak disertakan
+        '404':
+          description: Kategori tidak ditemukan
+
+    delete:
+      summary: Hapus kategori produk
+      description: Menghapus kategori produk. Produk yang terhubung ke kategori ini akan diubah kategorinya menjadi null/tanpa kategori secara aman tanpa menghapus produknya.
+      tags:
+        - Kategori
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID kategori produk (UUID)
+      responses:
+        '200':
+          description: Kategori berhasil dihapus
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Kategori berhasil dihapus"
+        '401':
+          description: Token tidak valid atau tidak disertakan
+        '404':
+          description: Kategori tidak ditemukan
+
   /transactions:
     post:
       summary: Simpan transaksi penjualan kasir (POS)
@@ -584,8 +684,10 @@ paths:
 
   /transactions/{id}/void:
     post:
-      summary: Batalkan transaksi (Void) oleh Owner
-      description: Membatalkan transaksi yang keliru/retur. Status transaksi diubah menjadi VOID dan seluruh stok item dikembalikan ke database secara atomik.
+      summary: Batalkan transaksi (Void) oleh Owner - Pengganti Hapus Transaksi
+      description: |
+        Membatalkan transaksi yang keliru/retur. Status transaksi diubah menjadi VOID dan seluruh stok item dikembalikan ke database secara atomik.
+        Catatan Arsitektur: Transaksi POS/kasir tidak menyediakan endpoint DELETE atau PUT fisik demi menjaga audit trail & integritas buku kasir. Pembatalan/penghapusan transaksi wajib dilakukan melalui endpoint VOID ini.
       tags:
         - Transaksi
       security:
@@ -811,7 +913,10 @@ paths:
 
   /users/{id}:
     patch:
-      summary: Ubah data atau status aktif pegawai (Khusus Owner)
+      summary: Ubah data atau status aktif pegawai / Soft Delete (Khusus Owner)
+      description: |
+        Memperbarui nama, hak akses (role), atau status aktif pegawai.
+        Catatan Penghapusan Akun: Backend menggunakan Soft Delete via 'isActive: false' agar integritas histori transaksi penjualan kasir dan log audit tidak rusak karena relasi database.
       tags:
         - Manajemen Pegawai
       security:
