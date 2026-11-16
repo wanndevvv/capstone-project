@@ -10,6 +10,7 @@ import {
   saveReceiptSettings,
 } from '../../utils/receiptSettings';
 import { ReceiptModal } from './ReceiptModal';
+import { apiClient } from '../../services/api';
 import {
   Store,
   Printer,
@@ -67,7 +68,6 @@ export function SettingsModal({ isOpen, onClose }) {
     confirmPassword: '',
   });
 
-
   // State Ubah Sandi Kasir Sendiri
   const [cashierPasswordForm, setCashierPasswordForm] = useState({
     name: activeUser?.name || 'Ahmad Hidayat',
@@ -76,10 +76,13 @@ export function SettingsModal({ isOpen, onClose }) {
     confirmPassword: '',
   });
 
+  // State status proses ganti kata sandi
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+
   // State Pengaturan Kasir & Struk Thermal
   const [cashierSettings, setCashierSettings] = useState(getReceiptSettings);
   const [isTestPrintOpen, setIsTestPrintOpen] = useState(false);
-  const [formError, setFormError] = useState('');
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
 
   // Perbarui preferensi saat modal dibuka
@@ -87,6 +90,7 @@ export function SettingsModal({ isOpen, onClose }) {
     if (!isOpen) return;
     const timer = setTimeout(() => {
       setCashierSettings(getReceiptSettings());
+      setPasswordError('');
     }, 0);
     return () => clearTimeout(timer);
   }, [isOpen]);
@@ -118,6 +122,7 @@ export function SettingsModal({ isOpen, onClose }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       setActiveTab(isOwner ? 'store' : 'cashierProfile');
+      setPasswordError('');
     }, 0);
     return () => clearTimeout(timer);
   }, [isOwner, isOpen]);
@@ -125,7 +130,8 @@ export function SettingsModal({ isOpen, onClose }) {
   // Tampilkan notifikasi simpan berhasil
   const triggerSuccess = (msg) => {
     setSaveSuccess(msg);
-    setTimeout(() => setSaveSuccess(''), 3000);
+    setPasswordError('');
+    setTimeout(() => setSaveSuccess(''), 3500);
   };
 
   // Handler Simpan Pengaturan Toko (Owner)
@@ -135,43 +141,99 @@ export function SettingsModal({ isOpen, onClose }) {
     triggerSuccess('Pengaturan profil toko berhasil diperbarui!');
   };
 
-  // Handler Simpan Sandi Owner
-  const handleSaveOwnerPassword = (e) => {
+  // Handler Simpan Sandi Owner (Terhubung ke REST API Backend & Database PostgreSQL)
+  const handleSaveOwnerPassword = async (e) => {
     e.preventDefault();
-    setFormError('');
+    setPasswordError('');
+
     if (ownerPasswordForm.newPassword !== ownerPasswordForm.confirmPassword) {
-      setFormError('Konfirmasi kata sandi baru tidak cocok!');
+      setPasswordError('Konfirmasi kata sandi baru tidak cocok!');
       return;
     }
-    triggerSuccess('Kata sandi Owner berhasil diperbarui!');
-    setOwnerPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+
+    if (ownerPasswordForm.newPassword.trim().length < 4) {
+      setPasswordError('Kata sandi baru minimal 4 karakter!');
+      return;
+    }
+
+    setPasswordLoading(true);
+
+    try {
+      const res = await apiClient.put('/auth/change-password', {
+        currentPassword: ownerPasswordForm.currentPassword,
+        newPassword: ownerPasswordForm.newPassword.trim(),
+      });
+
+      if (res.data?.success) {
+        triggerSuccess('Kata sandi Owner berhasil diperbarui di database!');
+        setOwnerPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      } else {
+        setPasswordError(res.data?.error?.message || 'Gagal memperbarui kata sandi Owner');
+      }
+    } catch (err) {
+      const backendMsg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        err.message ||
+        'Gagal memperbarui kata sandi Owner di database';
+      setPasswordError(backendMsg);
+    } finally {
+      setPasswordLoading(false);
+    }
   };
 
   // Handler Simpan Profil / Sandi Kasir Sendiri
-  const handleSaveCashierProfile = (e) => {
+  const handleSaveCashierProfile = async (e) => {
     e.preventDefault();
-    setFormError('');
+    setPasswordError('');
+
     if (cashierPasswordForm.newPassword) {
       if (cashierPasswordForm.newPassword !== cashierPasswordForm.confirmPassword) {
-        setFormError('Konfirmasi kata sandi baru tidak cocok!');
+        setPasswordError('Konfirmasi kata sandi baru tidak cocok!');
+        return;
+      }
+      if (cashierPasswordForm.newPassword.trim().length < 4) {
+        setPasswordError('Kata sandi baru minimal 4 karakter!');
         return;
       }
     }
 
-    if (activeUser?.id && updateStaff) {
-      updateStaff(activeUser.id, {
-        name: cashierPasswordForm.name,
-        ...(cashierPasswordForm.newPassword ? { password: cashierPasswordForm.newPassword } : {}),
-      });
-    }
+    setPasswordLoading(true);
 
-    triggerSuccess('Profil dan kata sandi kasir berhasil diperbarui!');
-    setCashierPasswordForm((prev) => ({
-      ...prev,
-      currentPassword: '',
-      newPassword: '',
-      confirmPassword: '',
-    }));
+    try {
+      // 1. Jika ada kata sandi baru dan kasir mengisi kata sandi saat ini, ubah via /auth/change-password
+      if (cashierPasswordForm.newPassword && cashierPasswordForm.currentPassword) {
+        await apiClient.put('/auth/change-password', {
+          currentPassword: cashierPasswordForm.currentPassword,
+          newPassword: cashierPasswordForm.newPassword.trim(),
+        });
+      }
+
+      // 2. Perbarui profil kasir melalui fungsi updateStaff konteks
+      if (activeUser?.id && updateStaff) {
+        await updateStaff(activeUser.id, {
+          name: cashierPasswordForm.name,
+          ...(cashierPasswordForm.newPassword ? { password: cashierPasswordForm.newPassword.trim() } : {}),
+        });
+      }
+
+      triggerSuccess('Profil dan kata sandi kasir berhasil diperbarui!');
+      setCashierPasswordForm((prev) => ({
+        ...prev,
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      }));
+    } catch (err) {
+      const backendMsg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        err.message ||
+        'Gagal memperbarui profil kasir';
+      setPasswordError(backendMsg);
+    } finally {
+      setPasswordLoading(false);
+    }
   };
 
   // Handler Reset Data Penyimpanan Lokal Frontend
@@ -340,15 +402,15 @@ export function SettingsModal({ isOpen, onClose }) {
         {/* ========================================================= */}
         {isOwner && activeTab === 'security' && (
           <form onSubmit={handleSaveOwnerPassword} className="space-y-3.5 text-xs">
-            {formError && (
+            {passwordError && (
               <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2 animate-in fade-in">
                 <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                <span className="font-semibold">{formError}</span>
+                <span className="font-semibold">{passwordError}</span>
               </div>
             )}
 
-            <div className="p-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-800 text-[11px] flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
+            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/60 text-blue-800 dark:text-blue-300 text-[11px] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
               <span>Akun Pemilik Utama memiliki wewenang penuh atas laporan dan akun staf.</span>
             </div>
 
@@ -364,7 +426,7 @@ export function SettingsModal({ isOpen, onClose }) {
             <Input
               label="Kata Sandi Baru"
               type="password"
-              placeholder="Minimal 6 karakter"
+              placeholder="Minimal 4 karakter"
               value={ownerPasswordForm.newPassword}
               onChange={(e) => setOwnerPasswordForm({ ...ownerPasswordForm, newPassword: e.target.value })}
               required
@@ -380,10 +442,12 @@ export function SettingsModal({ isOpen, onClose }) {
             />
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <Button variant="secondary" type="button" onClick={onClose}>
+              <Button variant="secondary" type="button" onClick={onClose} disabled={passwordLoading}>
                 Batal
               </Button>
-              <Button type="submit">Ubah Sandi Owner</Button>
+              <Button type="submit" disabled={passwordLoading}>
+                {passwordLoading ? 'Menyimpan...' : 'Ubah Sandi Owner'}
+              </Button>
             </div>
           </form>
         )}
@@ -436,10 +500,10 @@ export function SettingsModal({ isOpen, onClose }) {
         {/* ========================================================= */}
         {!isOwner && activeTab === 'cashierProfile' && (
           <form onSubmit={handleSaveCashierProfile} className="space-y-3.5 text-xs">
-            {formError && (
+            {passwordError && (
               <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2 animate-in fade-in">
                 <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                <span className="font-semibold">{formError}</span>
+                <span className="font-semibold">{passwordError}</span>
               </div>
             )}
 
@@ -451,7 +515,7 @@ export function SettingsModal({ isOpen, onClose }) {
             />
 
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
-              <div>Username Login: <strong className="text-slate-900">{activeUser?.username || 'kasir'}</strong></div>
+              <div>Username Login: <strong className="text-slate-900 dark:text-slate-100">{activeUser?.username || 'kasir'}</strong></div>
               <div>Peran Sistem: <Badge variant="secondary">Kasir Operasional</Badge></div>
             </div>
 
@@ -459,6 +523,14 @@ export function SettingsModal({ isOpen, onClose }) {
               <span className="block font-bold text-slate-900 dark:text-white mb-2">Ubah Kata Sandi Pribadi (Opsional)</span>
 
               <div className="space-y-3">
+                <Input
+                  label="Kata Sandi Saat Ini (Lama)"
+                  type="password"
+                  placeholder="Ketik kata sandi saat ini"
+                  value={cashierPasswordForm.currentPassword}
+                  onChange={(e) => setCashierPasswordForm({ ...cashierPasswordForm, currentPassword: e.target.value })}
+                />
+
                 <Input
                   label="Kata Sandi Baru"
                   type="password"
@@ -481,10 +553,12 @@ export function SettingsModal({ isOpen, onClose }) {
             </div>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <Button variant="secondary" type="button" onClick={onClose}>
+              <Button variant="secondary" type="button" onClick={onClose} disabled={passwordLoading}>
                 Batal
               </Button>
-              <Button type="submit">Simpan Profil Kasir</Button>
+              <Button type="submit" disabled={passwordLoading}>
+                {passwordLoading ? 'Menyimpan...' : 'Simpan Profil Kasir'}
+              </Button>
             </div>
           </form>
         )}
