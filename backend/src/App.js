@@ -10,6 +10,9 @@ const errorHandler = require("./middlewares/ErrorHandling");
 const authRoutes = require("./routes/authRoute");
 const productRoutes = require("./routes/productRoute");
 const categoryRoutes = require("./routes/categoryRoute");
+const transactionRoutes = require("./routes/transactionRoute");
+const userRoutes = require("./routes/userRoute");
+const reportRoutes = require("./routes/reportRoute");
 
 const app = express();
 
@@ -37,6 +40,9 @@ app.get("/", (req, res) => {
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/products", productRoutes);
 app.use("/api/v1/categories", categoryRoutes);
+app.use("/api/v1/transactions", transactionRoutes);
+app.use("/api/v1/users", userRoutes);
+app.use("/api/v1/reports", reportRoutes);
 
 // Error Handling Middleware
 app.use(errorHandler);
