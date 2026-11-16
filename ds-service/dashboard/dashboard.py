@@ -16,27 +16,21 @@ st.set_page_config(
 )
 
 # -----------------------------------------------------------------------------
-# 1. PENANGANAN PATH DATASET & ARTEFAK MODEL DINAMIS
+# 1. PENANGANAN PATH DATASET & ARTEFAK MODEL DINAMIS (FOLDER TERPISAH)
 # -----------------------------------------------------------------------------
-BASE_DIR = Path(__file__).resolve().parent
+CURRENT_DIR = Path(__file__).resolve().parent  # ds-service/dashboard
+SERVICE_DIR = CURRENT_DIR.parent  # ds-service
 
-POSSIBLE_CSV_FILES = [
-    BASE_DIR / "main_data.csv",
-    BASE_DIR / "main_data (1).csv",
-    BASE_DIR / "dataset_penjualan_frozen_food_azizah_updated.csv",
-    BASE_DIR.parent / "dashboard" / "main_data.csv",
+POSSIBLE_DATA_FILES = [
+    SERVICE_DIR / "data" / "main_data.csv",
+    SERVICE_DIR / "data" / "dataset_penjualan_frozen_food_azizah_updated.xlsx",
+    CURRENT_DIR / "main_data.csv",
+    CURRENT_DIR / "dataset_penjualan_frozen_food_azizah_updated.xlsx",
 ]
 
-DATA_PATH = next((p for p in POSSIBLE_CSV_FILES if p.exists()), None)
-
-if DATA_PATH is None:
-    st.error("❌ **FileNotFoundError**: File dataset `main_data.csv` tidak ditemukan pada direktori:")
-    st.code(str(BASE_DIR))
-    st.info("💡 **Solusi**: Pastikan file `main_data.csv` tersimpan satu folder dengan `dashboard.py`.")
-    st.stop()
-
-MODEL_PATH = BASE_DIR / "rf_demand_model.joblib"
-METADATA_PATH = BASE_DIR / "model_metadata.json"
+DATA_PATH = next((p for p in POSSIBLE_DATA_FILES if p.exists()), None)
+MODEL_PATH = SERVICE_DIR / "models" / "rf_demand_model.joblib"
+METADATA_PATH = SERVICE_DIR / "models" / "model_metadata.json"
 
 # -----------------------------------------------------------------------------
 # 2. PEMUATAN DATA DENGAN CACHING
