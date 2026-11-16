@@ -1,0 +1,52 @@
+{
+  "source_file": "dataset_penjualan_frozen_food_azizah.csv",
+  "rows": 2208,
+  "columns": 13,
+  "date_start": "2026-05-01",
+  "date_end": "2026-10-31",
+  "unique_dates": 184,
+  "unique_products": 12,
+  "unique_categories": 8,
+  "null_cells_after_type_conversion": 0,
+  "invalid_date_rows": 0,
+  "duplicate_rows": 0,
+  "duplicate_product_day_pairs": 0,
+  "missing_product_day_pairs_in_full_grid": 0,
+  "negative_sales_rows": 0,
+  "negative_opening_stock_rows": 0,
+  "negative_price_rows": 0,
+  "revenue_calculation_mismatch_rows": 0,
+  "day_name_mismatch_rows": 0,
+  "weekend_flag_mismatch_rows": 0,
+  "units_sold_greater_than_stock_available_before_sale_rows": 40,
+  "products_with_inconsistent_name_or_category": 0,
+  "products_with_price_changes": 0,
+  "data_status_values": [
+    "SINTETIS_BUKAN_DATA_TRANSAKSI_ASLI"
+  ],
+  "all_rows_marked_synthetic": true,
+  "zero_sales_rows": 34,
+  "validation_notes": [
+    "Rows are not dropped or silently corrected by this pipeline.",
+    "stock_available_before_sale is not treated as current stock.",
+    "Synthetic records are for development/testing, not actual store performance."
+  ],
+  "total_units_sold": 11917,
+  "total_revenue_idr": 307377000,
+  "mean_daily_total_units": 64.7663043478261,
+  "total_daily_revenue_mean_idr": 1670527.1739130435,
+  "recommendation_inputs_available": false,
+  "forecast_evaluation_folds": 4,
+  "forecast_horizon_days": 7,
+  "forecast_origin_date": "2026-10-31",
+  "forecast_period_start_after_data_end": "2026-11-01",
+  "forecast_period_end_after_data_end": "2026-11-07",
+  "forecast_currency_or_unit": "units",
+  "forecast_freshness_warning": "The dataset ends on 2026-10-31. The generated 7-day horizon is 2026-11-01 to 2026-11-07, which is not a current forecast as of 2026-11-11.",
+  "forecast_models": [
+    "weekly_seasonal_naive",
+    "moving_average_7d",
+    "ets_additive_weekly"
+  ],
+  "forecast_selection_rule": "Best candidate by rolling MAE only if lower than weekly seasonal-naive baseline; otherwise baseline retained."
+}

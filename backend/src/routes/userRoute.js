@@ -7,51 +7,44 @@ const {
   deleteUser,
   resetPassword,
 } = require('../controllers/userController');
-const { authenticate } = require('../middlewares/auth');
+const validate = require('../middlewares/validation');
+const { authenticate, authorize } = require('../middlewares/auth');
+const {
+  createUserSchema,
+  updateUserSchema,
+  resetPasswordSchema,
+} = require('../validations/userValidations');
 
 /**
- * Route Manajemen Pengguna & Kasir (Owner).
- * Menerima request dengan autentikasi fleksibel.
+ * Seluruh endpoint manajemen pegawai diproteksi:
+ * 1. Harus Login (Bearer JWT)
+ * 2. Khusus Role OWNER
  */
-router.get('/', (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authenticate(req, res, next);
-  }
-  next();
-}, getAllUsers);
+router.use(authenticate, authorize('OWNER'));
 
-router.post('/', (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authenticate(req, res, next);
-  }
-  next();
-}, createUser);
+/**
+ * 1. Ambil daftar seluruh pengguna / pegawai
+ */
+router.get('/', getAllUsers);
 
-router.patch('/:id', (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authenticate(req, res, next);
-  }
-  next();
-}, updateUser);
+/**
+ * 2. Tambah pegawai baru
+ */
+router.post('/', validate(createUserSchema), createUser);
 
-router.post('/:id/reset-password', (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authenticate(req, res, next);
-  }
-  next();
-}, resetPassword);
+/**
+ * 3. Ubah data atau status aktif pegawai
+ */
+router.patch('/:id', validate(updateUserSchema), updateUser);
 
-router.delete('/:id', (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authenticate(req, res, next);
-  }
-  next();
-}, deleteUser);
+/**
+ * 4. Reset kata sandi pegawai
+ */
+router.post('/:id/reset-password', validate(resetPasswordSchema), resetPassword);
+
+/**
+ * 5. Hapus akun pegawai
+ */
+router.delete('/:id', deleteUser);
 
 module.exports = router;
-

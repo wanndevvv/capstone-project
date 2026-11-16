@@ -1,0 +1,13 @@
+product_id,product_name,current_stock,lead_time_days,safety_stock
+P001,Sosis Ayam,,,
+P002,Sosis Sapi,,,
+P003,Nugget Ayam 500g,,,
+P004,Nugget Crispy 500g,,,
+P005,Kentang Goreng 1kg,,,
+P006,Dimsum Ayam  dimsum,,,
+P007,Cireng Isi,,,
+P008,Otak-otak Ikan,,,
+P009,tempura,,,
+P010,Bakso Sapi 500g,,,
+P011,Kebab Mini,,,
+P012,Chicken Wings 500g,,,

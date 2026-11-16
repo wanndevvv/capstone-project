@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router();
-const jwt = require('jsonwebtoken');
 const {
   createTransaction,
   getAllTransactions,
@@ -8,31 +7,45 @@ const {
   voidTransaction,
   deleteTransaction,
 } = require('../controllers/transactionController');
-
-// Middleware untuk menyertakan user jika token valid tanpa memblokir request
-const optionalAuth = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    try {
-      const token = authHeader.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret_key_default');
-      req.user = decoded;
-    } catch {
-      // Lanjutkan tanpa user jika token tidak valid
-    }
-  }
-  next();
-};
+const validate = require('../middlewares/validation');
+const { authenticate, authorize } = require('../middlewares/auth');
+const {
+  createTransactionSchema,
+  voidTransactionSchema,
+} = require('../validations/transactionValidations');
 
 /**
- * Endpoint Transaksi Penjualan Kasir POS:
- * Mendukung pencatatan transaksi baik dengan token kasir maupun saat mode kasir offline/lokal.
+ * Seluruh endpoint transaksi memerlukan autentikasi login (Bearer JWT)
  */
-router.post('/', optionalAuth, createTransaction);
-router.get('/', optionalAuth, getAllTransactions);
-router.get('/:id', optionalAuth, getTransactionById);
-router.post('/:id/void', optionalAuth, voidTransaction);
-router.delete('/:id', optionalAuth, deleteTransaction);
+router.use(authenticate);
+
+/**
+ * 1. Simpan Transaksi Penjualan Kasir (POS)
+ * Bisa diakses oleh STAFF maupun OWNER yang sedang bertugas
+ */
+router.post('/', validate(createTransactionSchema), createTransaction);
+
+/**
+ * 2. Ambil Daftar Riwayat Transaksi
+ * STAFF hanya melihat miliknya sendiri, OWNER melihat semua
+ */
+router.get('/', getAllTransactions);
+
+/**
+ * 3. Ambil Detail Satu Transaksi
+ */
+router.get('/:id', getTransactionById);
+
+/**
+ * 4. Batalkan (Void) Transaksi
+ * KHUSUS OWNER
+ */
+router.post('/:id/void', authorize('OWNER'), validate(voidTransactionSchema), voidTransaction);
+
+/**
+ * 5. Hapus Transaksi (Koreksi Data)
+ * KHUSUS OWNER
+ */
+router.delete('/:id', authorize('OWNER'), deleteTransaction);
 
 module.exports = router;
-

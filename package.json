@@ -1,0 +1,12 @@
+{
+  "name": "capstone-project-root",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root workspace runner for backend and frontend",
+  "scripts": {
+    "dev": "npm run setup && npx -y concurrently -k -n \"BACKEND,FRONTEND\" -c \"cyan,magenta\" \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "setup": "node -e \"const fs=require('fs'),cp=require('child_process');if(!fs.existsSync('backend/.env')&&fs.existsSync('backend/.env.example'))fs.copyFileSync('backend/.env.example','backend/.env');if(!fs.existsSync('backend/node_modules'))cp.execSync('npm install --prefix backend',{stdio:'inherit'});if(!fs.existsSync('backend/node_modules/.prisma/client'))cp.execSync('npx prisma generate',{cwd:'backend',stdio:'inherit'});if(!fs.existsSync('frontend/node_modules'))cp.execSync('npm install --prefix frontend',{stdio:'inherit'});\"",
+    "install:all": "npm install --prefix backend && npm install --prefix frontend",
+    "prisma:generate": "cd backend && npx prisma generate"
+  }
+}

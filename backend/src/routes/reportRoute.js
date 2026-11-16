@@ -1,30 +1,26 @@
 const express = require('express');
 const router = express.Router();
 const {
-  getReportsSummary,
+  getReportSummary,
   getTopProducts,
 } = require('../controllers/reportController');
-const { authenticate } = require('../middlewares/auth');
+const { authenticate, authorize } = require('../middlewares/auth');
 
 /**
- * Route Laporan Penjualan & Bisnis (Khusus Owner).
- * Mendukung request autentikasi fleksibel (dengan token JWT jika login).
+ * Seluruh endpoint laporan diproteksi:
+ * 1. Harus Login (Bearer JWT)
+ * 2. Khusus Role OWNER
  */
-router.get('/summary', (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authenticate(req, res, next);
-  }
-  next();
-}, getReportsSummary);
+router.use(authenticate, authorize('OWNER'));
 
-router.get('/top-products', (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authenticate(req, res, next);
-  }
-  next();
-}, getTopProducts);
+/**
+ * 1. Ringkasan Pendapatan dan Transaksi (Laporan Omset)
+ */
+router.get('/summary', getReportSummary);
+
+/**
+ * 2. Daftar Produk Terlaris
+ */
+router.get('/top-products', getTopProducts);
 
 module.exports = router;
-

@@ -1,0 +1,42 @@
+{
+  "model_name": "RandomForestRegressor",
+  "target_column": "units_sold",
+  "feature_columns": [
+    "stock_available_before_sale",
+    "unit_price_idr",
+    "is_weekend",
+    "is_payday_period",
+    "promo_flag",
+    "month",
+    "day",
+    "day_of_week_num",
+    "category_Dimsum",
+    "category_Frozen Snack",
+    "category_Nugget",
+    "category_Olahan Ayam",
+    "category_Olahan Daging",
+    "category_Olahan Ikan",
+    "category_Sosis",
+    "product_id_P002",
+    "product_id_P003",
+    "product_id_P004",
+    "product_id_P005",
+    "product_id_P006",
+    "product_id_P007",
+    "product_id_P008",
+    "product_id_P009",
+    "product_id_P010",
+    "product_id_P011",
+    "product_id_P012",
+    "lag_1_units",
+    "lag_7_units",
+    "rolling_mean_7d",
+    "stock_to_demand_ratio"
+  ],
+  "n_features": 30,
+  "metrics": {
+    "MAE": 1.89,
+    "RMSE": 2.42,
+    "R2": 0.308
+  }
+}

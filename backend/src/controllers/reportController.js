@@ -2,21 +2,25 @@ const prisma = require('../config/db');
 
 /**
  * Controller Laporan Pendapatan & Bisnis Toko Frozen Food Azizah.
- * Menyediakan agregasi data penjualan, omset per metode pembayaran,
- * dan daftar produk terlaris sesuai spesifikasi OpenAPI (/api/v1/reports).
+ * Menyediakan ringkasan omset per metode pembayaran dan daftar produk terlaris.
  */
 
 /**
- * Mengambil ringkasan omset dan transaksi kasir (Laporan Omset).
- * Sesuai openapi.yaml: GET /api/v1/reports/summary
+ * 1. Ringkasan Pendapatan dan Transaksi (Laporan Omset)
+ * GET /api/v1/reports/summary
+ * Akses: Khusus OWNER
  */
-const getReportsSummary = async (req, res, next) => {
+const getReportSummary = async (req, res, next) => {
   try {
     const { startDate, endDate, cashierId } = req.query;
 
     const where = {
       status: 'COMPLETED',
     };
+
+    if (cashierId) {
+      where.cashierId = cashierId;
+    }
 
     if (startDate || endDate) {
       where.createdAt = {};
@@ -26,10 +30,6 @@ const getReportsSummary = async (req, res, next) => {
       if (endDate) {
         where.createdAt.lte = new Date(`${endDate}T23:59:59.999Z`);
       }
-    }
-
-    if (cashierId) {
-      where.cashierId = cashierId;
     }
 
     const transactions = await prisma.transaction.findMany({
@@ -50,10 +50,10 @@ const getReportsSummary = async (req, res, next) => {
       QRIS: 0,
     };
 
-    for (const trx of transactions) {
-      const amount = Number(trx.totalAmount) || 0;
+    for (const tx of transactions) {
+      const amount = Number(tx.totalAmount) || 0;
       totalRevenue += amount;
-      const method = String(trx.paymentMethod || 'CASH').toUpperCase();
+      const method = String(tx.paymentMethod || 'CASH').toUpperCase();
       if (byPaymentMethod[method] !== undefined) {
         byPaymentMethod[method] += amount;
       } else {
@@ -83,32 +83,34 @@ const getReportsSummary = async (req, res, next) => {
 };
 
 /**
- * Mengambil daftar produk terlaris berdasarkan kuantitas terjual.
- * Sesuai openapi.yaml: GET /api/v1/reports/top-products
+ * 2. Daftar Produk Terlaris
+ * GET /api/v1/reports/top-products
+ * Akses: Khusus OWNER
  */
 const getTopProducts = async (req, res, next) => {
   try {
     const { startDate, endDate, limit = 5 } = req.query;
-    const takeCount = Math.max(1, Math.min(50, Number(limit) || 5));
+    const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 5));
 
-    const where = {
-      transaction: {
-        status: 'COMPLETED',
-      },
+    const transactionWhere = {
+      status: 'COMPLETED',
     };
 
     if (startDate || endDate) {
-      where.transaction.createdAt = {};
+      transactionWhere.createdAt = {};
       if (startDate) {
-        where.transaction.createdAt.gte = new Date(`${startDate}T00:00:00.000Z`);
+        transactionWhere.createdAt.gte = new Date(`${startDate}T00:00:00.000Z`);
       }
       if (endDate) {
-        where.transaction.createdAt.lte = new Date(`${endDate}T23:59:59.999Z`);
+        transactionWhere.createdAt.lte = new Date(`${endDate}T23:59:59.999Z`);
       }
     }
 
+    // Ambil item dari transaksi COMPLETED dalam rentang waktu
     const items = await prisma.transactionItem.findMany({
-      where,
+      where: {
+        transaction: transactionWhere,
+      },
       select: {
         productId: true,
         productName: true,
@@ -117,27 +119,35 @@ const getTopProducts = async (req, res, next) => {
       },
     });
 
-    const productMap = new Map();
+    const aggregated = new Map();
 
     for (const item of items) {
       const key = item.productId || item.productName;
-      if (!productMap.has(key)) {
-        productMap.set(key, {
+      const existing = aggregated.get(key);
+      const qty = Number(item.quantity) || 0;
+      const subtotal = Number(item.subtotal) || 0;
+
+      if (existing) {
+        existing.unitsSold += qty;
+        existing.totalRevenue += subtotal;
+      } else {
+        aggregated.set(key, {
           productId: item.productId,
           productName: item.productName,
-          unitsSold: 0,
-          totalRevenue: 0,
+          unitsSold: qty,
+          totalRevenue: subtotal,
         });
       }
-
-      const existing = productMap.get(key);
-      existing.unitsSold += Number(item.quantity) || 0;
-      existing.totalRevenue += Number(item.subtotal) || 0;
     }
 
-    const sortedProducts = Array.from(productMap.values())
-      .sort((a, b) => b.unitsSold - a.unitsSold)
-      .slice(0, takeCount);
+    const sortedProducts = Array.from(aggregated.values())
+      .sort((a, b) => {
+        if (b.unitsSold !== a.unitsSold) {
+          return b.unitsSold - a.unitsSold;
+        }
+        return b.totalRevenue - a.totalRevenue;
+      })
+      .slice(0, limitNum);
 
     return res.status(200).json({
       success: true,
@@ -149,7 +159,7 @@ const getTopProducts = async (req, res, next) => {
 };
 
 module.exports = {
-  getReportsSummary,
+  getReportSummary,
+  getReportsSummary: getReportSummary,
   getTopProducts,
 };
-

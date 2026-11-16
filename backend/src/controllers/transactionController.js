@@ -4,7 +4,7 @@ const prisma = require('../config/db');
  * Controller Transaksi Penjualan Kasir (POS) Frozen Food Azizah.
  * Mengelola proses checkout transaksi, pencatatan item transaksi snapshot,
  * pemotongan stok otomatis secara atomik via Prisma $transaction,
- * serta pembatalan transaksi (void).
+ * pembatalan transaksi (void), serta penghapusan transaksi.
  */
 
 /**
@@ -16,27 +16,53 @@ function isUuid(str) {
 }
 
 /**
- * Simpan transaksi kasir baru ke database secara atomik.
+ * Helper untuk men-generate Invoice Number otomatis
+ * Format: INV-YYYYMMDD-XXXX (contoh: INV-20261114-0001)
+ */
+async function generateInvoiceNo(tx) {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const dateStr = `${year}${month}${day}`;
+  const prefix = `INV-${dateStr}-`;
+
+  const client = tx || prisma;
+  const lastTx = await client.transaction.findFirst({
+    where: {
+      invoiceNo: {
+        startsWith: prefix,
+      },
+    },
+    orderBy: {
+      invoiceNo: 'desc',
+    },
+    select: {
+      invoiceNo: true,
+    },
+  });
+
+  let nextSequence = 1;
+  if (lastTx && lastTx.invoiceNo) {
+    const parts = lastTx.invoiceNo.split('-');
+    const lastNum = parseInt(parts[parts.length - 1], 10);
+    if (!isNaN(lastNum)) {
+      nextSequence = lastNum + 1;
+    }
+  }
+
+  return `${prefix}${String(nextSequence).padStart(4, '0')}`;
+}
+
+/**
+ * 1. Simpan Transaksi Penjualan Kasir (POS)
+ * POST /api/v1/transactions
  */
 const createTransaction = async (req, res, next) => {
   try {
-    const {
-      invoiceNo,
-      paymentMethod = 'CASH',
-      amountPaid = 0,
-      changeAmount = 0,
-      note,
-      items = [],
-    } = req.body;
+    const { items, paymentMethod = 'CASH', amountPaid = 0, changeAmount = 0, note, invoiceNo } = req.body;
 
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'Daftar item belanja tidak boleh kosong' },
-      });
-    }
-
-    // Tentukan ID kasir yang bertugas (dari JWT atau fallback kasir/owner pertama di DB)
+    // Tentukan ID kasir dari token JWT, atau fallback kasir/owner pertama di DB
     let cashierId = req.user?.id;
     if (!cashierId || !isUuid(cashierId)) {
       const defaultUser = await prisma.user.findFirst({
@@ -49,39 +75,56 @@ const createTransaction = async (req, res, next) => {
     if (!cashierId) {
       return res.status(400).json({
         success: false,
-        error: { message: 'Petugas kasir tidak ditemukan di sistem' },
+        error: { code: 'USER_NOT_FOUND', message: 'Petugas kasir tidak ditemukan di sistem' },
       });
     }
 
     // Normalisasi metode pembayaran
-    let mappedMethod = 'CASH';
-    const rawMethod = String(paymentMethod).toUpperCase();
-    if (['CASH', 'TUNAI'].includes(rawMethod)) mappedMethod = 'CASH';
-    else if (['QRIS'].includes(rawMethod)) mappedMethod = 'QRIS';
-    else if (['TRANSFER', 'BANK'].includes(rawMethod)) mappedMethod = 'TRANSFER';
+    let mappedPayment = 'CASH';
+    const rawPayment = String(paymentMethod).toUpperCase();
+    if (['CASH', 'TUNAI'].includes(rawPayment)) mappedPayment = 'CASH';
+    else if (['QRIS'].includes(rawPayment)) mappedPayment = 'QRIS';
+    else if (['TRANSFER', 'BANK'].includes(rawPayment)) mappedPayment = 'TRANSFER';
 
-    // Buat nomor invoice unik jika tidak disediakan
-    const finalInvoiceNo =
-      invoiceNo && String(invoiceNo).trim()
-        ? String(invoiceNo).trim()
-        : `INV-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Date.now().toString().slice(-4)}`;
-
-    // Eksekusi transaksi atomik di database
+    // Jalankan seluruh proses checkout secara atomik
     const result = await prisma.$transaction(async (tx) => {
+      let finalInvoiceNo = invoiceNo && invoiceNo.trim() ? invoiceNo.trim() : null;
+      if (!finalInvoiceNo) {
+        finalInvoiceNo = await generateInvoiceNo(tx);
+      } else {
+        const existing = await tx.transaction.findUnique({
+          where: { invoiceNo: finalInvoiceNo },
+        });
+        if (existing) {
+          const err = new Error(`Invoice dengan nomor '${finalInvoiceNo}' sudah ada`);
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+
+      // Ambil seluruh produk yang dibeli
+      const productIds = items
+        .map((i) => i.productId || i.id)
+        .filter((id) => isUuid(id));
+
+      const products = await tx.product.findMany({
+        where: {
+          id: { in: productIds },
+        },
+      });
+
+      const productMap = new Map();
+      products.forEach((p) => productMap.set(p.id, p));
+
       let totalAmountCalc = 0;
-      const preparedItems = [];
+      const transactionItemsData = [];
+      const stockUpdates = [];
 
       for (const item of items) {
-        let product = null;
+        const targetId = item.productId || item.id;
+        let product = productMap.get(targetId);
 
-        // Cari produk berdasarkan ID (UUID)
-        if (item.productId && isUuid(item.productId)) {
-          product = await tx.product.findUnique({ where: { id: item.productId } });
-        } else if (item.id && isUuid(item.id)) {
-          product = await tx.product.findUnique({ where: { id: item.id } });
-        }
-
-        // Jika tidak ketemu berdasarkan ID, cari berdasarkan nama produk
+        // Jika ID belum cocok, cari berdasarkan nama jika ada
         if (!product && (item.productName || item.name)) {
           const searchName = (item.productName || item.name).trim();
           product = await tx.product.findFirst({
@@ -89,85 +132,99 @@ const createTransaction = async (req, res, next) => {
           });
         }
 
-        const qty = Math.max(1, Number(item.quantity || item.qty || 1));
-        const unitPrice = product ? product.price : Math.max(0, Number(item.unitPrice || item.price || 0));
-        const subtotal = unitPrice * qty;
+        if (!product) {
+          const err = new Error(`Produk '${item.productName || item.name || targetId}' tidak ditemukan di katalog`);
+          err.statusCode = 400;
+          throw err;
+        }
+
+        if (!product.isActive) {
+          const err = new Error(`Produk '${product.name}' sedang nonaktif`);
+          err.statusCode = 400;
+          throw err;
+        }
+
+        const quantity = Math.max(1, Number(item.quantity || item.qty || 1));
+        if (product.stock < quantity) {
+          const err = new Error(
+            `Stok produk '${product.name}' tidak mencukupi (tersedia: ${product.stock}, diminta: ${quantity})`
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+
+        const unitPrice = product.price;
+        const subtotal = unitPrice * quantity;
         totalAmountCalc += subtotal;
 
-        // Potong stok produk di database dan catat mutasi stok
-        if (product) {
-          const stockBefore = product.stock;
-          const stockAfter = Math.max(0, stockBefore - qty);
+        transactionItemsData.push({
+          productId: product.id,
+          productName: product.name,
+          unitPrice,
+          quantity,
+          subtotal,
+        });
 
-          await tx.product.update({
-            where: { id: product.id },
-            data: { stock: stockAfter },
-          });
-
-          await tx.stockMovement.create({
-            data: {
-              productId: product.id,
-              type: 'SALE',
-              quantityChange: -qty,
-              stockBefore,
-              stockAfter,
-              referenceId: null,
-              note: `Penjualan Kasir (${finalInvoiceNo})`,
-              createdBy: cashierId,
-            },
-          });
-
-          preparedItems.push({
-            productId: product.id,
-            productName: product.name,
-            unitPrice,
-            quantity: qty,
-            subtotal,
-          });
-        } else {
-          // Fallback jika item tidak terikat ke katalog produk
-          const fallbackProduct = await tx.product.findFirst();
-          if (fallbackProduct) {
-            preparedItems.push({
-              productId: fallbackProduct.id,
-              productName: item.productName || item.name || 'Produk Frozen Food',
-              unitPrice,
-              quantity: qty,
-              subtotal,
-            });
-          }
-        }
+        stockUpdates.push({
+          product,
+          quantity,
+          stockBefore: product.stock,
+          stockAfter: product.stock - quantity,
+        });
       }
 
-      // Buat entitas transaksi utama di database
-      const createdTx = await tx.transaction.create({
+      const finalAmountPaid = Number(amountPaid) || totalAmountCalc;
+      const finalChangeAmount = Number(changeAmount) || Math.max(0, finalAmountPaid - totalAmountCalc);
+
+      const newTransaction = await tx.transaction.create({
         data: {
           invoiceNo: finalInvoiceNo,
           cashierId,
           totalAmount: totalAmountCalc,
-          amountPaid: Number(amountPaid) || totalAmountCalc,
-          changeAmount: Number(changeAmount) || Math.max(0, (Number(amountPaid) || totalAmountCalc) - totalAmountCalc),
-          paymentMethod: mappedMethod,
+          amountPaid: finalAmountPaid,
+          changeAmount: finalChangeAmount,
+          paymentMethod: mappedPayment,
           status: 'COMPLETED',
-          note: note || 'Penjualan Kasir POS',
+          note: note || null,
           items: {
-            create: preparedItems,
+            create: transactionItemsData,
           },
         },
         include: {
-          items: true,
           cashier: {
             select: { id: true, name: true, username: true, role: true },
           },
+          items: true,
         },
       });
 
-      return createdTx;
+      // Update stok produk dan catat riwayat pergerakan stok
+      for (const update of stockUpdates) {
+        await tx.product.update({
+          where: { id: update.product.id },
+          data: { stock: update.stockAfter },
+        });
+
+        await tx.stockMovement.create({
+          data: {
+            productId: update.product.id,
+            type: 'SALE',
+            quantityChange: -update.quantity,
+            stockBefore: update.stockBefore,
+            stockAfter: update.stockAfter,
+            referenceId: newTransaction.id,
+            note: `Penjualan kasir (${finalInvoiceNo})`,
+            createdBy: cashierId,
+          },
+        });
+      }
+
+      return newTransaction;
     });
 
     return res.status(201).json({
       success: true,
-      message: 'Transaksi berhasil diproses dan disimpan ke database',
+      message: 'Transaksi berhasil diproses',
       data: result,
     });
   } catch (error) {
@@ -176,12 +233,22 @@ const createTransaction = async (req, res, next) => {
 };
 
 /**
- * Mengambil daftar riwayat transaksi dari database.
+ * 2. Ambil Daftar Riwayat Transaksi
+ * GET /api/v1/transactions
  */
 const getAllTransactions = async (req, res, next) => {
   try {
     const { startDate, endDate, status, paymentMethod, cashierId } = req.query;
+    const user = req.user;
+
     const where = {};
+
+    // Kontrol Akses: Jika STAFF, batasi hanya melihat transaksi miliknya
+    if (user?.role === 'STAFF') {
+      where.cashierId = user.id;
+    } else if (cashierId) {
+      where.cashierId = cashierId;
+    }
 
     if (status) {
       where.status = status;
@@ -189,10 +256,6 @@ const getAllTransactions = async (req, res, next) => {
 
     if (paymentMethod) {
       where.paymentMethod = paymentMethod;
-    }
-
-    if (cashierId && isUuid(cashierId)) {
-      where.cashierId = cashierId;
     }
 
     if (startDate || endDate) {
@@ -208,10 +271,10 @@ const getAllTransactions = async (req, res, next) => {
     const transactions = await prisma.transaction.findMany({
       where,
       include: {
-        items: true,
         cashier: {
           select: { id: true, name: true, username: true, role: true },
         },
+        items: true,
       },
       orderBy: {
         createdAt: 'desc',
@@ -228,28 +291,46 @@ const getAllTransactions = async (req, res, next) => {
 };
 
 /**
- * Mengambil detail transaksi berdasarkan ID.
+ * 3. Ambil Detail Satu Transaksi
+ * GET /api/v1/transactions/:id
  */
 const getTransactionById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const user = req.user;
+    const trimmedId = String(id || '').trim();
+
+    const orConditions = [{ invoiceNo: trimmedId }];
+    if (isUuid(trimmedId)) {
+      orConditions.push({ id: trimmedId });
+    }
 
     const transaction = await prisma.transaction.findFirst({
       where: {
-        OR: [{ id: isUuid(id) ? id : undefined }, { invoiceNo: id }].filter(Boolean),
+        OR: orConditions,
       },
       include: {
-        items: true,
         cashier: {
           select: { id: true, name: true, username: true, role: true },
         },
+        voider: {
+          select: { id: true, name: true, username: true, role: true },
+        },
+        items: true,
       },
     });
 
     if (!transaction) {
       return res.status(404).json({
         success: false,
-        error: { message: 'Transaksi tidak ditemukan' },
+        error: { code: 'NOT_FOUND', message: 'Transaksi tidak ditemukan' },
+      });
+    }
+
+    if (user?.role === 'STAFF' && transaction.cashierId !== user.id) {
+      return res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: 'Anda tidak memiliki hak akses untuk transaksi ini' },
       });
     }
 
@@ -263,81 +344,124 @@ const getTransactionById = async (req, res, next) => {
 };
 
 /**
- * Membatalkan transaksi (Void) oleh Owner dan mengembalikan stok produk ke database.
+ * 4. Batalkan (Void) Transaksi oleh Owner
+ * POST /api/v1/transactions/:id/void
  */
 const voidTransaction = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { reason } = req.body;
+    const { reason } = req.body || {};
+    const ownerId = req.user?.id;
+    const trimmedId = String(id || '').trim();
+
+    const orConditions = [{ invoiceNo: trimmedId }];
+    if (isUuid(trimmedId)) {
+      orConditions.push({ id: trimmedId });
+    }
 
     const existingTx = await prisma.transaction.findFirst({
       where: {
-        OR: [{ id: isUuid(id) ? id : undefined }, { invoiceNo: id }].filter(Boolean),
+        OR: orConditions,
       },
-      include: { items: true },
+      include: {
+        items: true,
+      },
     });
 
     if (!existingTx) {
       return res.status(404).json({
         success: false,
-        error: { message: 'Transaksi tidak ditemukan' },
+        error: { code: 'NOT_FOUND', message: 'Transaksi tidak ditemukan' },
       });
     }
 
     if (existingTx.status === 'VOID') {
       return res.status(400).json({
         success: false,
-        error: { message: 'Transaksi sudah dibatalkan sebelumnya' },
+        error: { code: 'ALREADY_VOID', message: 'Transaksi ini sudah berstatus VOID sebelumnya' },
       });
     }
 
-    // Kembalikan stok produk via Prisma transaction
-    const voidedResult = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
+      const now = new Date();
+
+      const updatedTx = await tx.transaction.update({
+        where: { id: existingTx.id },
+        data: {
+          status: 'VOID',
+          voidedAt: now,
+          voidedBy: ownerId || null,
+          note: reason
+            ? existingTx.note
+              ? `${existingTx.note} | Void Reason: ${reason}`
+              : `Void Reason: ${reason}`
+            : existingTx.note,
+        },
+      });
+
+      // Kembalikan stok produk dan catat movement VOID_RETURN
       for (const item of existingTx.items) {
         if (item.productId) {
-          const prod = await tx.product.findUnique({ where: { id: item.productId } });
-          if (prod) {
-            const stockBefore = prod.stock;
-            const stockAfter = stockBefore + item.quantity;
+          const product = await tx.product.findUnique({
+            where: { id: item.productId },
+          });
+
+          if (product) {
+            const stockBefore = product.stock;
+            const stockAfter = product.stock + item.quantity;
 
             await tx.product.update({
-              where: { id: prod.id },
+              where: { id: product.id },
               data: { stock: stockAfter },
             });
 
             await tx.stockMovement.create({
               data: {
-                productId: prod.id,
+                productId: product.id,
                 type: 'VOID_RETURN',
                 quantityChange: item.quantity,
                 stockBefore,
                 stockAfter,
-                note: `Pengembalian Retur Void (${existingTx.invoiceNo}): ${reason || 'Pembatalan transaksi'}`,
-                createdBy: req.user?.id || existingTx.cashierId,
+                referenceId: existingTx.id,
+                note: `Pembatalan transaksi (${existingTx.invoiceNo})${reason ? ': ' + reason : ''}`,
+                createdBy: ownerId || existingTx.cashierId,
               },
             });
           }
         }
       }
 
-      const updated = await tx.transaction.update({
-        where: { id: existingTx.id },
-        data: {
-          status: 'VOID',
-          voidedAt: new Date(),
-          voidedBy: req.user?.id || null,
-          note: reason ? `${existingTx.note || ''} [VOID: ${reason}]`.trim() : existingTx.note,
-        },
-        include: { items: true },
-      });
+      // Catat ke audit_logs jika owner terautentikasi
+      if (ownerId) {
+        await tx.auditLog.create({
+          data: {
+            userId: ownerId,
+            action: 'TRANSACTION_VOID',
+            entity: 'transactions',
+            entityId: existingTx.id,
+            detail: {
+              invoiceNo: existingTx.invoiceNo,
+              reason: reason || 'Void oleh Owner',
+              itemsCount: existingTx.items.length,
+              totalAmount: existingTx.totalAmount,
+            },
+          },
+        });
+      }
 
-      return updated;
+      return updatedTx;
     });
 
     return res.status(200).json({
       success: true,
-      message: `Transaksi ${existingTx.invoiceNo} berhasil dibatalkan dan stok dikembalikan`,
-      data: voidedResult,
+      message: `Transaksi ${result.invoiceNo} berhasil dibatalkan`,
+      data: {
+        id: result.id,
+        invoiceNo: result.invoiceNo,
+        status: result.status,
+        voidedAt: result.voidedAt,
+        voidedBy: result.voidedBy,
+      },
     });
   } catch (error) {
     next(error);
@@ -345,9 +469,10 @@ const voidTransaction = async (req, res, next) => {
 };
 
 /**
- * Menghapus data transaksi (khusus koreksi data Owner).
+ * 5. Menghapus data transaksi (khusus koreksi data Owner).
  * Menghapus relasi item transaksi, mengembalikan stok jika transaksi sebelumnya COMPLETED,
  * dan menghapus record transaksi secara atomik di database PostgreSQL.
+ * DELETE /api/v1/transactions/:id
  */
 const deleteTransaction = async (req, res, next) => {
   try {
@@ -371,7 +496,7 @@ const deleteTransaction = async (req, res, next) => {
     if (!existingTx) {
       return res.status(404).json({
         success: false,
-        error: { message: 'Transaksi tidak ditemukan' },
+        error: { code: 'NOT_FOUND', message: 'Transaksi tidak ditemukan' },
       });
     }
 
@@ -395,6 +520,7 @@ const deleteTransaction = async (req, res, next) => {
                   quantityChange: item.quantity,
                   stockBefore,
                   stockAfter,
+                  referenceId: null,
                   note: `Pengembalian stok dari penghapusan transaksi (${existingTx.invoiceNo})`,
                   createdBy: req.user?.id || existingTx.cashierId,
                 },
@@ -404,7 +530,7 @@ const deleteTransaction = async (req, res, next) => {
         }
       }
 
-      // 2. Hapus detail item transaksi terlebih dahulu untuk menjaga integritas relasi
+      // 2. Hapus detail item transaksi terlebih dahulu
       await tx.transactionItem.deleteMany({
         where: { transactionId: existingTx.id },
       });
@@ -431,4 +557,3 @@ module.exports = {
   voidTransaction,
   deleteTransaction,
 };
-
