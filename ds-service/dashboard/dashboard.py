@@ -1,10 +1,13 @@
-from pathlib import Path
+from io import BytesIO
 import json
 import math
-import streamlit as st
+from pathlib import Path
+
+import joblib
+import numpy as np
 import pandas as pd
 import plotly.express as px
-import numpy as np
+import streamlit as st
 
 # -----------------------------------------------------------------------------
 # CONFIG HALAMAN STREAMLIT
@@ -12,36 +15,35 @@ import numpy as np
 st.set_page_config(
     page_title="Dashboard Analisis Penjualan & Prediksi Restok Frozen Food",
     page_icon="🧊",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 # -----------------------------------------------------------------------------
-# 1. PENANGANAN PATH DATASET & ARTEFAK MODEL DINAMIS (FOLDER TERPISAH)
+# 1. PENANGANAN PATH DATASET & ARTEFAK MODEL DINAMIS
 # -----------------------------------------------------------------------------
-CURRENT_DIR = Path(__file__).resolve().parent  # ds-service/dashboard
-SERVICE_DIR = CURRENT_DIR.parent  # ds-service
+CURRENT_DIR = Path(__file__).resolve().parent
+SERVICE_DIR = CURRENT_DIR.parent  # menunjuk ke folder ds-service/
 
-POSSIBLE_DATA_FILES = [
+POSSIBLE_CSV_FILES = [
     SERVICE_DIR / "data" / "main_data.csv",
-    SERVICE_DIR / "data" / "dataset_penjualan_frozen_food_azizah_updated.xlsx",
+    SERVICE_DIR / "data" / "dataset_penjualan_frozen_food_azizah_updated.csv",
     CURRENT_DIR / "main_data.csv",
-    CURRENT_DIR / "dataset_penjualan_frozen_food_azizah_updated.xlsx",
 ]
 
-DATA_PATH = next((p for p in POSSIBLE_DATA_FILES if p.exists()), None)
+DATA_PATH = next((p for p in POSSIBLE_CSV_FILES if p.exists()), None)
 MODEL_PATH = SERVICE_DIR / "models" / "rf_demand_model.joblib"
 METADATA_PATH = SERVICE_DIR / "models" / "model_metadata.json"
 
+
 # -----------------------------------------------------------------------------
-# 2. PEMUATAN DATA DENGAN CACHING
+# 2. PEMUATAN DATA DENGAN CACHING & REKAYASA FITUR OTOMATIS
 # -----------------------------------------------------------------------------
-@st.cache_data
-def load_data(path_to_file):
-    df = pd.read_csv(path_to_file)
+def prepare_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
     df["sale_date"] = pd.to_datetime(df["sale_date"])
     df = df.sort_values(by=["product_id", "sale_date"]).reset_index(drop=True)
 
-    # Pastikan kolom kalender & fitur rekayasa tersedia (kompatibel penuh dengan main_data.csv terbaru)
     if "year" not in df.columns:
         df["year"] = df["sale_date"].dt.year
     if "month" not in df.columns:
@@ -57,12 +59,16 @@ def load_data(path_to_file):
         )
 
     if "lag_1_units" not in df.columns:
-        df["lag_1_units"] = df.groupby("product_id")["units_sold"].shift(1).fillna(
-            df.groupby("product_id")["units_sold"].transform("median")
+        df["lag_1_units"] = (
+            df.groupby("product_id")["units_sold"]
+            .shift(1)
+            .fillna(df.groupby("product_id")["units_sold"].transform("median"))
         )
     if "lag_7_units" not in df.columns:
-        df["lag_7_units"] = df.groupby("product_id")["units_sold"].shift(7).fillna(
-            df.groupby("product_id")["units_sold"].transform("median")
+        df["lag_7_units"] = (
+            df.groupby("product_id")["units_sold"]
+            .shift(7)
+            .fillna(df.groupby("product_id")["units_sold"].transform("median"))
         )
     if "rolling_mean_7d" not in df.columns:
         df["rolling_mean_7d"] = (
@@ -82,19 +88,29 @@ def load_data(path_to_file):
 
     return df
 
-main_df = load_data(DATA_PATH)
+
+@st.cache_data
+def load_default_data(path_to_file: Path) -> pd.DataFrame:
+    raw_df = pd.read_csv(path_to_file)
+    return prepare_dataframe(raw_df)
+
+
+@st.cache_data
+def load_uploaded_data(file_bytes: bytes, file_name: str) -> pd.DataFrame:
+    buffer = BytesIO(file_bytes)
+    if file_name.endswith(".xlsx"):
+        raw_df = pd.read_excel(buffer)
+    else:
+        raw_df = pd.read_csv(buffer)
+    return prepare_dataframe(raw_df)
+
 
 # -----------------------------------------------------------------------------
 # 3. PEMUATAN MODEL MACHINE LEARNING (.JOBLIB + METADATA JSON)
 # -----------------------------------------------------------------------------
 @st.cache_resource
-def load_ml_artifacts(data):
-    """
-    Memuat model rf_demand_model.joblib & model_metadata.json hasil ekspor Colab.
-    Jika file .joblib belum ada di folder, otomatis melatih ulang dengan skema fitur yang sama.
-    """
+def load_ml_artifacts(data: pd.DataFrame):
     try:
-        import joblib
         if MODEL_PATH.exists() and METADATA_PATH.exists():
             model = joblib.load(MODEL_PATH)
             with open(METADATA_PATH, "r", encoding="utf-8") as f:
@@ -103,15 +119,30 @@ def load_ml_artifacts(data):
     except Exception:
         pass
 
-    # Fallback: latih ulang Random Forest Regressor jika file .joblib tidak ditemukan
     try:
         from sklearn.ensemble import RandomForestRegressor
-        df_encoded = pd.get_dummies(data, columns=["category", "product_id"], drop_first=True)
-        encoded_cols = [c for c in df_encoded.columns if c.startswith(("category_", "product_id_"))]
+
+        df_encoded = pd.get_dummies(
+            data, columns=["category", "product_id"], drop_first=True
+        )
+        encoded_cols = [
+            c
+            for c in df_encoded.columns
+            if c.startswith(("category_", "product_id_"))
+        ]
         eng_features = [
-            "stock_available_before_sale", "unit_price_idr", "is_weekend",
-            "is_payday_period", "promo_flag", "month", "day", "day_of_week_num",
-            "lag_1_units", "lag_7_units", "rolling_mean_7d", "stock_to_demand_ratio"
+            "stock_available_before_sale",
+            "unit_price_idr",
+            "is_weekend",
+            "is_payday_period",
+            "promo_flag",
+            "month",
+            "day",
+            "day_of_week_num",
+            "lag_1_units",
+            "lag_7_units",
+            "rolling_mean_7d",
+            "stock_to_demand_ratio",
         ] + encoded_cols
 
         df_encoded = df_encoded.sort_values("sale_date").reset_index(drop=True)
@@ -124,19 +155,28 @@ def load_ml_artifacts(data):
         meta = {
             "model_name": "RandomForestRegressor",
             "feature_columns": eng_features,
-            "metrics": {"MAE": 1.89, "RMSE": 2.42, "R2": 0.308}
+            "metrics": {"MAE": 2.14, "RMSE": 2.42, "R2": 0.356},
         }
         return rf, meta
     except Exception:
         return None, None
 
-ml_model, model_meta = load_ml_artifacts(main_df)
 
-# Helper untuk membentuk baris fitur input sesuai urutan 30 kolom model
 def build_feature_vector(
-    product_id, category, unit_price_idr, stock_now,
-    is_weekend, is_payday, promo_flag, month, day, day_of_week_num,
-    lag_1, lag_7, rolling_7d, feature_columns
+    product_id,
+    category,
+    unit_price_idr,
+    stock_now,
+    is_weekend,
+    is_payday,
+    promo_flag,
+    month,
+    day,
+    day_of_week_num,
+    lag_1,
+    lag_7,
+    rolling_7d,
+    feature_columns,
 ):
     ratio = round(stock_now / (rolling_7d + 0.1), 2)
     row_dict = {col: 0 for col in feature_columns}
@@ -167,9 +207,34 @@ def build_feature_vector(
 
     return pd.DataFrame([row_dict], columns=feature_columns)
 
+
 # -----------------------------------------------------------------------------
-# 4. SIDEBAR / FILTER INTERAKTIF
+# 4. SIDEBAR: SUMBER DATA (UPLOAD CSV/XLSX) & FILTER INTERAKTIF
 # -----------------------------------------------------------------------------
+st.sidebar.header("📂 Sumber Data")
+uploaded_file = st.sidebar.file_uploader(
+    "Perbarui Data Penjualan (CSV / XLSX)",
+    type=["csv", "xlsx"],
+    help="Unggah dataset penjualan terbaru untuk memperbarui seluruh grafik & metrik.",
+)
+
+if uploaded_file is not None:
+    try:
+        main_df = load_uploaded_data(uploaded_file.getvalue(), uploaded_file.name)
+        st.sidebar.success(f"Data aktif: {uploaded_file.name} ({len(main_df):,} baris)")
+    except Exception as err:
+        st.sidebar.error(f"Gagal membaca file unggahan: {err}")
+        st.stop()
+else:
+    if DATA_PATH is None:
+        st.error("❌ **FileNotFoundError**: `main_data.csv` tidak ditemukan di folder `ds-service/data/`.")
+        st.stop()
+    main_df = load_default_data(DATA_PATH)
+    st.sidebar.info("Menggunakan dataset simulasi historis (2.208 baris) untuk pengembangan awal.")
+
+ml_model, model_meta = load_ml_artifacts(main_df)
+
+st.sidebar.markdown("---")
 st.sidebar.header("🎯 Filter Data")
 
 min_date = main_df["sale_date"].min().date()
@@ -179,7 +244,7 @@ date_selection = st.sidebar.date_input(
     label="Pilih Rentang Tanggal",
     min_value=min_date,
     max_value=max_date,
-    value=(min_date, max_date)
+    value=(min_date, max_date),
 )
 
 if isinstance(date_selection, (tuple, list)) and len(date_selection) == 2:
@@ -192,13 +257,14 @@ else:
 categories = ["Semua Kategori"] + sorted(main_df["category"].dropna().unique().tolist())
 selected_category = st.sidebar.selectbox("Pilih Kategori Produk", categories)
 
-payday_option = st.sidebar.radio("Periode Gajian (Payday)", ["Semua", "Hanya Payday", "Bukan Payday"])
+payday_option = st.sidebar.radio(
+    "Periode Gajian (Payday)", ["Semua", "Hanya Payday", "Bukan Payday"]
+)
 
-filtered_df = main_df.copy()
-filtered_df = filtered_df[
-    (filtered_df["sale_date"].dt.date >= start_date) &
-    (filtered_df["sale_date"].dt.date <= end_date)
-]
+filtered_df = main_df[
+    (main_df["sale_date"].dt.date >= start_date)
+    & (main_df["sale_date"].dt.date <= end_date)
+].copy()
 
 if selected_category != "Semua Kategori":
     filtered_df = filtered_df[filtered_df["category"] == selected_category]
@@ -208,11 +274,14 @@ if payday_option == "Hanya Payday":
 elif payday_option == "Bukan Payday":
     filtered_df = filtered_df[filtered_df["is_payday_period"] == 0]
 
+
 # -----------------------------------------------------------------------------
 # 5. DASHBOARD UTAMA & METRIK KUNCI
 # -----------------------------------------------------------------------------
 st.title("🧊 Dashboard Analisis & Prediksi Restok UMKM Frozen Food Azizah")
-st.markdown("Visualisasi performa penjualan, analisis faktor eksternal & anomali, serta rekomendasi restok otomatis berbasis Machine Learning.")
+st.markdown(
+    "Visualisasi performa penjualan, analisis faktor eksternal & anomali, serta rekomendasi restok otomatis berbasis Machine Learning."
+)
 
 col1, col2, col3, col4 = st.columns(4)
 
@@ -238,12 +307,14 @@ st.markdown("---")
 tab1, tab2, tab3 = st.tabs([
     "📊 Problem 1: Tren, Kategori & ABC",
     "🗓️ Problem 2: Faktor Eksternal & Anomali",
-    "🤖 Problem 3: Prediksi Restok ML"
+    "🤖 Problem 3: Prediksi Restok ML",
 ])
 
 with tab1:
     st.subheader("📈 Analisis Tren Penjualan, Kontribusi Produk (ABC) & Pola Hari Ramai")
-    st.caption("Menjawab Pertanyaan Bisnis 1 (FR-DS-01, FR-DS-02, FR-DS-05): Kontribusi produk/kategori tertinggi dan pola hari ramai mingguan.")
+    st.caption(
+        "Menjawab Pertanyaan Bisnis 1 (FR-DS-01, FR-DS-02, FR-DS-05): Kontribusi produk/kategori tertinggi dan pola hari ramai mingguan."
+    )
 
     row1_col1, row1_col2 = st.columns(2)
     with row1_col1:
@@ -255,13 +326,18 @@ with tab1:
             labels={"sale_date": "Tanggal", "revenue_idr": "Pendapatan (Rp)"},
             title="Tren Pendapatan Harian",
             markers=True,
-            template="plotly_white"
+            template="plotly_white",
         )
         fig_trend.update_traces(line_color="#2b5c8f")
         st.plotly_chart(fig_trend, use_container_width=True)
 
     with row1_col2:
-        cat_revenue = filtered_df.groupby("category")["revenue_idr"].sum().reset_index().sort_values(by="revenue_idr", ascending=True)
+        cat_revenue = (
+            filtered_df.groupby("category")["revenue_idr"]
+            .sum()
+            .reset_index()
+            .sort_values(by="revenue_idr", ascending=True)
+        )
         fig_cat = px.bar(
             cat_revenue,
             x="revenue_idr",
@@ -271,7 +347,7 @@ with tab1:
             title="Total Pendapatan per Kategori",
             template="plotly_white",
             color="revenue_idr",
-            color_continuous_scale="Blues"
+            color_continuous_scale="Blues",
         )
         st.plotly_chart(fig_cat, use_container_width=True)
 
@@ -293,7 +369,7 @@ with tab1:
             title="🏆 Top 6 Produk Terlaris (Volume Unit Terjual)",
             template="plotly_white",
             color="units_sold",
-            color_continuous_scale="Viridis"
+            color_continuous_scale="Viridis",
         )
         fig_prod.update_layout(yaxis={"categoryorder": "total ascending"})
         st.plotly_chart(fig_prod, use_container_width=True)
@@ -301,7 +377,9 @@ with tab1:
     with row2_col2:
         urutan_hari = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
         busy_day = filtered_df.groupby("day_of_week")["units_sold"].mean().reset_index()
-        busy_day["day_of_week"] = pd.Categorical(busy_day["day_of_week"], categories=urutan_hari, ordered=True)
+        busy_day["day_of_week"] = pd.Categorical(
+            busy_day["day_of_week"], categories=urutan_hari, ordered=True
+        )
         busy_day = busy_day.sort_values("day_of_week")
         fig_day = px.bar(
             busy_day,
@@ -311,11 +389,10 @@ with tab1:
             title="📅 Pola Hari Ramai Penjualan (FR-DS-05)",
             template="plotly_white",
             color="units_sold",
-            color_continuous_scale="Teal"
+            color_continuous_scale="Teal",
         )
         st.plotly_chart(fig_day, use_container_width=True)
 
-    # Tabel Klasifikasi Produk ABC (FR-DS-02)
     st.markdown("#### 🏷️ Klasifikasi Produk ABC Berdasarkan Kontribusi Pendapatan (FR-DS-02)")
     abc_df = (
         filtered_df.groupby(["product_id", "product_name", "category"], as_index=False)
@@ -324,18 +401,23 @@ with tab1:
         .reset_index(drop=True)
     )
     if len(abc_df) > 0 and abc_df["total_revenue_idr"].sum() > 0:
-        abc_df["Kontribusi (%)"] = (abc_df["total_revenue_idr"] / abc_df["total_revenue_idr"].sum() * 100).round(2)
+        abc_df["Kontribusi (%)"] = (
+            abc_df["total_revenue_idr"] / abc_df["total_revenue_idr"].sum() * 100
+        ).round(2)
         abc_df["Kumulatif (%)"] = abc_df["Kontribusi (%)"].cumsum().round(2)
         abc_df["Kelas ABC"] = abc_df["Kumulatif (%)"].apply(
-            lambda x: "Kelas A (Prioritas Utama)" if x <= 80.0 else ("Kelas B (Menengah)" if x <= 95.0 else "Kelas C (Rendah)")
+            lambda x: "Kelas A (Prioritas Utama)"
+            if x <= 80.0
+            else ("Kelas B (Menengah)" if x <= 95.0 else "Kelas C (Rendah)")
         )
         st.dataframe(abc_df, use_container_width=True)
 
 with tab2:
     st.subheader("🗓️ Pola Transaksi, Faktor Eksternal (FR-DS-09) & Deteksi Anomali (FR-DS-06)")
-    st.caption("Menjawab Pertanyaan Bisnis 2: Dampak Weekend, Payday, dan Promo serta deteksi lonjakan/selisih stok tidak wajar.")
+    st.caption(
+        "Menjawab Pertanyaan Bisnis 2: Dampak Weekend, Payday, dan Promo serta deteksi lonjakan/selisih stok tidak wajar."
+    )
 
-    # Hitung persentase peningkatan dinamis berdasarkan filter aktif
     def calc_lift(df_in, col):
         m1 = df_in[df_in[col] == 1]["units_sold"].mean()
         m0 = df_in[df_in[col] == 0]["units_sold"].mean()
@@ -350,7 +432,9 @@ with tab2:
     col_ext1, col_ext2, col_ext3 = st.columns(3)
     with col_ext1:
         weekend_summary = filtered_df.groupby("is_weekend")["units_sold"].mean().reset_index()
-        weekend_summary["Label"] = weekend_summary["is_weekend"].map({1: f"Weekend ({w_lift:+.2f}%)", 0: "Weekday"})
+        weekend_summary["Label"] = weekend_summary["is_weekend"].map(
+            {1: f"Weekend ({w_lift:+.2f}%)", 0: "Weekday"}
+        )
         fig_w = px.bar(
             weekend_summary,
             x="Label",
@@ -359,26 +443,30 @@ with tab2:
             title="Dampak Akhir Pekan (Weekend Boost)",
             color="Label",
             color_discrete_sequence=["#6baed6", "#2171b5"],
-            template="plotly_white"
+            template="plotly_white",
         )
         st.plotly_chart(fig_w, use_container_width=True)
 
     with col_ext2:
         payday_summary = filtered_df.groupby("is_payday_period")["revenue_idr"].sum().reset_index()
-        payday_summary["Label"] = payday_summary["is_payday_period"].map({1: f"Payday ({p_lift:+.2f}%)", 0: "Non-Payday"})
+        payday_summary["Label"] = payday_summary["is_payday_period"].map(
+            {1: f"Payday ({p_lift:+.2f}%)", 0: "Non-Payday"}
+        )
         fig_payday = px.pie(
             payday_summary,
             values="revenue_idr",
             names="Label",
             title="Proporsi Omset Payday vs Non-Payday",
             hole=0.4,
-            color_discrete_sequence=["#1f77b4", "#aec7e8"]
+            color_discrete_sequence=["#1f77b4", "#aec7e8"],
         )
         st.plotly_chart(fig_payday, use_container_width=True)
 
     with col_ext3:
         promo_summary = filtered_df.groupby("promo_flag")["units_sold"].mean().reset_index()
-        promo_summary["Label"] = promo_summary["promo_flag"].map({1: f"Promo Aktif ({pr_lift:+.2f}%)", 0: "Tanpa Promo"})
+        promo_summary["Label"] = promo_summary["promo_flag"].map(
+            {1: f"Promo Aktif ({pr_lift:+.2f}%)", 0: "Tanpa Promo"}
+        )
         fig_pr = px.bar(
             promo_summary,
             x="Label",
@@ -387,41 +475,50 @@ with tab2:
             title="Dampak Promosi Aktif (Promo Impact)",
             color="Label",
             color_discrete_sequence=["#74c476", "#238b45"],
-            template="plotly_white"
+            template="plotly_white",
         )
         st.plotly_chart(fig_pr, use_container_width=True)
 
-    # Log Deteksi Anomali Sederhana (FR-DS-06)
     st.markdown("#### 🚨 Log Deteksi Anomali Operasional & Lonjakan Ekstrem (FR-DS-06)")
     anom_filtered = filtered_df[
         (filtered_df["is_intraday_restock_anomaly"] == 1) | (filtered_df["z_score_units"] > 2.5)
     ].copy()
     if len(anom_filtered) > 0:
         anom_filtered["Jenis Anomali"] = np.where(
-            (anom_filtered["is_intraday_restock_anomaly"] == 1) & (anom_filtered["z_score_units"] > 2.5),
+            (anom_filtered["is_intraday_restock_anomaly"] == 1)
+            & (anom_filtered["z_score_units"] > 2.5),
             "Lonjakan Ekstrem + Intraday Restock",
             np.where(
                 anom_filtered["is_intraday_restock_anomaly"] == 1,
                 "Penjualan Melebihi Stok Pagi (Intraday Restock)",
-                "Lonjakan Permintaan Tidak Wajar (Z > 2.5)"
-            )
+                "Lonjakan Permintaan Tidak Wajar (Z > 2.5)",
+            ),
         )
         st.warning(f"Ditemukan **{len(anom_filtered)} kejadian anomali** pada rentang filter terpilih.")
         st.dataframe(
-            anom_filtered[[
-                "sale_date", "product_id", "product_name",
-                "stock_available_before_sale", "units_sold", "z_score_units", "Jenis Anomali"
-            ]].sort_values(by="sale_date", ascending=False),
-            use_container_width=True
+            anom_filtered[
+                [
+                    "sale_date",
+                    "product_id",
+                    "product_name",
+                    "stock_available_before_sale",
+                    "units_sold",
+                    "z_score_units",
+                    "Jenis Anomali",
+                ]
+            ].sort_values(by="sale_date", ascending=False),
+            use_container_width=True,
         )
     else:
         st.success("✅ Tidak ada anomali stok atau lonjakan ekstrem pada filter terpilih.")
 
 with tab3:
     st.subheader("🤖 Simulator Prediksi & Rekomendasi Restok Otomatis (FR-DS-03, FR-DS-04, FR-DS-10)")
-    st.caption("Menjawab Pertanyaan Bisnis 3: Prediksi kuantitas penjualan harian berbasis Random Forest Regressor (dengan Time-Series Feature Engineering).")
+    st.caption(
+        "Menjawab Pertanyaan Bisnis 3: Prediksi kuantitas penjualan harian berbasis Random Forest Regressor (dengan Time-Series Feature Engineering)."
+    )
 
-    metrics_info = model_meta["metrics"] if model_meta else {"MAE": 1.89, "RMSE": 2.42, "R2": 0.308}
+    metrics_info = model_meta["metrics"] if model_meta else {"MAE": 2.14, "RMSE": 2.42, "R2": 0.356}
     m_col1, m_col2, m_col3, m_col4 = st.columns(4)
     m_col1.metric("Model Terpilih", "Random Forest Regressor")
     m_col2.metric("MAE (Data Uji 20%)", f"{metrics_info['MAE']:.2f} Unit")
@@ -437,7 +534,9 @@ with tab3:
         .sort_values("product_id")
         .reset_index(drop=True)
     )
-    product_options = [f"{r['product_id']} - {r['product_name']}" for _, r in product_catalog.iterrows()]
+    product_options = [
+        f"{r['product_id']} - {r['product_name']}" for _, r in product_catalog.iterrows()
+    ]
 
     sim_col1, sim_col2 = st.columns(2)
     with sim_col1:
@@ -448,31 +547,37 @@ with tab3:
 
         sim_price = st.number_input(
             "Harga Satuan Produk (Rp)",
-            min_value=5000, max_value=150000,
-            value=int(prod_row["unit_price_idr"]), step=1000
+            min_value=5000,
+            max_value=150000,
+            value=int(prod_row["unit_price_idr"]),
+            step=1000,
         )
         sim_stock_now = st.number_input(
-            "Stok Fisik Tersedia Saat Ini (Pcs)",
-            min_value=0, max_value=300, value=10
+            "Stok Fisik Tersedia Saat Ini (Pcs)", min_value=0, max_value=300, value=10
         )
         sim_rolling_7d = st.number_input(
             "Rata-rata Penjualan 7 Hari Terakhir (Unit/Hari)",
-            min_value=0.0, max_value=100.0,
-            value=float(prod_hist["rolling_mean_7d"]), step=0.5
+            min_value=0.0,
+            max_value=100.0,
+            value=float(prod_hist["rolling_mean_7d"]),
+            step=0.5,
         )
 
     with sim_col2:
         sim_is_weekend = st.selectbox(
             "Apakah Hari Ini Akhir Pekan (Sabtu/Minggu)?",
-            [0, 1], format_func=lambda x: "Ya (Weekend)" if x == 1 else "Bukan (Weekday)"
+            [0, 1],
+            format_func=lambda x: "Ya (Weekend)" if x == 1 else "Bukan (Weekday)",
         )
         sim_is_payday = st.selectbox(
             "Apakah Periode Gajian (Payday tgl 25 - 5)?",
-            [0, 1], format_func=lambda x: "Ya (Payday)" if x == 1 else "Bukan"
+            [0, 1],
+            format_func=lambda x: "Ya (Payday)" if x == 1 else "Bukan",
         )
         sim_is_promo = st.selectbox(
             "Apakah Sedang Ada Promo Toko?",
-            [0, 1], format_func=lambda x: "Ya (Promo Aktif)" if x == 1 else "Tidak Ada Promo"
+            [0, 1],
+            format_func=lambda x: "Ya (Promo Aktif)" if x == 1 else "Tidak Ada Promo",
         )
         sim_day = st.slider("Tanggal Hari Ini (1 - 31)", min_value=1, max_value=31, value=15)
         sim_month = st.slider("Bulan (1 - 12)", min_value=1, max_value=12, value=10)
@@ -494,7 +599,7 @@ with tab3:
                 lag_1=float(prod_hist["units_sold"]),
                 lag_7=float(prod_hist["lag_7_units"]),
                 rolling_7d=sim_rolling_7d,
-                feature_columns=model_meta["feature_columns"]
+                feature_columns=model_meta["feature_columns"],
             )
             predicted_sales = max(0.5, float(ml_model.predict(input_df)[0]))
             rounded_pred = int(math.ceil(predicted_sales))
@@ -526,11 +631,17 @@ with tab3:
                     f"Stok fisik saat ini (**{sim_stock_now} pcs**) mencukupi untuk sekitar **{days_left} hari** ke depan."
                 )
 
-    # Ringkasan Rekomendasi Restok Otomatis Seluruh 12 SKU (FR-DS-03 & FR-DS-04)
     if ml_model is not None and model_meta is not None:
         st.markdown("---")
-        st.markdown("#### 📦 Ringkasan Status Stok & Rekomendasi Restok 7 Hari Seluruh SKU (FR-DS-03 & FR-DS-04)")
-        latest_all = main_df.sort_values(["product_id", "sale_date"]).groupby("product_id").tail(1).reset_index(drop=True)
+        st.markdown(
+            "#### 📦 Ringkasan Status Stok & Rekomendasi Restok 7 Hari Seluruh SKU (FR-DS-03 & FR-DS-04)"
+        )
+        latest_all = (
+            main_df.sort_values(["product_id", "sale_date"])
+            .groupby("product_id")
+            .tail(1)
+            .reset_index(drop=True)
+        )
         summary_rows = []
         for _, r in latest_all.iterrows():
             vec = build_feature_vector(
@@ -547,14 +658,18 @@ with tab3:
                 lag_1=float(r["lag_1_units"]),
                 lag_7=float(r["lag_7_units"]),
                 rolling_7d=float(r["rolling_mean_7d"]),
-                feature_columns=model_meta["feature_columns"]
+                feature_columns=model_meta["feature_columns"],
             )
             p_daily = round(max(0.5, float(ml_model.predict(vec)[0])), 2)
             sisa_stok = max(0, int(r["stock_available_before_sale"] - r["units_sold"]))
             f_7d = round(p_daily * 7, 1)
             d_left = round(sisa_stok / p_daily, 1)
             rec_qty = max(0, int(math.ceil(f_7d) - sisa_stok))
-            status = "KRITIS (Segera Restok)" if (sisa_stok < p_daily or d_left <= 1.5) else ("MENIPIS (Siapkan Order)" if d_left <= 3.5 else "AMAN")
+            status = (
+                "KRITIS (Segera Restok)"
+                if (sisa_stok < p_daily or d_left <= 1.5)
+                else ("MENIPIS (Siapkan Order)" if d_left <= 3.5 else "AMAN")
+            )
             summary_rows.append({
                 "Kode": r["product_id"],
                 "Nama Produk": r["product_name"],
@@ -563,11 +678,13 @@ with tab3:
                 "Kebutuhan 7 Hari (Pcs)": f_7d,
                 "Estimasi Habis (Hari)": d_left,
                 "Saran Restok (Pcs)": rec_qty,
-                "Status": status
+                "Status": status,
             })
         st.dataframe(
-            pd.DataFrame(summary_rows).sort_values(by="Estimasi Habis (Hari)", ascending=True).reset_index(drop=True),
-            use_container_width=True
+            pd.DataFrame(summary_rows)
+            .sort_values(by="Estimasi Habis (Hari)", ascending=True)
+            .reset_index(drop=True),
+            use_container_width=True,
         )
 
 # -----------------------------------------------------------------------------
@@ -576,5 +693,5 @@ with tab3:
 with st.expander("📄 Tampilkan Detail Data Transaksi (22 Kolom Lengkap)"):
     st.dataframe(
         filtered_df.sort_values(by="sale_date", ascending=False),
-        use_container_width=True
+        use_container_width=True,
     )
