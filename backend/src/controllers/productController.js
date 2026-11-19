@@ -301,6 +301,85 @@ const deleteProduct = async (req, res, next) => {
   }
 };
 
+/**
+ * Atur / Mutasi stok langsung per produk (Mendukung modal Atur Stok frontend)
+ * POST /api/v1/products/:id/stock
+ */
+const updateProductStock = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.id;
+    const { type = 'RESTOCK', quantityChange = 0, note } = req.body;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const product = await tx.product.findUnique({ where: { id } });
+      if (!product) {
+        const err = new Error('Produk tidak ditemukan');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const numChange = Number(quantityChange) || 0;
+      const stockBefore = product.stock;
+      const stockAfter = Math.max(0, stockBefore + numChange);
+      const movementType = type === 'RESTOCK' ? 'RESTOCK' : 'ADJUSTMENT';
+
+      await tx.product.update({
+        where: { id },
+        data: { stock: stockAfter },
+      });
+
+      const movement = await tx.stockMovement.create({
+        data: {
+          productId: id,
+          type: movementType,
+          quantityChange: numChange,
+          stockBefore,
+          stockAfter,
+          note: note && note.trim() ? note.trim() : (movementType === 'RESTOCK' ? 'Restok Masuk' : 'Penyesuaian Stok'),
+          createdBy: userId,
+        },
+      });
+
+      if (movementType === 'ADJUSTMENT') {
+        await tx.auditLog.create({
+          data: {
+            userId,
+            action: 'STOCK_ADJUSTMENT',
+            entity: 'products',
+            entityId: id,
+            detail: {
+              productName: product.name,
+              stockBefore,
+              stockAfter,
+              quantityChange: numChange,
+              note: note ? note.trim() : null,
+              movementId: movement.id,
+            },
+          },
+        });
+      }
+
+      return {
+        productId: product.id,
+        productName: product.name,
+        stockBefore,
+        stockAfter,
+        quantityChange: numChange,
+        movementId: movement.id,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Stok produk berhasil diperbarui',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getAllProducts,
   getProducts: getAllProducts,
@@ -308,4 +387,5 @@ module.exports = {
   createProduct,
   updateProduct,
   deleteProduct,
+  updateProductStock,
 };

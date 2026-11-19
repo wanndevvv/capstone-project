@@ -289,19 +289,27 @@ const getTransactionById = async (req, res, next) => {
 };
 
 /**
- * 4. Batalkan (Void) Transaksi oleh Owner
- * POST /api/v1/transactions/:id/void
+ * 4. Batalkan (Void) / Hapus Transaksi (Safe Void)
+ * POST /api/v1/transactions/:id/void & DELETE /api/v1/transactions/:id
+ * Menjalankan mekanisme pembatalan aman agar tidak terjadi anomali data stok dan keuangan:
+ * 1. Mengubah status transaksi menjadi VOID
+ * 2. Mengembalikan kuantitas stok produk ke database
+ * 3. Mencatat mutasi VOID_RETURN di buku besar stok (stock_movements)
+ * 4. Mencatat jejak audit di tabel audit_logs
  */
 const voidTransaction = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { reason } = req.body || {};
-    const ownerId = req.user.id;
+    const userId = req.user.id;
+
+    // Helper cek format UUID
+    const isUuid = (str) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(str);
 
     const result = await prisma.$transaction(async (tx) => {
-      // Ambil data transaksi beserta item
-      const transaction = await tx.transaction.findUnique({
-        where: { id },
+      // Ambil data transaksi beserta item (dukung pencarian via UUID maupun InvoiceNo)
+      const transaction = await tx.transaction.findFirst({
+        where: isUuid(id) ? { id } : { invoiceNo: id },
         include: {
           items: true,
         },
@@ -320,19 +328,18 @@ const voidTransaction = async (req, res, next) => {
       }
 
       const now = new Date();
+      const finalReason = reason && reason.trim() ? reason.trim() : 'Pembatalan transaksi kasir (Safe Void)';
 
       // a. Update status transaksi menjadi VOID
       const updatedTx = await tx.transaction.update({
-        where: { id },
+        where: { id: transaction.id },
         data: {
           status: 'VOID',
           voidedAt: now,
-          voidedBy: ownerId,
-          note: reason
-            ? transaction.note
-              ? `${transaction.note} | Void Reason: ${reason}`
-              : `Void Reason: ${reason}`
-            : transaction.note,
+          voidedBy: userId,
+          note: transaction.note
+            ? `${transaction.note} | Void Reason: ${finalReason}`
+            : `Void Reason: ${finalReason}`,
         },
       });
 
@@ -359,8 +366,8 @@ const voidTransaction = async (req, res, next) => {
               stockBefore,
               stockAfter,
               referenceId: transaction.id,
-              note: `Pembatalan transaksi (${transaction.invoiceNo})${reason ? ': ' + reason : ''}`,
-              createdBy: ownerId,
+              note: `Pembatalan transaksi (${transaction.invoiceNo}): ${finalReason}`,
+              createdBy: userId,
             },
           });
         }
@@ -369,13 +376,13 @@ const voidTransaction = async (req, res, next) => {
       // c. Catat ke tabel audit_logs
       await tx.auditLog.create({
         data: {
-          userId: ownerId,
+          userId,
           action: 'TRANSACTION_VOID',
           entity: 'transactions',
           entityId: transaction.id,
           detail: {
             invoiceNo: transaction.invoiceNo,
-            reason: reason || 'Void oleh Owner',
+            reason: finalReason,
             itemsCount: transaction.items.length,
             totalAmount: transaction.totalAmount,
           },
@@ -387,7 +394,7 @@ const voidTransaction = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: `Transaksi ${result.invoiceNo} berhasil dibatalkan`,
+      message: `Transaksi ${result.invoiceNo} berhasil dibatalkan (VOID) dan stok produk telah dikembalikan`,
       data: {
         id: result.id,
         invoiceNo: result.invoiceNo,
@@ -406,4 +413,5 @@ module.exports = {
   getAllTransactions,
   getTransactionById,
   voidTransaction,
+  deleteTransaction: voidTransaction,
 };

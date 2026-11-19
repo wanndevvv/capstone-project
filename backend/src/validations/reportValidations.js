@@ -55,7 +55,51 @@ const topProductsQuerySchema = Joi.object({
     }),
 });
 
+/**
+ * Validasi query parameter untuk Laporan Tren Harian
+ * GET /api/v1/reports/daily
+ */
+const dailyReportsQuerySchema = Joi.object({
+  startDate: Joi.string()
+    .isoDate()
+    .optional()
+    .messages({
+      'string.isoDate': 'Format startDate harus berupa format tanggal ISO valid (YYYY-MM-DD)',
+    }),
+  endDate: Joi.string()
+    .isoDate()
+    .optional()
+    .messages({
+      'string.isoDate': 'Format endDate harus berupa format tanggal ISO valid (YYYY-MM-DD)',
+    }),
+});
+
+/**
+ * Validasi query parameter untuk Ekspor Laporan
+ * GET /api/v1/reports/export
+ */
+const exportReportsQuerySchema = Joi.object({
+  startDate: Joi.string()
+    .isoDate()
+    .optional()
+    .messages({
+      'string.isoDate': 'Format startDate harus berupa format tanggal ISO valid (YYYY-MM-DD)',
+    }),
+  endDate: Joi.string()
+    .isoDate()
+    .optional()
+    .messages({
+      'string.isoDate': 'Format endDate harus berupa format tanggal ISO valid (YYYY-MM-DD)',
+    }),
+  format: Joi.string()
+    .valid('csv', 'xlsx')
+    .default('csv')
+    .optional(),
+});
+
 module.exports = {
   reportSummaryQuerySchema,
   topProductsQuerySchema,
+  dailyReportsQuerySchema,
+  exportReportsQuerySchema,
 };
