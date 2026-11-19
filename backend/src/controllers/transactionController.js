@@ -398,24 +398,34 @@ const voidTransaction = async (req, res, next) => {
       });
 
       // Kembalikan stok produk dan catat movement VOID_RETURN
-      for (const item of existingTx.items) {
+      for (const item of transaction.items) {
         if (item.productId) {
           const product = await tx.product.findUnique({
             where: { id: item.productId },
           });
 
-          await tx.stockMovement.create({
-            data: {
-              productId: product.id,
-              type: 'VOID_RETURN',
-              quantityChange: item.quantity,
-              stockBefore,
-              stockAfter,
-              referenceId: transaction.id,
-              note: `Pembatalan transaksi (${transaction.invoiceNo}): ${finalReason}`,
-              createdBy: userId,
-            },
-          });
+          if (product) {
+            const stockBefore = product.stock;
+            const stockAfter = product.stock + item.quantity;
+
+            await tx.product.update({
+              where: { id: product.id },
+              data: { stock: stockAfter },
+            });
+
+            await tx.stockMovement.create({
+              data: {
+                productId: product.id,
+                type: 'VOID_RETURN',
+                quantityChange: item.quantity,
+                stockBefore,
+                stockAfter,
+                referenceId: transaction.id,
+                note: `Pembatalan transaksi (${transaction.invoiceNo}): ${finalReason}`,
+                createdBy: userId,
+              },
+            });
+          }
         }
       }
 
@@ -432,8 +442,8 @@ const voidTransaction = async (req, res, next) => {
             itemsCount: transaction.items.length,
             totalAmount: transaction.totalAmount,
           },
-        });
-      }
+        },
+      });
 
       return updatedTx;
     });

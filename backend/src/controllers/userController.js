@@ -150,29 +150,6 @@ const updateUser = async (req, res, next) => {
       updateData.passwordHash = await bcrypt.hash(password, 10);
     }
 
-    // Jika ingin mengubah username, pastikan belum dipakai orang lain
-    if (username !== undefined && username !== user.username) {
-      const existing = await prisma.user.findUnique({
-        where: { username },
-      });
-      if (existing) {
-        return res.status(400).json({
-          success: false,
-          error: {
-            code: 'USERNAME_EXISTS',
-            message: `Username '${username}' sudah digunakan`,
-          },
-        });
-      }
-      updateData.username = username;
-    }
-
-    // Jika ingin memperbarui password pegawai secara langsung
-    if (password !== undefined && password.trim() !== '') {
-      const saltRounds = 10;
-      updateData.passwordHash = await bcrypt.hash(password, saltRounds);
-    }
-
     const updatedUser = await prisma.user.update({
       where: { id },
       data: updateData,
@@ -197,42 +174,7 @@ const updateUser = async (req, res, next) => {
 };
 
 /**
- * 4. Hapus Akun Pegawai oleh Owner
- * DELETE /api/v1/users/:id
- * Akses: Khusus OWNER
- */
-const deleteUser = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-
-    const user = await prisma.user.findUnique({ where: { id } });
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        error: { code: 'NOT_FOUND', message: 'Pengguna tidak ditemukan' },
-      });
-    }
-
-    if (user.role === 'OWNER') {
-      return res.status(403).json({
-        success: false,
-        error: { code: 'FORBIDDEN', message: 'Akun pemilik (Owner) tidak dapat dihapus' },
-      });
-    }
-
-    await prisma.user.delete({ where: { id } });
-
-    return res.status(200).json({
-      success: true,
-      message: `Akun pegawai '${user.name}' berhasil dihapus dari database`,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/**
- * 5. Reset Kata Sandi Pegawai oleh Owner
+ * 4. Reset Kata Sandi Pegawai oleh Owner
  * POST /api/v1/users/:id/reset-password
  * Akses: Khusus OWNER
  */
@@ -341,5 +283,4 @@ module.exports = {
   updateUser,
   deleteUser,
   resetPassword,
-  deleteUser,
 };
