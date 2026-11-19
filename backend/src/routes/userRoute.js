@@ -6,7 +6,6 @@ const {
   updateUser,
   deleteUser,
   resetPassword,
-  deleteUser,
 } = require('../controllers/userController');
 const validate = require('../middlewares/validation');
 const { authenticate, authorize } = require('../middlewares/auth');
@@ -40,17 +39,12 @@ router.put('/:id', validate(updateUserSchema), updateUser);
 router.patch('/:id', validate(updateUserSchema), updateUser);
 
 /**
- * 4. Hapus pegawai (Hard delete jika belum ada transaksi, soft delete jika ada transaksi)
- */
-router.delete('/:id', deleteUser);
-
-/**
- * 5. Reset kata sandi pegawai
+ * 4. Reset kata sandi pegawai
  */
 router.post('/:id/reset-password', validate(resetPasswordSchema), resetPassword);
 
 /**
- * 5. Hapus akun pegawai
+ * 5. Hapus akun pegawai (Hard delete jika belum ada transaksi, soft delete jika ada transaksi)
  */
 router.delete('/:id', deleteUser);
 
