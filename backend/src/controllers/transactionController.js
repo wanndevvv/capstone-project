@@ -344,63 +344,61 @@ const getTransactionById = async (req, res, next) => {
 };
 
 /**
- * 4. Batalkan (Void) Transaksi oleh Owner
- * POST /api/v1/transactions/:id/void
+ * 4. Batalkan (Void) / Hapus Transaksi (Safe Void)
+ * POST /api/v1/transactions/:id/void & DELETE /api/v1/transactions/:id
+ * Menjalankan mekanisme pembatalan aman agar tidak terjadi anomali data stok dan keuangan:
+ * 1. Mengubah status transaksi menjadi VOID
+ * 2. Mengembalikan kuantitas stok produk ke database
+ * 3. Mencatat mutasi VOID_RETURN di buku besar stok (stock_movements)
+ * 4. Mencatat jejak audit di tabel audit_logs
  */
 const voidTransaction = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { reason } = req.body || {};
-    const ownerId = req.user?.id;
-    const trimmedId = String(id || '').trim();
+    const userId = req.user.id;
 
-    const orConditions = [{ invoiceNo: trimmedId }];
-    if (isUuid(trimmedId)) {
-      orConditions.push({ id: trimmedId });
-    }
-
-    const existingTx = await prisma.transaction.findFirst({
-      where: {
-        OR: orConditions,
-      },
-      include: {
-        items: true,
-      },
-    });
-
-    if (!existingTx) {
-      return res.status(404).json({
-        success: false,
-        error: { code: 'NOT_FOUND', message: 'Transaksi tidak ditemukan' },
-      });
-    }
-
-    if (existingTx.status === 'VOID') {
-      return res.status(400).json({
-        success: false,
-        error: { code: 'ALREADY_VOID', message: 'Transaksi ini sudah berstatus VOID sebelumnya' },
-      });
-    }
+    // Helper cek format UUID
+    const isUuid = (str) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(str);
 
     const result = await prisma.$transaction(async (tx) => {
+      // Ambil data transaksi beserta item (dukung pencarian via UUID maupun InvoiceNo)
+      const transaction = await tx.transaction.findFirst({
+        where: isUuid(id) ? { id } : { invoiceNo: id },
+        include: {
+          items: true,
+        },
+      });
+
+      if (!transaction) {
+        const err = new Error('Transaksi tidak ditemukan');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      if (transaction.status === 'VOID') {
+        const err = new Error('Transaksi ini sudah berstatus VOID sebelumnya');
+        err.statusCode = 400;
+        throw err;
+      }
+
       const now = new Date();
+      const finalReason = reason && reason.trim() ? reason.trim() : 'Pembatalan transaksi kasir (Safe Void)';
 
       const updatedTx = await tx.transaction.update({
-        where: { id: existingTx.id },
+        where: { id: transaction.id },
         data: {
           status: 'VOID',
           voidedAt: now,
-          voidedBy: ownerId || null,
-          note: reason
-            ? existingTx.note
-              ? `${existingTx.note} | Void Reason: ${reason}`
-              : `Void Reason: ${reason}`
-            : existingTx.note,
+          voidedBy: userId,
+          note: transaction.note
+            ? `${transaction.note} | Void Reason: ${finalReason}`
+            : `Void Reason: ${finalReason}`,
         },
       });
 
       // Kembalikan stok produk dan catat movement VOID_RETURN
-      for (const item of existingTx.items) {
+      for (const item of transaction.items) {
         if (item.productId) {
           const product = await tx.product.findUnique({
             where: { id: item.productId },
@@ -422,39 +420,37 @@ const voidTransaction = async (req, res, next) => {
                 quantityChange: item.quantity,
                 stockBefore,
                 stockAfter,
-                referenceId: existingTx.id,
-                note: `Pembatalan transaksi (${existingTx.invoiceNo})${reason ? ': ' + reason : ''}`,
-                createdBy: ownerId || existingTx.cashierId,
+                referenceId: transaction.id,
+                note: `Pembatalan transaksi (${transaction.invoiceNo}): ${finalReason}`,
+                createdBy: userId,
               },
             });
           }
         }
       }
 
-      // Catat ke audit_logs jika owner terautentikasi
-      if (ownerId) {
-        await tx.auditLog.create({
-          data: {
-            userId: ownerId,
-            action: 'TRANSACTION_VOID',
-            entity: 'transactions',
-            entityId: existingTx.id,
-            detail: {
-              invoiceNo: existingTx.invoiceNo,
-              reason: reason || 'Void oleh Owner',
-              itemsCount: existingTx.items.length,
-              totalAmount: existingTx.totalAmount,
-            },
+      // c. Catat ke tabel audit_logs
+      await tx.auditLog.create({
+        data: {
+          userId,
+          action: 'TRANSACTION_VOID',
+          entity: 'transactions',
+          entityId: transaction.id,
+          detail: {
+            invoiceNo: transaction.invoiceNo,
+            reason: finalReason,
+            itemsCount: transaction.items.length,
+            totalAmount: transaction.totalAmount,
           },
-        });
-      }
+        },
+      });
 
       return updatedTx;
     });
 
     return res.status(200).json({
       success: true,
-      message: `Transaksi ${result.invoiceNo} berhasil dibatalkan`,
+      message: `Transaksi ${result.invoiceNo} berhasil dibatalkan (VOID) dan stok produk telah dikembalikan`,
       data: {
         id: result.id,
         invoiceNo: result.invoiceNo,
@@ -555,5 +551,5 @@ module.exports = {
   getAllTransactions,
   getTransactionById,
   voidTransaction,
-  deleteTransaction,
+  deleteTransaction: voidTransaction,
 };

@@ -56,6 +56,46 @@ paths:
         '401':
           description: Token tidak valid atau kadaluwarsa
 
+  /auth/change-password:
+    post:
+      summary: Ubah kata sandi mandiri pengguna (Owner / Staff)
+      description: Memungkinkan pengguna yang sedang login (seperti Ibu Ratna / Kasir) untuk memperbarui kata sandi akunnya sendiri dengan memverifikasi kata sandi lama terlebih dahulu.
+      tags:
+        - Autentikasi
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+                - newPassword
+              properties:
+                currentPassword:
+                  type: string
+                  example: "password123"
+                  description: Kata sandi saat ini yang sedang aktif
+                newPassword:
+                  type: string
+                  minLength: 6
+                  example: "passwordBaru123"
+                  description: Kata sandi baru (minimal 6 karakter)
+      responses:
+        '200':
+          description: Kata sandi berhasil diperbarui
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Kata sandi berhasil diperbarui"
+        '400':
+          description: Kata sandi saat ini salah atau data tidak valid
+        '401':
+          description: Belum terautentikasi (Token tidak valid atau kadaluwarsa)
+
   /products:
     get:
       summary: Ambil daftar seluruh produk
@@ -291,7 +331,7 @@ paths:
         - bearerAuth: []
       parameters:
         - name: id
-        - in: path
+          in: path
           required: true
           schema:
             type: string
@@ -682,6 +722,39 @@ paths:
         '404':
           description: Transaksi tidak ditemukan
 
+    delete:
+      summary: Hapus transaksi kasir (Safe Void - Harmonisasi Tombol Delete Frontend)
+      description: |
+        Menjalankan pembatalan aman (Safe Void) ketika tombol hapus pada UI riwayat kasir ditekan.
+        Secara cerdas mengembalikan seluruh kuantitas stok produk ke database, mencatat buku mutasi VOID_RETURN, mencatat audit log, dan mengubah status transaksi menjadi VOID tanpa merusak rekam jejak kasir.
+      tags:
+        - Transaksi
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: ID transaksi (UUID atau Nomor Invoice)
+      responses:
+        '200':
+          description: Transaksi berhasil dihapus/dibatalkan (VOID) dan stok dikembalikan
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Transaksi INV-20261119-0001 berhasil dibatalkan (VOID) dan stok produk telah dikembalikan"
+                data:
+                  id: "f83a5372-1c2b-4fa8-b0a1-7d921b34a6ef"
+                  invoiceNo: "INV-20261119-0001"
+                  status: "VOID"
+                  voidedAt: "2026-11-19T10:00:00.000Z"
+                  voidedBy: "e48ad890-3052-4a0b-8d59-679ad306db77"
+        '404':
+          description: Transaksi tidak ditemukan
+
   /transactions/{id}/void:
     post:
       summary: Batalkan transaksi (Void) oleh Owner - Pengganti Hapus Transaksi
@@ -912,11 +985,9 @@ paths:
           description: Akses ditolak (Khusus Owner)
 
   /users/{id}:
-    patch:
-      summary: Ubah data atau status aktif pegawai / Soft Delete (Khusus Owner)
-      description: |
-        Memperbarui nama, hak akses (role), atau status aktif pegawai.
-        Catatan Penghapusan Akun: Backend menggunakan Soft Delete via 'isActive: false' agar integritas histori transaksi penjualan kasir dan log audit tidak rusak karena relasi database.
+    put:
+      summary: Perbarui data lengkap pegawai (Khusus Owner)
+      description: Memperbarui nama, username, kata sandi, hak akses (role), atau status aktif pegawai.
       tags:
         - Manajemen Pegawai
       security:
@@ -939,6 +1010,74 @@ paths:
                 name:
                   type: string
                   example: "Siti Rahmawati S."
+                username:
+                  type: string
+                  example: "sitirahma"
+                password:
+                  type: string
+                  minLength: 6
+                  example: "kasirRahma123"
+                role:
+                  type: string
+                  enum: [OWNER, STAFF]
+                  example: "STAFF"
+                isActive:
+                  type: boolean
+                  example: true
+      responses:
+        '200':
+          description: Data pegawai berhasil diperbarui
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Data pegawai berhasil diperbarui"
+                data:
+                  id: "7b219e41-698f-4d32-aa1b-9f4c3a21051b"
+                  name: "Siti Rahmawati S."
+                  username: "sitirahma"
+                  role: "STAFF"
+                  isActive: true
+        '400':
+          description: Username sudah digunakan atau data tidak valid
+        '403':
+          description: Akses ditolak (Khusus Owner)
+        '404':
+          description: Pengguna tidak ditemukan
+
+    patch:
+      summary: Ubah sebagian data atau status aktif pegawai (Khusus Owner)
+      description: |
+        Memperbarui sebagian atribut pegawai seperti nama, username, password, hak akses (role), atau status aktif.
+      tags:
+        - Manajemen Pegawai
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID pengguna (UUID)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: "Siti Rahmawati S."
+                username:
+                  type: string
+                  example: "sitirahma"
+                password:
+                  type: string
+                  minLength: 6
+                  example: "kasirRahma123"
                 role:
                   type: string
                   enum: [OWNER, STAFF]
@@ -961,10 +1100,47 @@ paths:
                   username: "sitirahma"
                   role: "STAFF"
                   isActive: false
+        '400':
+          description: Username sudah digunakan atau data tidak valid
         '403':
           description: Akses ditolak (Khusus Owner)
         '404':
           description: Pengguna tidak ditemukan
+
+    delete:
+      summary: Hapus akun pegawai (Khusus Owner)
+      description: |
+        Menghapus akun pegawai dari sistem.
+        Perilaku keamanan:
+        1. Akun OWNER tidak dapat dihapus.
+        2. Pegawai yang memiliki riwayat transaksi kasir akan di-soft delete ('isActive: false') untuk melindungi integritas foreign key dan histori penjualan.
+        3. Pegawai yang belum pernah memproses transaksi akan dihapus permanen (hard delete).
+      tags:
+        - Manajemen Pegawai
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID pengguna (UUID)
+      responses:
+        '200':
+          description: Akun pegawai berhasil dihapus atau dinonaktifkan
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Akun pegawai berhasil dihapus"
+        '400':
+          description: Akun Owner tidak boleh dihapus
+        '403':
+          description: Akses ditolak (Khusus Owner)
+        '404':
+          description: Pegawai tidak ditemukan
 
   /users/{id}/reset-password:
     post:
@@ -1247,6 +1423,62 @@ paths:
         '401':
           description: Token tidak valid atau tidak disertakan
 
+  /products/{productId}/stock:
+    post:
+      summary: Atur / Mutasi stok langsung per produk (Sinkronisasi modal Atur Stok)
+      description: Endpoint alternatif yang digunakan oleh tombol 'Atur Stok' pada kartu produk di frontend untuk menambah stok masuk (RESTOCK) atau mencatat pemusnahan/koreksi opname (ADJUSTMENT).
+      tags:
+        - Stok
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID produk (UUID)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - quantityChange
+              properties:
+                type:
+                  type: string
+                  enum: [RESTOCK, ADJUSTMENT]
+                  default: RESTOCK
+                  description: Tipe mutasi pergerakan stok
+                quantityChange:
+                  type: integer
+                  example: 10
+                  description: Nilai perubahan stok (positif untuk penambahan, negatif untuk pengurangan)
+                note:
+                  type: string
+                  example: "Restok dari distributor Banjarmasin faktur #8812"
+                  description: Keterangan atau alasan mutasi stok
+      responses:
+        '200':
+          description: Stok produk berhasil diperbarui
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Stok produk berhasil diperbarui"
+                data:
+                  productId: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
+                  productName: "Nugget Ayam Crispy 500g"
+                  stockBefore: 20
+                  stockAfter: 30
+                  quantityChange: 10
+                  movementId: "8f71b9c2-5e4d-4cb0-a887-2f3b91c062de"
+        '404':
+          description: Produk tidak ditemukan
+
   # ----------------------------------------------------------------------------
   # Modul 2: Laporan Update (Grafik Tren Harian & Ekspor Laporan)
   # ----------------------------------------------------------------------------
@@ -1364,6 +1596,58 @@ paths:
                   openingHours: "Setiap Hari (08:00 - 21:00 WITA)"
                   instagramUrl: "https://instagram.com/frozenfood_azizah"
                   logoUrl: "https://res.cloudinary.com/example/logo-azizah.webp"
+
+    put:
+      summary: Perbarui data profil gerai usaha (Khusus Owner)
+      description: Memperbarui informasi toko (nama, deskripsi, alamat, kontak WhatsApp, jam operasional, link medsos, dan logo) untuk halaman depan publik maupun pengaturan toko.
+      tags:
+        - Publik
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: "Frozen Food Azizah"
+                description:
+                  type: string
+                  example: "Pusat olahan makanan beku lezat, halal, dan higienis di Desa Lupak Dalam."
+                address:
+                  type: string
+                  example: "Jl. Keramat No.RT.05, Lupak Dalam, Kec. Kapuas Kuala, Kabupaten Kapuas, Kalimantan Tengah 73583"
+                whatsapp:
+                  type: string
+                  example: "6281234567890"
+                openingHours:
+                  type: string
+                  example: "Setiap Hari (08:00 - 21:00 WITA)"
+                instagramUrl:
+                  type: string
+                  example: "https://instagram.com/frozenfood_azizah"
+                logoUrl:
+                  type: string
+                  example: "https://res.cloudinary.com/example/logo-azizah.webp"
+      responses:
+        '200':
+          description: Profil gerai usaha berhasil diperbarui
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Profil gerai usaha berhasil diperbarui"
+                data:
+                  name: "Frozen Food Azizah"
+                  whatsapp: "6281234567890"
+                  openingHours: "Setiap Hari (08:00 - 21:00 WITA)"
+        '400':
+          description: Data masukan tidak valid
+        '403':
+          description: Akses ditolak (Khusus Owner)
 
   /public/products:
     get:

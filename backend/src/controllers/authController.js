@@ -84,54 +84,42 @@ const getMe = async (req, res, next) => {
 };
 
 /**
- * Mengganti kata sandi pengguna aktif (Owner / Kasir).
- * Memverifikasi kata sandi saat ini sebelum memperbarui dengan hash baru.
+ * Ubah Kata Sandi Mandiri (Owner / Staff)
+ * POST /api/v1/auth/change-password
+ * Akses: Pengguna yang sedang login (Authenticated)
  */
 const changePassword = async (req, res, next) => {
   try {
+    const userId = req.user.id;
     const { currentPassword, newPassword } = req.body;
-    const userId = req.user?.id;
 
-    if (!userId) {
-      return res.status(401).json({
-        success: false,
-        error: { message: 'Sesi tidak valid atau telah berakhir' },
-      });
-    }
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
 
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'Kata sandi lama dan kata sandi baru wajib diisi' },
-      });
-    }
-
-    if (String(newPassword).trim().length < 4) {
-      return res.status(400).json({
-        success: false,
-        error: { message: 'Kata sandi baru minimal 4 karakter' },
-      });
-    }
-
-    const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       return res.status(404).json({
         success: false,
-        error: { message: 'Pengguna tidak ditemukan' },
+        error: { code: 'NOT_FOUND', message: 'Pengguna tidak ditemukan' },
       });
     }
 
-    // Verifikasi kecocokan kata sandi lama
-    const isCurrentValid = await bcrypt.compare(currentPassword, user.passwordHash);
-    if (!isCurrentValid) {
+    // Verifikasi kata sandi lama
+    const isPasswordValid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isPasswordValid) {
       return res.status(400).json({
         success: false,
-        error: { message: 'Kata sandi saat ini (lama) tidak sesuai' },
+        error: {
+          code: 'INVALID_PASSWORD',
+          message: 'Kata sandi saat ini salah',
+        },
       });
     }
 
-    // Enkripsi dan simpan kata sandi baru
-    const newPasswordHash = await bcrypt.hash(newPassword.trim(), 10);
+    // Hash kata sandi baru
+    const saltRounds = 10;
+    const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
+
     await prisma.user.update({
       where: { id: userId },
       data: { passwordHash: newPasswordHash },

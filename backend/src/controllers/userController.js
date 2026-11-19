@@ -94,7 +94,7 @@ const createUser = async (req, res, next) => {
 
 /**
  * 3. Ubah Data atau Status Aktif Pegawai
- * PATCH /api/v1/users/:id
+ * PUT / PATCH /api/v1/users/:id
  * Akses: Khusus OWNER
  */
 const updateUser = async (req, res, next) => {
@@ -174,42 +174,7 @@ const updateUser = async (req, res, next) => {
 };
 
 /**
- * 4. Hapus Akun Pegawai oleh Owner
- * DELETE /api/v1/users/:id
- * Akses: Khusus OWNER
- */
-const deleteUser = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-
-    const user = await prisma.user.findUnique({ where: { id } });
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        error: { code: 'NOT_FOUND', message: 'Pengguna tidak ditemukan' },
-      });
-    }
-
-    if (user.role === 'OWNER') {
-      return res.status(403).json({
-        success: false,
-        error: { code: 'FORBIDDEN', message: 'Akun pemilik (Owner) tidak dapat dihapus' },
-      });
-    }
-
-    await prisma.user.delete({ where: { id } });
-
-    return res.status(200).json({
-      success: true,
-      message: `Akun pegawai '${user.name}' berhasil dihapus dari database`,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-/**
- * 5. Reset Kata Sandi Pegawai oleh Owner
+ * 4. Reset Kata Sandi Pegawai oleh Owner
  * POST /api/v1/users/:id/reset-password
  * Akses: Khusus OWNER
  */
@@ -241,6 +206,72 @@ const resetPassword = async (req, res, next) => {
       success: true,
       message: 'Password pegawai berhasil direset',
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * 5. Hapus Akun Pegawai oleh Owner
+ * DELETE /api/v1/users/:id
+ * Akses: Khusus OWNER
+ * Proteksi:
+ * - Akun OWNER tidak boleh dihapus.
+ * - Pegawai dengan riwayat transaksi kasir akan di-soft-delete (isActive: false) untuk menjaga FK dan audit.
+ * - Pegawai tanpa riwayat transaksi kasir akan di-hard-delete.
+ */
+const deleteUser = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const target = await prisma.user.findUnique({
+      where: { id },
+    });
+
+    if (!target) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Pegawai tidak ditemukan' },
+      });
+    }
+
+    if (target.role === 'OWNER') {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'FORBIDDEN',
+          message: 'Akun Owner tidak boleh dihapus demi menjaga integritas sistem',
+        },
+      });
+    }
+
+    // Cek apakah pegawai memiliki riwayat transaksi kasir
+    const txCount = await prisma.transaction.count({
+      where: { cashierId: id },
+    });
+
+    if (txCount > 0) {
+      // Soft delete jika pernah memproses transaksi
+      await prisma.user.update({
+        where: { id },
+        data: { isActive: false },
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: 'Akun pegawai berhasil dinonaktifkan (soft delete) untuk menjaga integritas riwayat transaksi kasir',
+      });
+    } else {
+      // Hard delete jika belum pernah memproses transaksi
+      await prisma.user.delete({
+        where: { id },
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: 'Akun pegawai berhasil dihapus',
+      });
+    }
   } catch (error) {
     next(error);
   }

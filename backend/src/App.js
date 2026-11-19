@@ -12,6 +12,8 @@ const productRoutes = require("./routes/productRoute");
 const categoryRoutes = require("./routes/categoryRoute");
 const transactionRoutes = require("./routes/transactionRoute");
 const userRoutes = require("./routes/userRoute");
+const stockRoutes = require("./routes/stockRoute");
+const publicRoutes = require("./routes/publicRoute");
 const reportRoutes = require("./routes/reportRoute");
 const aiRoutes = require("./routes/aiRoute");
 
@@ -43,9 +45,20 @@ app.use("/api/v1/products", productRoutes);
 app.use("/api/v1/categories", categoryRoutes);
 app.use("/api/v1/transactions", transactionRoutes);
 app.use("/api/v1/users", userRoutes);
+app.use("/api/v1/stock", stockRoutes);
+app.use("/api/v1/public", publicRoutes);
 app.use("/api/v1/reports", reportRoutes);
 app.use("/api/v1/ai", aiRoutes);
 app.use("/ai", aiRoutes); // Dukung alias path langsung sesuai dokumen openapi
+
+// Alias kompatibilitas integrasi pengaturan profil toko frontend
+const { getStoreProfile, updateStoreProfile } = require("./controllers/publicController");
+const { authenticate, authorize } = require("./middlewares/auth");
+const validate = require("./middlewares/validation");
+const { updateStoreProfileSchema } = require("./validations/publicValidations");
+
+app.get("/api/v1/profile", getStoreProfile);
+app.put("/api/v1/profile", authenticate, authorize("OWNER"), validate(updateStoreProfileSchema), updateStoreProfile);
 
 // Error Handling Middleware
 app.use(errorHandler);
