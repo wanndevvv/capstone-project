@@ -13,6 +13,7 @@ const categoryRoutes = require("./routes/categoryRoute");
 const transactionRoutes = require("./routes/transactionRoute");
 const userRoutes = require("./routes/userRoute");
 const reportRoutes = require("./routes/reportRoute");
+const aiRoutes = require("./routes/aiRoute");
 
 const app = express();
 
@@ -43,6 +44,8 @@ app.use("/api/v1/categories", categoryRoutes);
 app.use("/api/v1/transactions", transactionRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/reports", reportRoutes);
+app.use("/api/v1/ai", aiRoutes);
+app.use("/ai", aiRoutes); // Dukung alias path langsung sesuai dokumen openapi
 
 // Error Handling Middleware
 app.use(errorHandler);
