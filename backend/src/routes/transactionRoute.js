@@ -43,9 +43,9 @@ router.get('/:id', getTransactionById);
 router.post('/:id/void', authorize('OWNER'), validate(voidTransactionSchema), voidTransaction);
 
 /**
- * 5. Hapus Transaksi (Koreksi Data)
- * KHUSUS OWNER
+ * 5. Hapus Transaksi (Safe Void - Harmonisasi Tombol Delete Frontend)
+ * Menjalankan pembatalan aman untuk menjaga integritas database
  */
-router.delete('/:id', authorize('OWNER'), deleteTransaction);
+router.delete('/:id', voidTransaction);
 
 module.exports = router;

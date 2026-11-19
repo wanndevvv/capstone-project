@@ -6,6 +6,7 @@ const {
   createProduct,
   updateProduct,
   deleteProduct,
+  updateProductStock,
 } = require('../controllers/productController');
 const validate = require('../middlewares/validation');
 const { authenticate } = require('../middlewares/auth');
@@ -26,5 +27,6 @@ router.get('/:id', getProductById);
 router.post('/', authenticate, validate(createProductSchema), createProduct);
 router.put('/:id', authenticate, validate(updateProductSchema), updateProduct);
 router.delete('/:id', authenticate, deleteProduct);
+router.post('/:id/stock', authenticate, updateProductStock);
 
 module.exports = router;

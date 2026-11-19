@@ -158,8 +158,167 @@ const getTopProducts = async (req, res, next) => {
   }
 };
 
+/**
+ * 3. Data Agregasi Pendapatan Harian untuk Grafik Tren
+ * GET /api/v1/reports/daily
+ * Akses: Khusus OWNER
+ */
+const getDailyReports = async (req, res, next) => {
+  try {
+    const { startDate, endDate } = req.query;
+
+    const where = {
+      status: 'COMPLETED',
+    };
+
+    if (startDate || endDate) {
+      where.createdAt = {};
+      if (startDate) {
+        where.createdAt.gte = new Date(`${startDate}T00:00:00.000Z`);
+      }
+      if (endDate) {
+        where.createdAt.lte = new Date(`${endDate}T23:59:59.999Z`);
+      }
+    }
+
+    const transactions = await prisma.transaction.findMany({
+      where,
+      select: {
+        totalAmount: true,
+        createdAt: true,
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+    });
+
+    const dailyMap = new Map();
+
+    for (const tx of transactions) {
+      const dateKey = tx.createdAt.toISOString().slice(0, 10);
+      const existing = dailyMap.get(dateKey);
+
+      if (existing) {
+        existing.revenue += tx.totalAmount;
+        existing.totalTransactions += 1;
+      } else {
+        dailyMap.set(dateKey, {
+          date: dateKey,
+          revenue: tx.totalAmount,
+          totalTransactions: 1,
+        });
+      }
+    }
+
+    const dailyData = Array.from(dailyMap.values());
+
+    return res.status(200).json({
+      success: true,
+      data: dailyData,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * 4. Ekspor Rekapitulasi Transaksi Penjualan (CSV / Excel)
+ * GET /api/v1/reports/export
+ * Akses: Khusus OWNER
+ */
+const exportReports = async (req, res, next) => {
+  try {
+    const { startDate, endDate, format = 'csv' } = req.query;
+
+    const where = {
+      status: 'COMPLETED',
+    };
+
+    if (startDate || endDate) {
+      where.createdAt = {};
+      if (startDate) {
+        where.createdAt.gte = new Date(`${startDate}T00:00:00.000Z`);
+      }
+      if (endDate) {
+        where.createdAt.lte = new Date(`${endDate}T23:59:59.999Z`);
+      }
+    }
+
+    const transactions = await prisma.transaction.findMany({
+      where,
+      include: {
+        cashier: {
+          select: { name: true, username: true },
+        },
+        items: true,
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+    });
+
+    // Helper sanitasi kolom CSV sesuai standar RFC 4180
+    const sanitizeCsv = (val) => {
+      if (val === null || val === undefined) return '""';
+      const str = String(val).replace(/"/g, '""');
+      return `"${str}"`;
+    };
+
+    const headers = [
+      'No Invoice',
+      'Tanggal & Waktu',
+      'Kasir',
+      'Metode Pembayaran',
+      'Total Tagihan (Rp)',
+      'Uang Diterima (Rp)',
+      'Kembalian (Rp)',
+      'Jumlah Macam Item',
+      'Total Kuantitas Fisik',
+      'Rincian Item Belanja',
+      'Catatan',
+    ];
+
+    const rows = [headers.join(',')];
+
+    for (const tx of transactions) {
+      const itemsDetail = tx.items
+        .map((i) => `${i.productName} (${i.quantity}x @Rp ${i.unitPrice})`)
+        .join('; ');
+      const totalQty = tx.items.reduce((sum, i) => sum + i.quantity, 0);
+
+      const row = [
+        sanitizeCsv(tx.invoiceNo),
+        sanitizeCsv(tx.createdAt.toISOString()),
+        sanitizeCsv(tx.cashier?.name || tx.cashier?.username || 'Kasir'),
+        sanitizeCsv(tx.paymentMethod),
+        tx.totalAmount,
+        tx.amountPaid,
+        tx.changeAmount,
+        tx.items.length,
+        totalQty,
+        sanitizeCsv(itemsDetail),
+        sanitizeCsv(tx.note || ''),
+      ];
+      rows.push(row.join(','));
+    }
+
+    const csvContent = '\uFEFF' + rows.join('\r\n');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const filename = `laporan-transaksi-azizah-${dateStamp}.csv`;
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+    return res.status(200).send(csvContent);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getReportSummary,
   getReportsSummary: getReportSummary,
   getTopProducts,
+  getDailyReports,
+  exportReports,
 };
