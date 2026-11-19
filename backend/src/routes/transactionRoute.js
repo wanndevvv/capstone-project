@@ -5,6 +5,7 @@ const {
   getAllTransactions,
   getTransactionById,
   voidTransaction,
+  deleteTransaction,
 } = require('../controllers/transactionController');
 const validate = require('../middlewares/validation');
 const { authenticate, authorize } = require('../middlewares/auth');
@@ -40,5 +41,11 @@ router.get('/:id', getTransactionById);
  * KHUSUS OWNER
  */
 router.post('/:id/void', authorize('OWNER'), validate(voidTransactionSchema), voidTransaction);
+
+/**
+ * 5. Hapus Transaksi (Koreksi Data)
+ * KHUSUS OWNER
+ */
+router.delete('/:id', authorize('OWNER'), deleteTransaction);
 
 module.exports = router;

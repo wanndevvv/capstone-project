@@ -4,6 +4,7 @@ const {
   getAllUsers,
   createUser,
   updateUser,
+  deleteUser,
   resetPassword,
 } = require('../controllers/userController');
 const validate = require('../middlewares/validation');
@@ -40,5 +41,10 @@ router.patch('/:id', validate(updateUserSchema), updateUser);
  * 4. Reset kata sandi pegawai
  */
 router.post('/:id/reset-password', validate(resetPasswordSchema), resetPassword);
+
+/**
+ * 5. Hapus akun pegawai
+ */
+router.delete('/:id', deleteUser);
 
 module.exports = router;

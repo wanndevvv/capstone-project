@@ -2,6 +2,12 @@ const bcrypt = require('bcrypt');
 const prisma = require('../config/db');
 
 /**
+ * Controller Manajemen Pengguna & Kasir Toko Frozen Food Azizah.
+ * Mengelola pendaftaran kasir, perubahan status aktif/nonaktif,
+ * reset kata sandi kasir, dan penghapusan akun kasir di database.
+ */
+
+/**
  * 1. Ambil Daftar Seluruh Pengguna / Pegawai
  * GET /api/v1/users
  * Akses: Khusus OWNER
@@ -40,9 +46,9 @@ const createUser = async (req, res, next) => {
   try {
     const { name, username, password, role = 'STAFF' } = req.body;
 
-    // Cek duplikasi username
+    const cleanUsername = username.trim().toLowerCase();
     const existing = await prisma.user.findUnique({
-      where: { username },
+      where: { username: cleanUsername },
     });
 
     if (existing) {
@@ -50,21 +56,20 @@ const createUser = async (req, res, next) => {
         success: false,
         error: {
           code: 'USERNAME_EXISTS',
-          message: `Username '${username}' sudah digunakan`,
+          message: `Username '${cleanUsername}' sudah digunakan`,
         },
       });
     }
 
-    // Hash password
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
     const newUser = await prisma.user.create({
       data: {
-        name,
-        username,
+        name: name.trim(),
+        username: cleanUsername,
         passwordHash,
-        role,
+        role: role.toUpperCase() === 'OWNER' ? 'OWNER' : 'STAFF',
         isActive: true,
       },
       select: {
@@ -95,9 +100,8 @@ const createUser = async (req, res, next) => {
 const updateUser = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, role, isActive } = req.body;
+    const { name, username, password, role, isActive } = req.body;
 
-    // Pastikan user ada
     const user = await prisma.user.findUnique({
       where: { id },
     });
@@ -110,9 +114,41 @@ const updateUser = async (req, res, next) => {
     }
 
     const updateData = {};
-    if (name !== undefined) updateData.name = name;
-    if (role !== undefined) updateData.role = role;
-    if (isActive !== undefined) updateData.isActive = isActive;
+
+    if (name !== undefined) updateData.name = name.trim();
+
+    if (username !== undefined) {
+      const cleanUsername = username.trim().toLowerCase();
+      if (cleanUsername !== user.username) {
+        const duplicate = await prisma.user.findUnique({ where: { username: cleanUsername } });
+        if (duplicate) {
+          return res.status(400).json({
+            success: false,
+            error: { code: 'USERNAME_EXISTS', message: 'Username sudah digunakan oleh akun lain' },
+          });
+        }
+        updateData.username = cleanUsername;
+      }
+    }
+
+    if (isActive !== undefined) {
+      // Akun owner utama tidak boleh dinonaktifkan
+      if (user.role === 'OWNER' && isActive === false) {
+        return res.status(400).json({
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'Akun pemilik (Owner) tidak dapat dinonaktifkan' },
+        });
+      }
+      updateData.isActive = Boolean(isActive);
+    }
+
+    if (role !== undefined && ['OWNER', 'STAFF'].includes(role.toUpperCase())) {
+      updateData.role = role.toUpperCase();
+    }
+
+    if (password && String(password).trim().length > 0) {
+      updateData.passwordHash = await bcrypt.hash(password, 10);
+    }
 
     const updatedUser = await prisma.user.update({
       where: { id },
@@ -123,6 +159,7 @@ const updateUser = async (req, res, next) => {
         username: true,
         role: true,
         isActive: true,
+        createdAt: true,
       },
     });
 
@@ -137,7 +174,42 @@ const updateUser = async (req, res, next) => {
 };
 
 /**
- * 4. Reset Kata Sandi Pegawai oleh Owner
+ * 4. Hapus Akun Pegawai oleh Owner
+ * DELETE /api/v1/users/:id
+ * Akses: Khusus OWNER
+ */
+const deleteUser = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const user = await prisma.user.findUnique({ where: { id } });
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Pengguna tidak ditemukan' },
+      });
+    }
+
+    if (user.role === 'OWNER') {
+      return res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: 'Akun pemilik (Owner) tidak dapat dihapus' },
+      });
+    }
+
+    await prisma.user.delete({ where: { id } });
+
+    return res.status(200).json({
+      success: true,
+      message: `Akun pegawai '${user.name}' berhasil dihapus dari database`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * 5. Reset Kata Sandi Pegawai oleh Owner
  * POST /api/v1/users/:id/reset-password
  * Akses: Khusus OWNER
  */
@@ -146,7 +218,6 @@ const resetPassword = async (req, res, next) => {
     const { id } = req.params;
     const { newPassword } = req.body;
 
-    // Pastikan user ada
     const user = await prisma.user.findUnique({
       where: { id },
     });
@@ -158,7 +229,6 @@ const resetPassword = async (req, res, next) => {
       });
     }
 
-    // Hash password baru
     const saltRounds = 10;
     const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
 
@@ -180,5 +250,6 @@ module.exports = {
   getAllUsers,
   createUser,
   updateUser,
+  deleteUser,
   resetPassword,
 };
