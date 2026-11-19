@@ -4,6 +4,7 @@ const {
   getAllUsers,
   createUser,
   updateUser,
+  deleteUser,
   resetPassword,
   deleteUser,
 } = require('../controllers/userController');
@@ -47,5 +48,10 @@ router.delete('/:id', deleteUser);
  * 5. Reset kata sandi pegawai
  */
 router.post('/:id/reset-password', validate(resetPasswordSchema), resetPassword);
+
+/**
+ * 5. Hapus akun pegawai
+ */
+router.delete('/:id', deleteUser);
 
 module.exports = router;

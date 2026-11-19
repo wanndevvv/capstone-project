@@ -6,16 +6,34 @@ const login = async (req, res, next) => {
   try {
     const { username, password } = req.body;
 
-    // mencari user
-    const user = await prisma.user.findUnique({ where: { username } });
-    if (!user || !user.isActive) {
+    const trimmedUsername = String(username || '').trim();
+
+    // Mencari pengguna di database
+    const user = await prisma.user.findFirst({
+      where: {
+        username: { equals: trimmedUsername, mode: 'insensitive' },
+      },
+    });
+
+    if (!user) {
       return res.status(401).json({
         success: false,
         error: { message: 'Username atau password salah' },
       });
     }
 
-    // cek password
+    // Periksa status keaktifan akun kasir/pegawai
+    if (!user.isActive) {
+      return res.status(403).json({
+        success: false,
+        error: {
+          code: 'ACCOUNT_DEACTIVATED',
+          message: 'Akun Anda telah dinonaktifkan oleh pemilik toko (Owner). Silakan hubungi Owner untuk mengaktifkan kembali akses Anda.',
+        },
+      });
+    }
+
+    // Cek kecocokan password
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) {
       return res.status(401).json({

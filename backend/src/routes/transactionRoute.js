@@ -5,6 +5,7 @@ const {
   getAllTransactions,
   getTransactionById,
   voidTransaction,
+  deleteTransaction,
 } = require('../controllers/transactionController');
 const validate = require('../middlewares/validation');
 const { authenticate, authorize } = require('../middlewares/auth');

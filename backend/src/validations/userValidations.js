@@ -22,15 +22,15 @@ const createUserSchema = Joi.object({
       'string.max': 'Username maksimal 50 karakter',
       'any.required': 'Username wajib diisi',
     }),
-  password: Joi.string().min(6).required().messages({
+  password: Joi.string().min(4).required().messages({
     'string.empty': 'Password tidak boleh kosong',
-    'string.min': 'Password minimal 6 karakter',
+    'string.min': 'Password minimal 4 karakter',
     'any.required': 'Password wajib diisi',
   }),
   role: Joi.string().valid('OWNER', 'STAFF').default('STAFF').optional().messages({
     'any.only': 'Role harus salah satu dari OWNER atau STAFF',
   }),
-});
+}).unknown(true);
 
 /**
  * Validasi pembaruan data / status pegawai oleh Owner
@@ -56,6 +56,7 @@ const updateUserSchema = Joi.object({
     'any.only': 'Role harus salah satu dari OWNER atau STAFF',
   }),
   isActive: Joi.boolean().optional(),
+  password: Joi.string().min(4).optional(),
 })
   .min(1)
   .messages({
@@ -67,12 +68,12 @@ const updateUserSchema = Joi.object({
  * POST /api/v1/users/:id/reset-password
  */
 const resetPasswordSchema = Joi.object({
-  newPassword: Joi.string().min(6).required().messages({
+  newPassword: Joi.string().min(4).required().messages({
     'string.empty': 'Password baru tidak boleh kosong',
-    'string.min': 'Password baru minimal 6 karakter',
+    'string.min': 'Password baru minimal 4 karakter',
     'any.required': 'Password baru (newPassword) wajib diisi',
   }),
-});
+}).unknown(true);
 
 module.exports = {
   createUserSchema,
