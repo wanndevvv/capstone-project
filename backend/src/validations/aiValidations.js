@@ -8,11 +8,13 @@ const chatSchema = Joi.object({
   message: Joi.string()
     .trim()
     .min(1)
+    .max(2000)
     .required()
     .messages({
       'string.base': 'Pesan harus berupa teks',
-      'string.empty': 'Pesan (message) tidak boleh kosong',
+      'string.empty': 'Pesan (message) wajib diisi',
       'any.required': 'Pesan (message) wajib diisi',
+      'string.max': 'Pesan tidak boleh melebihi 2000 karakter',
     }),
   history: Joi.array()
     .items(
@@ -21,19 +23,19 @@ const chatSchema = Joi.object({
           'any.only': 'Role percakapan harus user atau assistant',
           'any.required': 'Role percakapan wajib ditentukan',
         }),
-        content: Joi.string().required().messages({
+        content: Joi.string().trim().max(3000).required().messages({
           'string.empty': 'Isi pesan riwayat tidak boleh kosong',
           'any.required': 'Konten pesan riwayat wajib diisi',
         }),
       })
     )
     .optional()
-    .messages({
-      'array.base': 'History harus berupa array dari pesan riwayat',
-    }),
+    .default([]),
   model_key: Joi.string()
     .trim()
+    .max(50)
     .optional()
+    .default('gemini-main')
     .messages({
       'string.base': 'Model key harus berupa teks',
     }),
@@ -45,12 +47,12 @@ const chatSchema = Joi.object({
  */
 const generateCaptionSchema = Joi.object({
   productId: Joi.string()
-    .guid({ version: ['uuidv4'] })
+    .uuid()
     .required()
     .messages({
-      'string.guid': 'productId harus berupa format UUID v4 yang valid',
-      'string.empty': 'productId tidak boleh kosong',
-      'any.required': 'productId wajib diisi',
+      'string.empty': 'Product ID wajib diisi',
+      'string.guid': 'Format Product ID harus berupa UUID yang valid',
+      'any.required': 'Product ID wajib diisi',
     }),
   tone: Joi.string()
     .valid('santai', 'profesional', 'antusias')
@@ -60,6 +62,8 @@ const generateCaptionSchema = Joi.object({
       'any.only': 'Tone gaya bahasa harus salah satu dari: santai, profesional, antusias',
     }),
   promoDetail: Joi.string()
+    .trim()
+    .max(500)
     .allow('', null)
     .optional()
     .messages({
@@ -73,17 +77,17 @@ const generateCaptionSchema = Joi.object({
  */
 const summarizeReportSchema = Joi.object({
   startDate: Joi.string()
-    .isoDate()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
     .required()
     .messages({
-      'string.isoDate': 'Format startDate harus berupa tanggal ISO valid (YYYY-MM-DD)',
+      'string.pattern.base': 'startDate harus berformat YYYY-MM-DD',
       'any.required': 'startDate wajib diisi',
     }),
   endDate: Joi.string()
-    .isoDate()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
     .required()
     .messages({
-      'string.isoDate': 'Format endDate harus berupa tanggal ISO valid (YYYY-MM-DD)',
+      'string.pattern.base': 'endDate harus berformat YYYY-MM-DD',
       'any.required': 'endDate wajib diisi',
     }),
 });

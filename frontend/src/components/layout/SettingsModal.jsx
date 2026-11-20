@@ -15,11 +15,8 @@ import {
   Store,
   Printer,
   Lock,
-  Database,
   CheckCircle2,
-  AlertTriangle,
   AlertCircle,
-  RotateCcw,
   ShieldCheck,
   User,
   Check,
@@ -83,7 +80,6 @@ export function SettingsModal({ isOpen, onClose }) {
   // State Pengaturan Kasir & Struk Thermal
   const [cashierSettings, setCashierSettings] = useState(getReceiptSettings);
   const [isTestPrintOpen, setIsTestPrintOpen] = useState(false);
-  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
 
   // Perbarui preferensi saat modal dibuka
   useEffect(() => {
@@ -236,18 +232,6 @@ export function SettingsModal({ isOpen, onClose }) {
     }
   };
 
-  // Handler Reset Data Penyimpanan Lokal Frontend
-  const handleExecuteResetLocalStorage = () => {
-    localStorage.removeItem('frozen_food_azizah_transactions');
-    localStorage.removeItem('frozen_food_azizah_products');
-    localStorage.removeItem('frozen_food_azizah_stock_movements');
-    localStorage.removeItem('frozen_food_azizah_pos_cart');
-
-    setIsResetConfirmOpen(false);
-    triggerSuccess('Data penyimpanan sementara lokal telah di-reset ke kondisi awal.');
-    setTimeout(() => window.location.reload(), 1200);
-  };
-
   return (
     <>
       <Modal
@@ -302,18 +286,6 @@ export function SettingsModal({ isOpen, onClose }) {
               >
                 <Printer className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>Printer Struk</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('storage')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap ${
-                  activeTab === 'storage'
-                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Database className="w-3.5 h-3.5 text-amber-600" />
-                <span>Penyimpanan Lokal</span>
               </button>
             </>
           ) : (
@@ -450,49 +422,6 @@ export function SettingsModal({ isOpen, onClose }) {
               </Button>
             </div>
           </form>
-        )}
-
-        {/* ========================================================= */}
-        {/* TAB 3 (OWNER): PENYIMPANAN SEMENTARA FRONTEND             */}
-        {/* ========================================================= */}
-        {isOwner && activeTab === 'storage' && (
-          <div className="space-y-3.5 text-xs">
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-800 dark:text-slate-200">Status Penyimpanan Sementara (Frontend LocalStorage)</span>
-                <Badge variant="success">Aktif (Offline-Ready)</Badge>
-              </div>
-              <p className="text-slate-500 text-[11px] leading-relaxed">
-                Seluruh data transaksi, perubahan stok, keranjang kasir, dan akun disimpan di peramban Anda.
-                Data <strong>tetap aman dan tidak hilang</strong> meskipun halaman direfresh atau dimuat ulang.
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200 space-y-2">
-              <div className="flex items-center gap-2 font-bold text-xs">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Opsi Pembersihan & Reset Data Simulasi</span>
-              </div>
-              <p className="text-[11px] text-amber-800">
-                Gunakan tombol di bawah jika Anda ingin mengembalikan seluruh data produk dan transaksi ke kondisi pengujian awal.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsResetConfirmOpen(true)}
-                icon={<RotateCcw className="w-3.5 h-3.5 text-amber-600" />}
-                className="mt-2 text-amber-800 border-amber-300 hover:bg-amber-100 font-semibold"
-              >
-                Reset Data Lokal ke Awal
-              </Button>
-            </div>
-
-            <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
-              <Button variant="secondary" onClick={onClose}>
-                Tutup
-              </Button>
-            </div>
-          </div>
         )}
 
         {/* ========================================================= */}
@@ -711,36 +640,6 @@ export function SettingsModal({ isOpen, onClose }) {
       transaction={sampleTestTransaction}
     />
 
-    {/* Modal Konfirmasi Reset Data Lokal (UI Card Modern, Tanpa Window Confirm) */}
-    <Modal
-      isOpen={isResetConfirmOpen}
-      onClose={() => setIsResetConfirmOpen(false)}
-      title="Konfirmasi Reset Data Lokal"
-    >
-      <div className="space-y-4">
-        <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div>
-            <p className="font-bold">Apakah Anda yakin ingin mereset data lokal?</p>
-            <p className="mt-1 text-amber-800 dark:text-amber-300">
-              Tindakan ini akan mengosongkan cache transaksi kasir lokal dan sisa keranjang sementara, lalu mengembalikan data awal.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <Button variant="secondary" onClick={() => setIsResetConfirmOpen(false)} className="rounded-xl text-xs">
-            Batal
-          </Button>
-          <Button
-            onClick={handleExecuteResetLocalStorage}
-            className="bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl text-xs"
-          >
-            Ya, Reset Data Sekarang
-          </Button>
-        </div>
-      </div>
-    </Modal>
   </>
   );
 }

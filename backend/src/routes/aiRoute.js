@@ -5,6 +5,9 @@ const {
   chatWithAI,
   generatePromoCaption,
   summarizeSalesReport,
+  handleAiChat,
+  handleGenerateCaption,
+  handleSummarizeReport,
 } = require('../controllers/aiController');
 const { authenticate, authorize } = require('../middlewares/auth');
 const validate = require('../middlewares/validation');
@@ -15,28 +18,41 @@ const {
 } = require('../validations/aiValidations');
 
 /**
- * Seluruh endpoint Generative AI diproteksi:
- * 1. Harus Login (Bearer JWT)
- * 2. Khusus Role OWNER (Ibu Ratna Wati) sesuai PRD Bab 16.6
- */
-router.use(authenticate, authorize('OWNER'));
-
-/**
- * 1. Chat Asisten Konsultan Bisnis AI (Multi-turn Tool Calling)
+ * 1. Chat Asisten Konsultan Bisnis AI
  * POST /api/v1/ai/chat
+ * Proteksi: Wajib Login & Khusus Owner
  */
-router.post('/chat', validate(chatSchema), chatWithAI);
+router.post(
+  '/chat',
+  authenticate,
+  authorize('OWNER'),
+  validate(chatSchema),
+  chatWithAI || handleAiChat
+);
 
 /**
- * 2. Generator Draf Caption Promosi Medsos & Deskripsi Produk
+ * 2. Generator Draf Caption Promosi Medsos
  * POST /api/v1/ai/generate-caption
+ * Proteksi: Wajib Login (Bisa diakses Owner maupun Staff Kasir untuk katalog & promosi)
  */
-router.post('/generate-caption', validate(generateCaptionSchema), generatePromoCaption);
+router.post(
+  '/generate-caption',
+  authenticate,
+  validate(generateCaptionSchema),
+  generatePromoCaption || handleGenerateCaption
+);
 
 /**
- * 3. Ringkasan Eksekutif Laporan Penjualan (Bahasa Sehari-hari)
+ * 3. Ringkasan Eksekutif Laporan Penjualan
  * POST /api/v1/ai/summarize-report
+ * Proteksi: Wajib Login & Khusus Owner
  */
-router.post('/summarize-report', validate(summarizeReportSchema), summarizeSalesReport);
+router.post(
+  '/summarize-report',
+  authenticate,
+  authorize('OWNER'),
+  validate(summarizeReportSchema),
+  summarizeSalesReport || handleSummarizeReport
+);
 
 module.exports = router;

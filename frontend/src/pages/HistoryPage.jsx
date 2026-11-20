@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTransactions } from '../context/useTransactions';
 import { useAuth } from '../context/useAuth';
 import { formatRupiah, formatTanggal } from '../utils/formatters';
@@ -10,6 +10,7 @@ import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
 import { ReceiptModal } from '../components/layout/ReceiptModal';
+import { ActiveRoleBadge } from '../components/ui/ActiveRoleBadge';
 import {
   Receipt,
   Calendar,
@@ -17,36 +18,62 @@ import {
   Printer,
   Edit3,
   Trash2,
-  Plus,
   Search,
   AlertTriangle,
-  AlertCircle,
   User,
   FileSpreadsheet,
 } from 'lucide-react';
 
-function generateManualTrxId() {
-  return `TRX-${Date.now().toString().slice(-8)}`;
-}
+const MONTH_NAMES = [
+  { value: '1', label: 'Januari' },
+  { value: '2', label: 'Februari' },
+  { value: '3', label: 'Maret' },
+  { value: '4', label: 'April' },
+  { value: '5', label: 'Mei' },
+  { value: '6', label: 'Juni' },
+  { value: '7', label: 'Juli' },
+  { value: '8', label: 'Agustus' },
+  { value: '9', label: 'September' },
+  { value: '10', label: 'Oktober' },
+  { value: '11', label: 'November' },
+  { value: '12', label: 'Desember' },
+];
 
-function getIsoTimestamp() {
-  return new Date().toISOString();
+const CURRENT_YEAR = new Date().getFullYear();
+
+/**
+ * Menghasilkan daftar tahun transaksi yang tersedia secara murni (pure).
+ * @param {Array} transactions - Daftar transaksi.
+ * @returns {Array<number>}
+ */
+function getAvailableYears(transactions) {
+  const years = new Set([CURRENT_YEAR]);
+  transactions.forEach((t) => {
+    if (t.date) {
+      const y = new Date(t.date).getFullYear();
+      if (!isNaN(y)) years.add(y);
+    }
+  });
+  return Array.from(years).sort((a, b) => b - a);
 }
 
 /**
  * Halaman Riwayat Transaksi Penjualan Frozen Food Azizah.
- * Dilengkapi fitur CRUD Lengkap:
- * - Read: Pencarian, filter metode bayar, dan rincian struk belanja
- * - Update: Edit data transaksi kasir (metode bayar, uang diterima, kasir, status) jika salah pencet
- * - Delete: Hapus transaksi aman dengan dialog konfirmasi pencegah salah pencet
- * - Create: Tambah pencatatan transaksi manual jika ada transaksi luar sistem
+ * Dilengkapi fitur Audit & Rekapitulasi:
+ * - Read: Pencarian, filter bulan, filter tahun, filter metode bayar, dan rincian struk belanja
+ * - Update: Edit data transaksi kasir jika ada salah input
+ * - Delete: Hapus / batalkan transaksi kasir dengan proteksi dialog konfirmasi
+ * - Export: Unduh laporan rekapitulasi Excel tabel berwarna (.xls) per periode bulan & tahun
  */
 export function HistoryPage() {
-  const { transactions, updateTransaction, deleteTransaction, addTransaction } = useTransactions();
-  const { activeUser } = useAuth();
+  const { transactions, updateTransaction, deleteTransaction } = useTransactions();
+  const { activeUser: _activeUser } = useAuth();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [methodFilter, setMethodFilter] = useState('ALL');
+  const [monthFilter, setMonthFilter] = useState('ALL');
+  const [yearFilter, setYearFilter] = useState('ALL');
+
   const [selectedTrx, setSelectedTrx] = useState(null);
   const [printingTrx, setPrintingTrx] = useState(null);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
@@ -65,18 +92,10 @@ export function HistoryPage() {
   // State untuk Konfirmasi Hapus Transaksi (Mencegah Salah Pencet)
   const [deletingTrx, setDeletingTrx] = useState(null);
 
-  // State untuk Tambah Transaksi Manual
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [addError, setAddError] = useState('');
-  const [addForm, setAddForm] = useState({
-    cashierName: activeUser?.name || 'Kasir',
-    itemName: 'Paket Frozen Food Campur',
-    totalAmount: '',
-    cashGiven: '',
-    paymentMethod: 'TUNAI',
-  });
+  // Daftar tahun yang tersedia dari data riwayat transaksi
+  const availableYears = useMemo(() => getAvailableYears(transactions), [transactions]);
 
-  // Filter transaksi
+  // Filter transaksi berdasarkan pencarian, metode bayar, bulan, dan tahun
   const filteredTransactions = transactions.filter((trx) => {
     const matchSearch =
       trx.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -85,7 +104,22 @@ export function HistoryPage() {
 
     const matchMethod = methodFilter === 'ALL' || trx.paymentMethod === methodFilter;
 
-    return matchSearch && matchMethod;
+    let matchMonth = true;
+    let matchYear = true;
+
+    if (trx.date) {
+      const d = new Date(trx.date);
+      if (!isNaN(d.getTime())) {
+        if (monthFilter !== 'ALL') {
+          matchMonth = d.getMonth() + 1 === Number(monthFilter);
+        }
+        if (yearFilter !== 'ALL') {
+          matchYear = d.getFullYear() === Number(yearFilter);
+        }
+      }
+    }
+
+    return matchSearch && matchMethod && matchMonth && matchYear;
   });
 
   // Handler Buka Edit Modal
@@ -142,55 +176,8 @@ export function HistoryPage() {
     }
   };
 
-  // Handler Tambah Transaksi Manual
-  const handleSaveManualTrx = (e) => {
-    e.preventDefault();
-    setAddError('');
-    const numericTotal = Number(addForm.totalAmount) || 0;
-    const numericCash = Number(addForm.cashGiven) || 0;
-
-    if (numericTotal <= 0) {
-      setAddError('Total belanja harus lebih besar dari Rp 0!');
-      return;
-    }
-
-    if (numericCash < numericTotal) {
-      setAddError('Nominal uang diterima harus sama dengan atau lebih besar dari total belanja!');
-      return;
-    }
-
-    const newTrx = {
-      id: generateManualTrxId(),
-      cashierName: addForm.cashierName || 'Kasir',
-      date: getIsoTimestamp(),
-      itemsCount: 1,
-      totalAmount: numericTotal,
-      paymentMethod: addForm.paymentMethod,
-      cashGiven: numericCash,
-      change: Math.max(0, numericCash - numericTotal),
-      status: 'SUKSES',
-      items: [
-        {
-          name: addForm.itemName || 'Pembelian Frozen Food',
-          qty: 1,
-          price: numericTotal,
-          subtotal: numericTotal,
-        },
-      ],
-    };
-
-    addTransaction(newTrx);
-    setIsAddModalOpen(false);
-    setAddForm({
-      cashierName: activeUser?.name || 'Kasir',
-      itemName: 'Paket Frozen Food Campur',
-      totalAmount: '',
-      cashGiven: '',
-      paymentMethod: 'TUNAI',
-    });
-  };
-
   // Handler Ekspor Riwayat Transaksi ke Excel Berwarna (.xls)
+  // Menyesuaikan judul, subjudul, metadata, dan nama berkas berdasarkan filter bulan & tahun
   const handleExportExcel = () => {
     const totalOmset = filteredTransactions.reduce((sum, t) => sum + (Number(t.totalAmount) || 0), 0);
     const summaryCards = [
@@ -198,6 +185,23 @@ export function HistoryPage() {
       { label: 'Akumulasi Omset', value: formatRupiah(totalOmset) },
       { label: 'Status Audit', value: 'Sesuai Sistem POS' },
     ];
+
+    const selectedMonthObj = MONTH_NAMES.find((m) => m.value === String(monthFilter));
+    const monthLabel = selectedMonthObj ? selectedMonthObj.label : 'Semua Bulan';
+    const yearLabel = yearFilter === 'ALL' ? 'Semua Tahun' : String(yearFilter);
+
+    let periodString = 'Semua Periode';
+    let fileSuffix = 'semua-periode';
+    if (monthFilter !== 'ALL' && yearFilter !== 'ALL') {
+      periodString = `${monthLabel} ${yearLabel}`;
+      fileSuffix = `${monthLabel.toLowerCase()}-${yearLabel}`;
+    } else if (monthFilter !== 'ALL') {
+      periodString = `Bulan ${monthLabel}`;
+      fileSuffix = `bulan-${monthLabel.toLowerCase()}`;
+    } else if (yearFilter !== 'ALL') {
+      periodString = `Tahun ${yearLabel}`;
+      fileSuffix = `tahun-${yearLabel}`;
+    }
 
     const columns = [
       { key: 'id', label: 'ID Transaksi', align: 'left', width: 140 },
@@ -226,12 +230,15 @@ export function HistoryPage() {
     }));
 
     exportToExcelTable({
-      filename: `riwayat-transaksi-penjualan-azizah-${new Date().toISOString().slice(0, 10)}`,
+      filename: `riwayat-transaksi-azizah-${fileSuffix}`,
       title: 'LAPORAN REKAPITULASI TRANSAKSI KASIR',
-      subtitle: 'Toko Frozen Food Azizah Lupak Dalam, Kapuas Kuala',
+      subtitle: `Toko Frozen Food Azizah Lupak Dalam - Periode: ${periodString}`,
       metadata: [
+        { label: 'Periode Laporan', value: periodString },
+        { label: 'Filter Bulan', value: monthLabel },
+        { label: 'Filter Tahun', value: yearLabel },
+        { label: 'Filter Pembayaran', value: methodFilter === 'ALL' ? 'Semua Metode' : methodFilter },
         { label: 'Total Rekaman', value: `${filteredTransactions.length} Transaksi` },
-        { label: 'Filter Pembayaran', value: methodFilter },
       ],
       summaryCards,
       columns,
@@ -277,16 +284,17 @@ export function HistoryPage() {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-              Riwayat Transaksi Kasir
+              Audit & Riwayat Transaksi Kasir
             </h1>
-            <Badge variant="info">Manajemen Penjualan</Badge>
+            <Badge variant="info">Buku Kasir Penjualan</Badge>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Audit rekaman kasir, update data transaksi jika keliru, dan hapus dengan proteksi konfirmasi
+            Pemeriksaan rekaman transaksi penjualan, filter periode bulan & tahun, cetak ulang struk, dan ekspor laporan Excel
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+          <ActiveRoleBadge />
           <Button
             size="sm"
             variant="outline"
@@ -297,43 +305,99 @@ export function HistoryPage() {
           >
             Ekspor Excel (.xls)
           </Button>
-          <Button
-            size="sm"
-            onClick={() => setIsAddModalOpen(true)}
-            icon={<Plus className="w-4 h-4" />}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl"
-          >
-            Tambah Transaksi Manual
-          </Button>
         </div>
       </div>
 
-      {/* Bar Pencarian & Filter */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        <div className="w-full sm:w-96">
-          <Input
-            placeholder="Cari ID transaksi (TRX-...), kasir, atau nama produk..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            icon={<Search className="w-4 h-4" />}
-          />
+      {/* Bar Pencarian & Filter Multi-Kriteria (Bulan, Tahun, Metode Pembayaran) */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+          <div className="w-full lg:w-80">
+            <Input
+              placeholder="Cari ID transaksi, kasir, atau produk..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              icon={<Search className="w-4 h-4" />}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Filter Bulan */}
+            <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs shadow-2xs">
+              <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <select
+                value={monthFilter}
+                onChange={(e) => setMonthFilter(e.target.value)}
+                className="bg-transparent text-slate-700 dark:text-slate-200 font-semibold focus:outline-none cursor-pointer pr-1"
+                aria-label="Filter Bulan"
+              >
+                <option value="ALL" className="bg-white dark:bg-slate-800">Semua Bulan</option>
+                {MONTH_NAMES.map((m) => (
+                  <option key={m.value} value={m.value} className="bg-white dark:bg-slate-800">
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Filter Tahun */}
+            <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs shadow-2xs">
+              <select
+                value={yearFilter}
+                onChange={(e) => setYearFilter(e.target.value)}
+                className="bg-transparent text-slate-700 dark:text-slate-200 font-semibold focus:outline-none cursor-pointer pr-1"
+                aria-label="Filter Tahun"
+              >
+                <option value="ALL" className="bg-white dark:bg-slate-800">Semua Tahun</option>
+                {availableYears.map((yr) => (
+                  <option key={yr} value={yr} className="bg-white dark:bg-slate-800">
+                    {yr}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Filter Metode Pembayaran */}
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar">
+              {['ALL', 'TUNAI', 'QRIS'].map((method) => (
+                <button
+                  key={method}
+                  type="button"
+                  onClick={() => setMethodFilter(method)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${methodFilter === method
+                      ? 'bg-blue-600 text-white shadow-2xs'
+                      : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80'
+                    }`}
+                >
+                  {method === 'ALL' ? 'Semua Metode' : method}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          {['ALL', 'TUNAI', 'QRIS'].map((method) => (
+        {/* Info Filter Aktif */}
+        {(monthFilter !== 'ALL' || yearFilter !== 'ALL' || methodFilter !== 'ALL' || searchQuery) && (
+          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-900/60 text-xs text-blue-900 dark:text-blue-300">
+            <span className="font-medium">
+              Menampilkan <strong>{filteredTransactions.length}</strong> transaksi
+              {monthFilter !== 'ALL' && ` • Bulan ${MONTH_NAMES.find((m) => m.value === monthFilter)?.label}`}
+              {yearFilter !== 'ALL' && ` • Tahun ${yearFilter}`}
+              {methodFilter !== 'ALL' && ` • Metode ${methodFilter}`}
+            </span>
             <button
-              key={method}
               type="button"
-              onClick={() => setMethodFilter(method)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${methodFilter === method
-                  ? 'bg-blue-600 text-white shadow-2xs'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80'
-                }`}
+              onClick={() => {
+                setSearchQuery('');
+                setMonthFilter('ALL');
+                setYearFilter('ALL');
+                setMethodFilter('ALL');
+              }}
+              className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
             >
-              {method === 'ALL' ? 'Semua Metode' : method}
+              Reset Filter
             </button>
-          ))}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Daftar Kartu Transaksi */}
@@ -690,90 +754,6 @@ export function HistoryPage() {
             </div>
           </div>
         )}
-      </Modal>
-
-      {/* 4. MODAL TAMBAH TRANSAKSI MANUAL */}
-      <Modal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        title="Catat Transaksi Manual Baru"
-        footer={
-          <div className="flex items-center justify-end gap-2 w-full">
-            <Button variant="outline" size="sm" onClick={() => setIsAddModalOpen(false)}>
-              Batal
-            </Button>
-            <Button size="sm" onClick={handleSaveManualTrx}>
-              Simpan Transaksi
-            </Button>
-          </div>
-        }
-      >
-        <form onSubmit={handleSaveManualTrx} className="space-y-4 text-xs text-left">
-          {addError && (
-            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-xs flex items-center gap-2 animate-in fade-in">
-              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-              <span className="font-medium">{addError}</span>
-            </div>
-          )}
-
-          <div className="space-y-1">
-            <label className="font-semibold text-slate-700">Nama Kasir / Petugas</label>
-            <Input
-              value={addForm.cashierName}
-              onChange={(e) => setAddForm({ ...addForm, cashierName: e.target.value })}
-              required
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-semibold text-slate-700">Deskripsi / Nama Produk Pembelian</label>
-            <Input
-              placeholder="Contoh: 2x Kanzler Nugget + 1x Sosis"
-              value={addForm.itemName}
-              onChange={(e) => setAddForm({ ...addForm, itemName: e.target.value })}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">Total Belanja (Rp)</label>
-              <Input
-                type="number"
-                placeholder="Contoh: 75000"
-                value={addForm.totalAmount}
-                onChange={(e) => setAddForm({ ...addForm, totalAmount: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">
-                Uang Diterima <span className="text-rose-600 font-bold">*Wajib Diisi</span>
-              </label>
-              <Input
-                type="number"
-                placeholder="Contoh: 100000"
-                value={addForm.cashGiven}
-                onChange={(e) => setAddForm({ ...addForm, cashGiven: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-semibold text-slate-700">Metode Pembayaran</label>
-            <select
-              value={addForm.paymentMethod}
-              onChange={(e) => setAddForm({ ...addForm, paymentMethod: e.target.value })}
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-600"
-            >
-              <option value="TUNAI">TUNAI (Cash)</option>
-              <option value="QRIS">QRIS / Transfer</option>
-              <option value="TRANSFER">Transfer Bank BRI</option>
-            </select>
-          </div>
-        </form>
       </Modal>
 
       {/* Modal Cetak Struk Penjualan */}

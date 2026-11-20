@@ -20,6 +20,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { ImageCropperModal } from '../components/ui/ImageCropperModal';
+import { ActiveRoleBadge } from '../components/ui/ActiveRoleBadge';
 import {
   Search,
   Plus,
@@ -299,12 +300,13 @@ export function ProductsPage() {
   // ==========================================
   // HANDLER SUBMIT RESTOK & ATUR STOK (CRUD STOK)
   // ==========================================
-  const handleStockSubmit = (e) => {
+  const handleStockSubmit = async (e) => {
     e.preventDefault();
     if (!stockProduct) return;
 
     const val = parseInt(stockAmount, 10);
-    if (isNaN(val) || val <= 0) return;
+    // Pada mode opname fisik, angka 0 diperbolehkan jika stok fisik memang habis
+    if (isNaN(val) || (stockMode === 'ADJUST' ? val < 0 : val <= 0)) return;
 
     let newStock = stockProduct.stock;
     let quantityDelta = 0;
@@ -328,7 +330,7 @@ export function ProductsPage() {
       typeName = 'Penyesuaian Fisik (Opname)';
     }
 
-    // Update produk di state
+    // Update produk di state lokal terlebih dahulu (optimistic UI)
     setProducts((prev) =>
       prev.map((item) =>
         item.id === stockProduct.id
@@ -350,6 +352,13 @@ export function ProductsPage() {
       note: stockNote || (stockMode === 'OUT' ? 'Pemusnahan stok rusak/kedaluwarsa' : 'Penyesuaian stok'),
     };
     setMovements((prev) => [newLog, ...prev]);
+
+    // Kirim pembaruan stok ke database PostgreSQL backend
+    await updateProductApi(stockProduct.id, {
+      ...stockProduct,
+      stock: newStock,
+      isAvailable: newStock > 0,
+    });
 
     // Kirim mutasi stok ke backend secara asinkron
     recordStockMovementApi(stockProduct.id, {
@@ -640,16 +649,22 @@ export function ProductsPage() {
       />
 
       {/* Header Halaman */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-700">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Katalog Produk & Stok</h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Kelola persediaan frozen food, mutasi stok (masuk/keluar/koreksi), dan upload foto rapi
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+              Katalog Produk & Persediaan Stok
+            </h1>
+            <Badge variant="info">Inventaris Toko</Badge>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Kelola master data produk makanan beku, pantau batas stok minimum freezer, dan lakukan penyesuaian mutasi fisik
           </p>
         </div>
 
-        {/* Tombol Tambah Produk */}
-        <div className="flex items-center gap-2 flex-wrap">
+        {/* Tombol Aksi Header & Status Pengguna Aktif */}
+        <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+          <ActiveRoleBadge />
           <Button
             size="sm"
             icon={<Plus className="w-4 h-4" />}
@@ -1101,7 +1116,7 @@ export function ProductsPage() {
                     : 'Total Stok Fisik Hasil Opname'
               }
               type="number"
-              min="1"
+              min={stockMode === 'ADJUST' ? '0' : '1'}
               value={stockAmount}
               onChange={(e) => setStockAmount(e.target.value)}
               helperText={

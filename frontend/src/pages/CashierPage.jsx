@@ -10,6 +10,7 @@ import { useAuth } from '../context/useAuth';
 import { useTransactions } from '../context/useTransactions';
 import { getReceiptSettings } from '../utils/receiptSettings';
 import { ReceiptModal } from '../components/layout/ReceiptModal';
+import { ActiveRoleBadge } from '../components/ui/ActiveRoleBadge';
 import {
   Search,
   ShoppingBag,
@@ -328,31 +329,21 @@ export function CashierPage() {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-              Sistem Kasir Digital (POS)
+              Terminal Kasir & Penjualan POS
             </h1>
             <Badge variant="info">Operasional Toko</Badge>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Pencatatan transaksi kasir, kalkulasi instan, dan integrasi stok otomatis
+            Pencatatan pesanan kasir, kalkulasi belanja instan, pembayaran tunai/QRIS, dan cetak struk nota
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="text-right hidden sm:block">
-            <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium block">Petugas Aktif</span>
-            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-              {activeUser?.name} ({activeUser?.badge})
-            </span>
-          </div>
-          <div className="h-8 w-px bg-slate-200 dark:bg-slate-700 hidden sm:block" />
-          <Badge variant="success" showDot>
-            Kasir Online
-          </Badge>
-        </div>
+        {/* Indikator Status Akun Aktif (Membedakan Owner Aktif & Kasir Aktif) */}
+        <ActiveRoleBadge />
       </div>
 
-      {/* Grid Utama POS: Katalog Kiri + Panel Pesanan Kanan */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+      {/* Grid Utama POS: Katalog Kiri + Panel Pesanan Kanan (Stretch Layout untuk Sticky Sidebar) */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
         {/* Kolom Kiri: Katalog Produk (8 Kolom di Layar Lebar) */}
         <div className="md:col-span-7 lg:col-span-8 space-y-5">
           {/* Bar Kontrol Pencarian & Filter */}
@@ -454,9 +445,10 @@ export function CashierPage() {
           </div>
         </div>
 
-        {/* Kolom Kanan: Panel Kasir & Keranjang (4 Kolom di Layar Lebar) */}
+        {/* Kolom Kanan: Panel Kasir & Keranjang (Sticky Tetap Terlihat Saat Halaman Discroll di Layar Laptop/Desktop) */}
         <div className="md:col-span-5 lg:col-span-4">
-          <Card className="p-5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs space-y-4 sticky top-24">
+          <div className="md:sticky md:top-4 lg:top-6 space-y-4">
+            <Card className="p-4 sm:p-5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm space-y-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
@@ -666,6 +658,7 @@ export function CashierPage() {
           </Card>
         </div>
       </div>
+    </div>
 
       {/* Modal Simulasi Transaksi Sukses */}
       {isSuccessModalOpen && lastCompletedTrx && (
