@@ -218,7 +218,7 @@ export function CatalogPage() {
       {/* 1. SECTION BERANDA — HERO VIDEO FULL-BLEED ALAMI */}
       <section
         id="beranda"
-        className="relative w-full -mt-16 sm:-mt-20 pt-24 sm:pt-32 pb-14 sm:pb-20 px-4 sm:px-8 lg:px-14 min-h-[480px] sm:min-h-[560px] lg:min-h-[660px] xl:min-h-[720px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-center text-center bg-slate-950 border-b border-slate-200/80 dark:border-slate-700"
+        className="relative w-full -mt-16 sm:-mt-20 pt-24 sm:pt-32 pb-14 sm:pb-20 px-4 sm:px-8 lg:px-14 min-h-[480px] sm:min-h-[560px] lg:min-h-[660px] xl:min-h-[720px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-center text-center bg-slate-950 border-b border-slate-200/80 dark:border-slate-700 select-none"
       >
         {/* Video Latar Full Penuh di SEMUA Ukuran Layar (HP, Tablet, dan Desktop) */}
         <video
@@ -227,25 +227,25 @@ export function CatalogPage() {
           loop
           muted
           playsInline
-          className="absolute inset-0 w-full h-full object-cover object-center"
+          className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
         />
 
         {/* Ambient Scrim Halus agar Video Tetap Cerah dan Teks Terbaca Kontras */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-black/45 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-black/45 pointer-events-none select-none" />
 
-        {/* Konten Utama Hero di Tengah dengan Animasi Framer Motion */}
+        {/* Konten Utama Hero di Tengah dengan Animasi Framer Motion (Teks Dibuat Unselectable / Tidak Bisa di-Copy) */}
         <motion.div
           initial={{ opacity: 0, y: 28 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-10 max-w-4xl mx-auto space-y-4 sm:space-y-6 my-auto py-6 sm:py-10"
+          className="relative z-10 max-w-4xl mx-auto space-y-4 sm:space-y-6 my-auto py-6 sm:py-10 select-none"
         >
           {/* Badge Top Pill */}
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.1 }}
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/90 text-slate-800 text-xs sm:text-sm font-semibold tracking-wide shadow-xs mx-auto hover:bg-white/95 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/90 text-slate-800 text-xs sm:text-sm font-semibold tracking-wide shadow-xs mx-auto hover:bg-white/95 transition-colors select-none"
           >
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <span>100% Halal Resmi MUI & Kualitas Higienis</span>
@@ -256,7 +256,7 @@ export function CatalogPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="text-3xl sm:text-5xl lg:text-7xl xl:text-8xl font-black text-white tracking-tight sm:tracking-widest uppercase leading-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]"
+            className="text-3xl sm:text-5xl lg:text-7xl xl:text-8xl font-black text-white tracking-tight sm:tracking-widest uppercase leading-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] select-none"
           >
             FROZEN FOOD AZIZAH
           </motion.h1>
@@ -266,7 +266,7 @@ export function CatalogPage() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3 }}
-            className="text-base sm:text-xl lg:text-2xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+            className="text-base sm:text-xl lg:text-2xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] select-none"
           >
             Solusi Praktis & Lezat Sajian Keluarga di Kapuas
           </motion.p>
@@ -276,7 +276,7 @@ export function CatalogPage() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.4 }}
-            className="text-xs sm:text-sm lg:text-base text-white max-w-2xl mx-auto leading-relaxed drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] font-normal"
+            className="text-xs sm:text-sm lg:text-base text-white max-w-2xl mx-auto leading-relaxed drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] font-normal select-none"
           >
             Pilihan aneka makanan beku terpercaya untuk keluarga tercinta di Kapuas Kuala. Tersedia nugget krispi, sosis premium, dimsum gurih, dan bakso sapi segar dengan kualitas beku terstandarisasi -18°C langsung dari gerai resmi Lupak Dalam.
           </motion.p>

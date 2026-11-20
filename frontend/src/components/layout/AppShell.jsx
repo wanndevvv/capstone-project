@@ -8,6 +8,7 @@ import { BottomNav } from './BottomNav';
 import { StaffManagementModal } from './StaffManagementModal';
 import { SettingsModal } from './SettingsModal';
 import { UserGuideModal } from './UserGuideModal';
+import { AiChatModal } from '../ai/AiChatModal';
 import { InteractiveGrid } from '../ui/interactive-grid';
 import { ThemeToggle } from '../ui/theme-toggle';
 import { useAuth } from '../../context/useAuth';
@@ -101,6 +102,9 @@ export function AppShell({ children }) {
             isOwner={isOwner}
           />
         )}
+
+        {/* Widget Asisten AI Cerdas: Khusus Role Owner saja */}
+        {isOwner && <AiChatModal />}
       </div>
     );
   }
