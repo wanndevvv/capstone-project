@@ -1,6 +1,18 @@
 const jwt = require('jsonwebtoken');
 
 const authenticate = (req, res, next) => {
+  // 1. Dukungan Kunci Internal Service (untuk tool calling antar-service seperti Gen AI)
+  const serviceKey = req.headers['x-service-key'];
+  if (serviceKey && process.env.INTERNAL_SERVICE_KEY && serviceKey === process.env.INTERNAL_SERVICE_KEY) {
+    req.user = {
+      id: '00000000-0000-0000-0000-000000000000',
+      username: 'system.service',
+      role: 'OWNER',
+      isService: true,
+    };
+    return next();
+  }
+
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {

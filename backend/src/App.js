@@ -14,6 +14,8 @@ const transactionRoutes = require("./routes/transactionRoute");
 const userRoutes = require("./routes/userRoute");
 const stockRoutes = require("./routes/stockRoute");
 const publicRoutes = require("./routes/publicRoute");
+const reportRoutes = require("./routes/reportRoute");
+const aiRoutes = require("./routes/aiRoute");
 
 const app = express();
 
@@ -45,6 +47,8 @@ app.use("/api/v1/transactions", transactionRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/stock", stockRoutes);
 app.use("/api/v1/public", publicRoutes);
+app.use("/api/v1/reports", reportRoutes);
+app.use("/api/v1/ai", aiRoutes);
 
 // Alias kompatibilitas integrasi pengaturan profil toko frontend
 const { getStoreProfile, updateStoreProfile } = require("./controllers/publicController");
