@@ -1,0 +1,74 @@
+[
+  {
+    "product_id": "P001",
+    "product_name": "Sosis Ayam",
+    "category": "Sosis",
+    "unit_price_idr": 18000
+  },
+  {
+    "product_id": "P002",
+    "product_name": "Sosis Sapi",
+    "category": "Sosis",
+    "unit_price_idr": 22000
+  },
+  {
+    "product_id": "P003",
+    "product_name": "Nugget Ayam 500g",
+    "category": "Nugget",
+    "unit_price_idr": 32000
+  },
+  {
+    "product_id": "P004",
+    "product_name": "Nugget Crispy 500g",
+    "category": "Nugget",
+    "unit_price_idr": 35000
+  },
+  {
+    "product_id": "P005",
+    "product_name": "Kentang Goreng 1kg",
+    "category": "Frozen Snack",
+    "unit_price_idr": 28000
+  },
+  {
+    "product_id": "P006",
+    "product_name": "Dimsum Ayam dimsum",
+    "category": "Dimsum",
+    "unit_price_idr": 30000
+  },
+  {
+    "product_id": "P007",
+    "product_name": "Cireng Isi",
+    "category": "Camilan",
+    "unit_price_idr": 15000
+  },
+  {
+    "product_id": "P008",
+    "product_name": "Otak-otak Ikan",
+    "category": "Olahan Ikan",
+    "unit_price_idr": 20000
+  },
+  {
+    "product_id": "P009",
+    "product_name": "tempura",
+    "category": "Olahan Ikan",
+    "unit_price_idr": 25000
+  },
+  {
+    "product_id": "P010",
+    "product_name": "Bakso Sapi 500g",
+    "category": "Olahan Daging",
+    "unit_price_idr": 30000
+  },
+  {
+    "product_id": "P011",
+    "product_name": "Kebab Mini",
+    "category": "Camilan",
+    "unit_price_idr": 27000
+  },
+  {
+    "product_id": "P012",
+    "product_name": "Chicken Wings 500g",
+    "category": "Olahan Ayam",
+    "unit_price_idr": 38000
+  }
+]
