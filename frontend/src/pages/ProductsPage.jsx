@@ -8,8 +8,11 @@ import {
   createProductApi,
   updateProductApi,
   deleteProductApi,
-  recordStockMovementApi,
+  restockProductApi,
+  adjustStockApi,
+  getStockMovementsApi,
 } from '../services/productService';
+import { PromoCaptionModal } from '../components/products/PromoCaptionModal';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { compressImageToWebP } from '../utils/imageCompressor';
 import { exportToCsv } from '../utils/csvExport';
@@ -178,6 +181,27 @@ export function ProductsPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+
+  // ==========================================
+  // STATE MODAL GENERATOR CAPTION AI (ANTI-AI SLOP)
+  // ==========================================
+  const [captionProduct, setCaptionProduct] = useState(null);
+  const [isCaptionModalOpen, setIsCaptionModalOpen] = useState(false);
+
+  // Sinkronkan riwayat mutasi stok dari database backend saat tab mutasi aktif
+  useEffect(() => {
+    let isMounted = true;
+    if (activeTab === 'movements') {
+      getStockMovementsApi().then((data) => {
+        if (isMounted && Array.isArray(data) && data.length > 0) {
+          setMovements(data);
+        }
+      }).catch(() => {});
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [activeTab]);
 
   // ==========================================
   // STATE MODAL RESTOK & KELOLA STOK
@@ -353,19 +377,37 @@ export function ProductsPage() {
     };
     setMovements((prev) => [newLog, ...prev]);
 
-    // Kirim pembaruan stok ke database PostgreSQL backend
-    await updateProductApi(stockProduct.id, {
-      ...stockProduct,
-      stock: newStock,
-      isAvailable: newStock > 0,
-    });
+    // Kirim langsung ke endpoint resmi restock atau adjust backend
+    try {
+      if (stockMode === 'IN') {
+        await restockProductApi({
+          productId: stockProduct.id,
+          quantity: val,
+          purchasePrice: stockProduct.costPrice || undefined,
+          note: stockNote || 'Restok masuk distributor',
+        });
+      } else {
+        await adjustStockApi({
+          productId: stockProduct.id,
+          actualStock: newStock,
+          reason: stockNote || (stockMode === 'OUT' ? 'Pemusnahan stok rusak/kedaluwarsa' : 'Penyesuaian stok opname fisik'),
+        });
+      }
 
-    // Kirim mutasi stok ke backend secara asinkron
-    recordStockMovementApi(stockProduct.id, {
-      type: type === 'IN' ? 'RESTOCK' : 'ADJUSTMENT',
-      quantityChange: quantityDelta,
-      note: stockNote || typeName,
-    });
+      // Sinkronkan ulang produk dari database PostgreSQL
+      const refreshedProducts = await getProductsApi();
+      if (Array.isArray(refreshedProducts) && refreshedProducts.length > 0) {
+        setProducts(refreshedProducts);
+      }
+
+      // Sinkronkan riwayat mutasi dari database PostgreSQL
+      const refreshedMovements = await getStockMovementsApi();
+      if (Array.isArray(refreshedMovements) && refreshedMovements.length > 0) {
+        setMovements(refreshedMovements);
+      }
+    } catch (err) {
+      console.info('Gagal sinkronisasi stok ke backend, fallback data lokal aktif:', err.message);
+    }
 
     setStockProduct(null);
     setStockAmount('10');
@@ -846,6 +888,20 @@ export function ProductsPage() {
 
                     {/* Tombol Aksi: Atur Stok, Edit, Hapus */}
                     <div className="flex items-center gap-2 flex-wrap">
+                      {/* Tombol Buat Caption Promosi Medsos AI */}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setCaptionProduct(p);
+                          setIsCaptionModalOpen(true);
+                        }}
+                        className="rounded-xl font-semibold text-xs border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        title="Buat caption promosi media sosial untuk produk ini dengan AI"
+                      >
+                        Caption AI
+                      </Button>
+
                       <Button
                         size="sm"
                         variant="outline"
@@ -1543,6 +1599,15 @@ export function ProductsPage() {
           </div>
         </form>
       </Modal>
+
+      {/* ========================================================= */}
+      {/* MODAL 7: GENERATOR CAPTION PROMOSI AI (ANTI-AI SLOP)      */}
+      {/* ========================================================= */}
+      <PromoCaptionModal
+        isOpen={isCaptionModalOpen}
+        onClose={() => setIsCaptionModalOpen(false)}
+        product={captionProduct}
+      />
     </div>
   );
 }

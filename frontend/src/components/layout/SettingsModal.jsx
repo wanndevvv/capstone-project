@@ -20,7 +20,6 @@ import {
   ShieldCheck,
   User,
   Check,
-  Eye,
 } from 'lucide-react';
 
 const STORE_SETTINGS_KEY = 'frozen_food_azizah_store_settings';
@@ -76,6 +75,7 @@ export function SettingsModal({ isOpen, onClose }) {
   // State status proses ganti kata sandi
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [passwordError, setPasswordError] = useState('');
+  const [passwordChangeSuccessData, setPasswordChangeSuccessData] = useState(null);
 
   // State Pengaturan Kasir & Struk Thermal
   const [cashierSettings, setCashierSettings] = useState(getReceiptSettings);
@@ -163,6 +163,11 @@ export function SettingsModal({ isOpen, onClose }) {
       if (res.data?.success) {
         triggerSuccess('Kata sandi Owner berhasil diperbarui di database!');
         setOwnerPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+        setPasswordChangeSuccessData({
+          role: 'Owner',
+          name: activeUser?.name || 'Ibu Ratna Wati',
+          message: 'Kata sandi akun Owner telah berhasil diperbarui dan aktif di database.',
+        });
       } else {
         setPasswordError(res.data?.error?.message || 'Gagal memperbarui kata sandi Owner');
       }
@@ -210,6 +215,14 @@ export function SettingsModal({ isOpen, onClose }) {
         await updateStaff(activeUser.id, {
           name: cashierPasswordForm.name,
           ...(cashierPasswordForm.newPassword ? { password: cashierPasswordForm.newPassword.trim() } : {}),
+        });
+      }
+
+      if (cashierPasswordForm.newPassword) {
+        setPasswordChangeSuccessData({
+          role: 'Kasir',
+          name: cashierPasswordForm.name || activeUser?.name || 'Kasir',
+          message: 'Kata sandi akun Kasir telah berhasil diperbarui dan aktif.',
         });
       }
 
@@ -608,15 +621,15 @@ export function SettingsModal({ isOpen, onClose }) {
               </label>
             </div>
 
-            {/* Tombol Uji Cetak & Simpan */}
+            {/* Tombol Cetak Struk Kasir & Simpan */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <Button
                 variant="outline"
                 type="button"
-                icon={<Eye className="w-3.5 h-3.5 text-blue-600" />}
+                icon={<Printer className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />}
                 onClick={() => setIsTestPrintOpen(true)}
               >
-                Uji Cetak Struk (Test Print)
+                Cetak Struk Kasir
               </Button>
 
               <div className="flex gap-2">
@@ -639,6 +652,61 @@ export function SettingsModal({ isOpen, onClose }) {
       onClose={() => setIsTestPrintOpen(false)}
       transaction={sampleTestTransaction}
     />
+
+    {/* Modal Sukses Ganti Sandi Akun Sendiri (Anti-AI Slop) */}
+    <Modal
+      isOpen={Boolean(passwordChangeSuccessData)}
+      onClose={() => setPasswordChangeSuccessData(null)}
+      title="Kata Sandi Berhasil Diperbarui"
+      footer={
+        <div className="flex items-center justify-end w-full">
+          <Button size="sm" onClick={() => setPasswordChangeSuccessData(null)}>
+            Selesai
+          </Button>
+        </div>
+      }
+    >
+      {passwordChangeSuccessData && (
+        <div className="space-y-4 py-2 text-center text-xs">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+            <ShieldCheck className="w-6 h-6 text-emerald-600" />
+          </div>
+
+          <div className="space-y-1">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Kata Sandi Akun Berhasil Diperbarui
+            </h3>
+            <p className="text-slate-500 dark:text-slate-400">
+              {passwordChangeSuccessData.message}
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-left space-y-2">
+            <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+              <span>Nama Akun:</span>
+              <span className="font-bold text-slate-900 dark:text-white">{passwordChangeSuccessData.name}</span>
+            </div>
+            <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+              <span>Peran Sistem:</span>
+              <Badge variant={passwordChangeSuccessData.role === 'Owner' ? 'warning' : 'info'}>
+                {passwordChangeSuccessData.role}
+              </Badge>
+            </div>
+            <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+              <span>Status Keamanan:</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">Tersimpan & Aktif</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-left">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            <span className="text-[11px] leading-tight font-medium">
+              Gunakan kata sandi baru ini saat masuk ke sistem pada sesi berikutnya.
+            </span>
+          </div>
+        </div>
+      )}
+    </Modal>
 
   </>
   );

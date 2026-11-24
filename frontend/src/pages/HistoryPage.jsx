@@ -16,10 +16,11 @@ import {
   Calendar,
   ChevronRight,
   Printer,
-  Edit3,
-  Trash2,
+  Ban,
   Search,
   AlertTriangle,
+  CheckCircle2,
+  RotateCcw,
   User,
   FileSpreadsheet,
 } from 'lucide-react';
@@ -61,12 +62,11 @@ function getAvailableYears(transactions) {
  * Halaman Riwayat Transaksi Penjualan Frozen Food Azizah.
  * Dilengkapi fitur Audit & Rekapitulasi:
  * - Read: Pencarian, filter bulan, filter tahun, filter metode bayar, dan rincian struk belanja
- * - Update: Edit data transaksi kasir jika ada salah input
- * - Delete: Hapus / batalkan transaksi kasir dengan proteksi dialog konfirmasi
+ * - Void (Batalkan Transaksi): Pembatalan transaksi aman dengan pengembalian stok otomatis ke produk
  * - Export: Unduh laporan rekapitulasi Excel tabel berwarna (.xls) per periode bulan & tahun
  */
 export function HistoryPage() {
-  const { transactions, updateTransaction, deleteTransaction } = useTransactions();
+  const { transactions, voidTransaction } = useTransactions();
   const { activeUser: _activeUser } = useAuth();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -78,19 +78,13 @@ export function HistoryPage() {
   const [printingTrx, setPrintingTrx] = useState(null);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
 
-  // State untuk Update / Edit Transaksi
-  const [editingTrx, setEditingTrx] = useState(null);
-  const [editForm, setEditForm] = useState({
-    cashierName: '',
-    paymentMethod: 'TUNAI',
-    totalAmount: '',
-    cashGiven: '',
-    status: 'SUKSES',
-    note: '',
-  });
+  // State untuk Modal Konfirmasi Void (Batalkan Transaksi)
+  const [voidingTrx, setVoidingTrx] = useState(null);
+  const [voidReason, setVoidReason] = useState('Permintaan pembeli / salah input kasir');
+  const [isVoidLoading, setIsVoidLoading] = useState(false);
 
-  // State untuk Konfirmasi Hapus Transaksi (Mencegah Salah Pencet)
-  const [deletingTrx, setDeletingTrx] = useState(null);
+  // State untuk Modal Sukses Feedback Pembatalan Transaksi
+  const [voidSuccessData, setVoidSuccessData] = useState(null);
 
   // Daftar tahun yang tersedia dari data riwayat transaksi
   const availableYears = useMemo(() => getAvailableYears(transactions), [transactions]);
@@ -122,57 +116,41 @@ export function HistoryPage() {
     return matchSearch && matchMethod && matchMonth && matchYear;
   });
 
-  // Handler Buka Edit Modal
-  const handleOpenEdit = (trx, e) => {
+  // Handler Buka Modal Konfirmasi Batalkan Transaksi (Void)
+  const handleOpenVoidModal = (trx, e) => {
     if (e) e.stopPropagation();
-    setEditingTrx(trx);
-    setEditForm({
-      cashierName: trx.cashierName || '',
-      paymentMethod: trx.paymentMethod || 'TUNAI',
-      totalAmount: String(trx.totalAmount || 0),
-      cashGiven: String(trx.cashGiven || trx.totalAmount || 0),
-      status: trx.status || 'SUKSES',
-      note: trx.note || '',
-    });
+    setVoidingTrx(trx);
+    setVoidReason('Permintaan pembeli / salah input kasir');
   };
 
-  // Handler Simpan Perubahan Edit
-  const handleSaveEdit = (e) => {
-    e.preventDefault();
-    if (!editingTrx) return;
+  // Handler Eksekusi Batalkan Transaksi (Void & Restock)
+  const handleConfirmVoid = async () => {
+    if (!voidingTrx) return;
+    const target = voidingTrx;
+    setIsVoidLoading(true);
 
-    const numericTotal = Number(editForm.totalAmount) || 0;
-    const numericCash = Number(editForm.cashGiven) || 0;
-    const calculatedChange = Math.max(0, numericCash - numericTotal);
+    try {
+      const targetId = target.backendId || target.id || target.invoiceNo;
+      await voidTransaction(targetId, voidReason, target);
 
-    updateTransaction(editingTrx.id, {
-      cashierName: editForm.cashierName,
-      paymentMethod: editForm.paymentMethod,
-      totalAmount: numericTotal,
-      cashGiven: numericCash,
-      change: calculatedChange,
-      status: editForm.status,
-      note: editForm.note,
-    });
-
-    setEditingTrx(null);
-  };
-
-  // Handler Buka Konfirmasi Hapus
-  const handleOpenDeleteConfirm = (trx, e) => {
-    if (e) e.stopPropagation();
-    setDeletingTrx(trx);
-  };
-
-  // Handler Eksekusi Hapus Transaksi
-  const handleConfirmDelete = async () => {
-    if (deletingTrx) {
-      const target = deletingTrx;
-      setDeletingTrx(null);
+      // Tutup modal konfirmasi & modal struk jika aktif
+      setVoidingTrx(null);
       if (selectedTrx?.id === target.id || selectedTrx?.invoiceNo === target.invoiceNo) {
         setSelectedTrx(null);
       }
-      await deleteTransaction(target.backendId || target.id || target.invoiceNo, target);
+
+      // Tampilkan modal feedback sukses pembatalan pesanan
+      setVoidSuccessData({
+        id: target.id,
+        totalAmount: target.totalAmount,
+        itemsCount: Array.isArray(target.items) ? target.items.reduce((acc, it) => acc + (it.qty || 1), 0) : 0,
+        items: target.items || [],
+        reason: voidReason,
+      });
+    } catch (err) {
+      console.error('Gagal membatalkan transaksi:', err);
+    } finally {
+      setIsVoidLoading(false);
     }
   };
 
@@ -460,25 +438,22 @@ export function HistoryPage() {
                   </div>
                 </div>
 
-                {/* Tombol Aksi CRUD (Edit, Hapus, Detail) */}
+                {/* Tombol Aksi: Batalkan Transaksi & Detail Struk */}
                 <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    type="button"
-                    onClick={(e) => handleOpenEdit(trx, e)}
-                    className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 border border-slate-200 dark:border-slate-700 transition-colors"
-                    title="Edit / Koreksi Transaksi"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => handleOpenDeleteConfirm(trx, e)}
-                    className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 border border-slate-200 dark:border-slate-700 transition-colors"
-                    title="Hapus Transaksi (Konfirmasi)"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {trx.status === 'BATAL (VOID)' || trx.status === 'BATAL' ? (
+                    <span className="px-2.5 py-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 rounded-lg border border-rose-200 dark:border-rose-900/60">
+                      Voided
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => handleOpenVoidModal(trx, e)}
+                      className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 border border-slate-200 dark:border-slate-700 transition-colors"
+                      title="Batalkan Transaksi (Kembalikan Stok)"
+                    >
+                      <Ban className="w-4 h-4" />
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -514,18 +489,21 @@ export function HistoryPage() {
               >
                 Cetak Struk
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                icon={<Edit3 className="w-4 h-4" />}
-                onClick={() => {
-                  const trx = selectedTrx;
-                  setSelectedTrx(null);
-                  handleOpenEdit(trx);
-                }}
-              >
-                Edit
-              </Button>
+              {selectedTrx && selectedTrx.status !== 'BATAL (VOID)' && selectedTrx.status !== 'BATAL' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={<Ban className="w-4 h-4 text-rose-600" />}
+                  onClick={() => {
+                    const trx = selectedTrx;
+                    setSelectedTrx(null);
+                    handleOpenVoidModal(trx);
+                  }}
+                  className="border-rose-200 text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                >
+                  Batalkan Pesanan
+                </Button>
+              )}
             </div>
             <Button size="sm" onClick={() => setSelectedTrx(null)}>
               Tutup
@@ -547,17 +525,17 @@ export function HistoryPage() {
             </div>
 
             <div className="space-y-2">
-              <div className="font-semibold text-slate-700">Rincian Item:</div>
-              <div className="divide-y divide-slate-100">
+              <div className="font-semibold text-slate-700 dark:text-slate-200">Rincian Item:</div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {selectedTrx.items.map((item, idx) => (
                   <div key={idx} className="py-1.5 flex justify-between">
                     <div>
-                      <div className="font-medium text-slate-800">{item.name}</div>
+                      <div className="font-medium text-slate-800 dark:text-slate-200">{item.name}</div>
                       <div className="text-slate-400 text-[11px]">
                         {item.qty} × {formatRupiah(item.price)}
                       </div>
                     </div>
-                    <div className="font-semibold text-slate-900">
+                    <div className="font-semibold text-slate-900 dark:text-white">
                       {formatRupiah(item.subtotal || item.price * item.qty)}
                     </div>
                   </div>
@@ -593,164 +571,131 @@ export function HistoryPage() {
         )}
       </Modal>
 
-      {/* 2. MODAL EDIT / UPDATE TRANSAKSI (Mencegah Salah Pencet) */}
+      {/* 2. MODAL KONFIRMASI BATALKAN TRANSAKSI (VOID & RESTOCK) */}
       <Modal
-        isOpen={Boolean(editingTrx)}
-        onClose={() => setEditingTrx(null)}
-        title="Edit / Koreksi Transaksi Kasir"
-        footer={
-          <div className="flex items-center justify-end gap-2 w-full">
-            <Button variant="outline" size="sm" onClick={() => setEditingTrx(null)}>
-              Batal
-            </Button>
-            <Button size="sm" onClick={handleSaveEdit}>
-              Simpan Perubahan
-            </Button>
-          </div>
-        }
-      >
-        {editingTrx && (
-          <form onSubmit={handleSaveEdit} className="space-y-4 text-xs text-left">
-            <div className="p-3 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900/60 text-blue-800 dark:text-blue-300 space-y-1">
-              <div className="font-bold">ID Transaksi: {editingTrx.id}</div>
-              <p className="text-[11px] text-blue-700">
-                Fitur ini membantu Anda memperbaiki kesalahan pencet pada nominal uang, metode bayar, atau status transaksi.
-              </p>
-            </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">Nama Kasir / Petugas</label>
-              <Input
-                value={editForm.cashierName}
-                onChange={(e) => setEditForm({ ...editForm, cashierName: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700">Metode Pembayaran</label>
-                <select
-                  value={editForm.paymentMethod}
-                  onChange={(e) => setEditForm({ ...editForm, paymentMethod: e.target.value })}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-600"
-                >
-                  <option value="TUNAI">TUNAI (Cash)</option>
-                  <option value="QRIS">QRIS / Transfer</option>
-                  <option value="TRANSFER">Transfer Bank BRI</option>
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700">Status Transaksi</label>
-                <select
-                  value={editForm.status}
-                  onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-600"
-                >
-                  <option value="SUKSES">SUKSES</option>
-                  <option value="BATAL (VOID)">BATAL (VOID)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700">Total Belanja (Rp)</label>
-                <Input
-                  type="number"
-                  value={editForm.totalAmount}
-                  onChange={(e) => setEditForm({ ...editForm, totalAmount: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700">
-                  Uang Diterima <span className="text-rose-600 font-bold">*Wajib Diisi</span>
-                </label>
-                <Input
-                  type="number"
-                  value={editForm.cashGiven}
-                  onChange={(e) => setEditForm({ ...editForm, cashGiven: e.target.value })}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex justify-between items-center">
-              <span className="font-medium text-slate-600 dark:text-slate-300">Kalkulasi Kembalian:</span>
-              <span className="font-bold text-emerald-700 text-sm">
-                {formatRupiah(Math.max(0, (Number(editForm.cashGiven) || 0) - (Number(editForm.totalAmount) || 0)))}
-              </span>
-            </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">Catatan Transaksi / Pembeli</label>
-              <Input
-                placeholder="Contoh: Salah pencet nominal tunai saat input"
-                value={editForm.note}
-                onChange={(e) => setEditForm({ ...editForm, note: e.target.value })}
-              />
-            </div>
-          </form>
-        )}
-      </Modal>
-
-      {/* 3. MODAL KONFIRMASI HAPUS TRANSAKSI (Mencegah Salah Hapus / Delete) */}
-      <Modal
-        isOpen={Boolean(deletingTrx)}
-        onClose={() => setDeletingTrx(null)}
-        title="Konfirmasi Hapus Transaksi"
+        isOpen={Boolean(voidingTrx)}
+        onClose={() => !isVoidLoading && setVoidingTrx(null)}
+        title="Konfirmasi Pembatalan Transaksi (Void)"
         footer={
           <div className="flex items-center justify-end gap-2 w-full">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setDeletingTrx(null)}
+              disabled={isVoidLoading}
+              onClick={() => setVoidingTrx(null)}
             >
-              Batal (Jangan Hapus)
+              Kembali
             </Button>
             <Button
               size="sm"
+              disabled={isVoidLoading}
               className="bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl"
-              onClick={handleConfirmDelete}
-              icon={<Trash2 className="w-4 h-4" />}
+              onClick={handleConfirmVoid}
+              icon={<Ban className="w-4 h-4" />}
             >
-              Ya, Hapus Transaksi
+              {isVoidLoading ? 'Memproses...' : 'Ya, Batalkan & Kembalikan Stok'}
             </Button>
           </div>
         }
       >
-        {deletingTrx && (
-          <div className="space-y-4 text-center py-2">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
-              <AlertTriangle className="w-8 h-8" />
+        {voidingTrx && (
+          <div className="space-y-4 text-left py-1 text-xs">
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold">Transaksi tidak akan dihapus dari riwayat</p>
+                <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                  Status transaksi akan diubah menjadi <strong>BATAL (VOID)</strong> agar tidak terjadi anomali data keuangan.
+                  Seluruh barang dalam pesanan ini akan <strong>otomatis dikembalikan ke stok produk</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-slate-700">
+                <span className="text-slate-500">ID Transaksi:</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white">{voidingTrx.id}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500">Total Nominal:</span>
+                <span className="font-extrabold text-slate-900 dark:text-white text-sm">{formatRupiah(voidingTrx.totalAmount)}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500">Petugas Kasir:</span>
+                <span className="font-medium text-slate-700 dark:text-slate-300">{voidingTrx.cashierName}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500">Jumlah Item:</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {voidingTrx.items?.length || 0} jenis ({voidingTrx.items?.reduce((a, b) => a + (b.qty || 1), 0) || 0} pcs)
+                </span>
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <h3 className="text-base font-bold text-slate-900">
-                Hapus Transaksi {deletingTrx.id}?
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
+                Alasan Pembatalan Transaksi:
+              </label>
+              <Input
+                value={voidReason}
+                onChange={(e) => setVoidReason(e.target.value)}
+                placeholder="Tuliskan alasan pembatalan..."
+              />
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* 3. MODAL SUKSES FEEDBACK PEMBATALAN TRANSAKSI (ANTI-AI SLOP) */}
+      <Modal
+        isOpen={Boolean(voidSuccessData)}
+        onClose={() => setVoidSuccessData(null)}
+        title="Pesanan Berhasil Dibatalkan"
+        footer={
+          <div className="flex items-center justify-end w-full">
+            <Button size="sm" onClick={() => setVoidSuccessData(null)}>
+              Selesai
+            </Button>
+          </div>
+        }
+      >
+        {voidSuccessData && (
+          <div className="space-y-4 py-2 text-center text-xs">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+              <RotateCcw className="w-6 h-6" />
+            </div>
+
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Transaksi Telah Dibatalkan (VOID)
               </h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
-                Tindakan ini dibuat dengan proteksi konfirmasi untuk mencegah salah pencet. Transaksi senilai{' '}
-                <span className="font-bold text-slate-800">{formatRupiah(deletingTrx.totalAmount)}</span> akan dihapus dari riwayat penjualan.
+              <p className="text-slate-500 dark:text-slate-400">
+                Data tetap tercatat di sistem pembukuan sebagai audit riwayat dan tidak hilang.
               </p>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-left space-y-1 text-slate-600 dark:text-slate-300 dark:text-slate-300">
-              <div className="flex justify-between">
-                <span>Waktu Transaksi:</span>
-                <span className="font-medium text-slate-800">{formatTanggal(deletingTrx.date)}</span>
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-left space-y-2">
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                <span>Nota Transaksi:</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white">{voidSuccessData.id}</span>
               </div>
-              <div className="flex justify-between">
-                <span>Kasir Petugas:</span>
-                <span className="font-medium text-slate-800">{deletingTrx.cashierName}</span>
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                <span>Nominal Dibatalkan:</span>
+                <span className="font-bold text-slate-900 dark:text-white">{formatRupiah(voidSuccessData.totalAmount)}</span>
               </div>
-              <div className="flex justify-between">
-                <span>Metode Pembayaran:</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200">{deletingTrx.paymentMethod}</span>
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                <span>Stok Dikembalikan:</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  +{voidSuccessData.itemsCount} unit ke katalog
+                </span>
               </div>
+            </div>
+
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-left">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+              <span className="text-[11px] leading-tight font-medium">
+                Semua stok produk pada transaksi ini telah otomatis dikembalikan ke etalase & halaman produk.
+              </span>
             </div>
           </div>
         )}

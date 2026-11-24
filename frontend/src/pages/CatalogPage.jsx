@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { STORE_PROFILE, CATEGORIES } from '../data/mockData';
-import { getProductsApi, getCategoriesApi } from '../services/productService';
+import { getPublicProductsApi, getCategoriesApi } from '../services/productService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -60,8 +60,8 @@ export function CatalogPage() {
   });
 
   useEffect(() => {
-    // Ambil data produk murni dari REST API backend
-    getProductsApi().then((data) => {
+    // Ambil data produk murni dari REST API backend melalui endpoint katalog publik
+    getPublicProductsApi().then((data) => {
       if (Array.isArray(data)) {
         setProducts(data);
       }
