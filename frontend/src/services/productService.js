@@ -439,24 +439,116 @@ export async function getPublicProductsApi() {
   try {
     const response = await apiClient.get('/public/products');
     if (response.data && response.data.success && Array.isArray(response.data.data)) {
-      return response.data.data.map((item) => ({
-        id: item.id,
-        name: item.name,
-        price: item.price,
-        unit: item.unit || 'pack',
-        categoryId: item.categoryId,
-        category: item.category?.name || 'Makanan Beku',
-        imageUrl: item.imageUrl || '/placeholder-frozen.svg',
-        description: item.description || '',
-        isAvailable: item.isAvailable,
-        // Pada etalase publik, kuantitas riil disederhanakan
-        stock: item.isAvailable ? 99 : 0,
-      }));
+      // Ambil cache produk lokal sebagai sumber data pelengkap stok jika diperlukan
+      let localProducts = [];
+      try {
+        const cached = localStorage.getItem('frozen_food_azizah_products');
+        if (cached) localProducts = JSON.parse(cached) || [];
+      } catch {
+        localProducts = [];
+      }
+
+      return response.data.data.map((item) => {
+        const img = item.imageUrl || item.image || '/logo-azizah.png';
+        const categoryId = item.category?.id || item.categoryId || 'all';
+        const categoryName = item.category?.name || item.categoryName || 'Makanan Beku';
+
+        // Baca stok langsung dari backend database; fallback ke cache lokal jika backend tidak menyertakan stok
+        let actualStock = 0;
+        if (item.stock !== undefined && item.stock !== null) {
+          actualStock = Number(item.stock) || 0;
+        } else {
+          const match = localProducts.find((p) => p.id === item.id || p.name === item.name);
+          if (match && match.stock !== undefined) {
+            actualStock = Number(match.stock) || 0;
+          }
+        }
+
+        const isAvailable = actualStock > 0 || item.status === 'Tersedia';
+
+        return {
+          id: item.id,
+          name: item.name,
+          price: Number(item.price) || 0,
+          unit: item.unit || 'pack',
+          categoryId: categoryId,
+          category: categoryId,
+          categoryName: categoryName,
+          image: img,
+          imageUrl: img,
+          description: item.description || '',
+          isAvailable: isAvailable,
+          stock: actualStock,
+          minStock: Number(item.minStock) || 5,
+        };
+      });
     }
   } catch (err) {
     console.info('Gagal memuat produk dari /public/products, fallback ke produk lokal:', err.message);
   }
   return getProductsApi();
+}
+
+/**
+ * 6. Mengambil daftar kategori publik tanpa autentikasi login.
+ * Mengirim request ke GET /api/v1/public/categories.
+ * @returns {Promise<Array<object>>}
+ */
+export async function getPublicCategoriesApi() {
+  try {
+    const response = await apiClient.get('/public/categories');
+    if (response.data && response.data.success && Array.isArray(response.data.data)) {
+      return response.data.data.map((c) => ({
+        id: c.id,
+        name: c.name,
+        productCount: c.productCount || 0,
+      }));
+    }
+  } catch (err) {
+    console.info('Endpoint /public/categories backend offline, memuat data kategori reguler:', err.message);
+  }
+  return getCategoriesApi();
+}
+
+/**
+ * 7. Mengambil detail satu kategori berdasarkan ID (UUID).
+ * Mengirim request ke GET /api/v1/categories/:id.
+ * @param {string} id - UUID kategori.
+ * @returns {Promise<object|null>}
+ */
+export async function getCategoryByIdApi(id) {
+  try {
+    const response = await apiClient.get(`/categories/${id}`);
+    if (response.data && response.data.success && response.data.data) {
+      return response.data.data;
+    }
+  } catch (err) {
+    console.info(`Gagal mengambil detail kategori ${id}:`, err.message);
+  }
+  return null;
+}
+
+/**
+ * 8. Memperbarui stok produk secara langsung via endpoint produk.
+ * Mengirim request ke POST /api/v1/products/:id/stock.
+ * @param {string} id - UUID produk.
+ * @param {{ quantityChange: number, type?: string, note?: string }} payload
+ * @returns {Promise<object|null>}
+ */
+export async function updateProductStockApi(id, { quantityChange, type = 'RESTOCK', note = '' }) {
+  try {
+    const response = await apiClient.post(`/products/${id}/stock`, {
+      quantityChange,
+      type,
+      note,
+    });
+    if (response.data && response.data.success) {
+      return response.data.data;
+    }
+  } catch (err) {
+    console.info(`Gagal memperbarui stok produk ${id} via /products/:id/stock:`, err.message);
+  }
+  return null;
 }
 
 /**

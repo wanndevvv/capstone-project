@@ -12,7 +12,6 @@ import {
   adjustStockApi,
   getStockMovementsApi,
 } from '../services/productService';
-import { PromoCaptionModal } from '../components/products/PromoCaptionModal';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { compressImageToWebP } from '../utils/imageCompressor';
 import { exportToCsv } from '../utils/csvExport';
@@ -181,12 +180,6 @@ export function ProductsPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-
-  // ==========================================
-  // STATE MODAL GENERATOR CAPTION AI (ANTI-AI SLOP)
-  // ==========================================
-  const [captionProduct, setCaptionProduct] = useState(null);
-  const [isCaptionModalOpen, setIsCaptionModalOpen] = useState(false);
 
   // Sinkronkan riwayat mutasi stok dari database backend saat tab mutasi aktif
   useEffect(() => {
@@ -851,11 +844,15 @@ export function ProductsPage() {
                   {/* Bagian Kiri: Thumbnail & Metadata Produk */}
                   <div className="flex items-center gap-3.5 min-w-0">
                     <img
-                      src={p.image}
+                      src={p.image || p.imageUrl || '/logo-azizah.png'}
                       alt={p.name}
                       className="w-16 h-16 rounded-xl object-cover bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs"
                       loading="lazy"
                       decoding="async"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = '/logo-azizah.png';
+                      }}
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -888,20 +885,6 @@ export function ProductsPage() {
 
                     {/* Tombol Aksi: Atur Stok, Edit, Hapus */}
                     <div className="flex items-center gap-2 flex-wrap">
-                      {/* Tombol Buat Caption Promosi Medsos AI */}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setCaptionProduct(p);
-                          setIsCaptionModalOpen(true);
-                        }}
-                        className="rounded-xl font-semibold text-xs border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        title="Buat caption promosi media sosial untuk produk ini dengan AI"
-                      >
-                        Caption AI
-                      </Button>
-
                       <Button
                         size="sm"
                         variant="outline"
@@ -1498,11 +1481,15 @@ export function ProductsPage() {
 
             <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
               <img
-                src={deletingProduct.image}
+                src={deletingProduct.image || deletingProduct.imageUrl || '/logo-azizah.png'}
                 alt={deletingProduct.name}
                 className="w-14 h-14 rounded-xl object-cover bg-white border border-slate-200 shrink-0"
                 loading="lazy"
                 decoding="async"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/logo-azizah.png';
+                }}
               />
               <div className="text-xs">
                 <div className="font-bold text-slate-900">{deletingProduct.name}</div>
@@ -1599,15 +1586,6 @@ export function ProductsPage() {
           </div>
         </form>
       </Modal>
-
-      {/* ========================================================= */}
-      {/* MODAL 7: GENERATOR CAPTION PROMOSI AI (ANTI-AI SLOP)      */}
-      {/* ========================================================= */}
-      <PromoCaptionModal
-        isOpen={isCaptionModalOpen}
-        onClose={() => setIsCaptionModalOpen(false)}
-        product={captionProduct}
-      />
     </div>
   );
 }

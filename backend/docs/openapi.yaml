@@ -27,6 +27,7 @@ paths:
       summary: Login Pengguna (Owner / Staff)
       tags:
         - Autentikasi
+      security: []
       requestBody:
         required: true
         content:
@@ -415,6 +416,8 @@ paths:
       summary: Ambil detail kategori berdasarkan ID
       tags:
         - Kategori
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -1587,6 +1590,7 @@ paths:
       description: Mengambil data informasi toko (nama, deskripsi, alamat lengkap Lupak Dalam, jam operasional, kontak WhatsApp, dan link medsos) untuk halaman depan publik tanpa autentikasi login.
       tags:
         - Publik
+      security: []
       responses:
         '200':
           description: Berhasil mengambil profil gerai usaha
@@ -1661,6 +1665,7 @@ paths:
       description: Mengambil daftar produk aktif dengan status ketersediaan (Tersedia atau Habis). Sesuai PRD, jumlah stok fisik riil tidak ditampilkan ke pengunjung publik demi privasi inventaris toko.
       tags:
         - Publik
+      security: []
       parameters:
         - name: search
           in: query
@@ -1698,6 +1703,7 @@ paths:
                   - id: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
                     name: "Nugget Ayam Crispy 500g"
                     price: 35000
+                    stock: 25
                     category:
                       id: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
                       name: "Nugget & Sosis"
@@ -1708,6 +1714,7 @@ paths:
                   - id: "c32fb8e2-9f63-4f1f-c8e7-4f9ef422f932"
                     name: "Sosis Sapi Premium 500g"
                     price: 45000
+                    stock: 0
                     category:
                       id: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
                       name: "Nugget & Sosis"
@@ -1727,6 +1734,7 @@ paths:
       description: Mengambil daftar kategori makanan beku aktif untuk menu filter navigasi di halaman katalog publik tanpa login.
       tags:
         - Publik
+      security: []
       responses:
         '200':
           description: Berhasil mengambil daftar kategori publik

@@ -156,6 +156,26 @@ export async function getTransactionsApi() {
 }
 
 /**
+ * Mengambil detail satu transaksi berdasarkan ID / UUID dari backend.
+ * Mengirim request ke GET /api/v1/transactions/:id.
+ *
+ * @param {string} id - UUID transaksi atau nomor invoice.
+ * @returns {Promise<object|null>}
+ */
+export async function getTransactionByIdApi(id) {
+  if (!id) return null;
+  try {
+    const response = await apiClient.get(`/transactions/${encodeURIComponent(id)}`);
+    if (response.data && response.data.success && response.data.data) {
+      return normalizeTransactionFromBackend(response.data.data);
+    }
+  } catch (err) {
+    console.info('Gagal mengambil rincian transaksi dari backend:', err.message);
+  }
+  return null;
+}
+
+/**
  * Mengambil ringkasan statistik penjualan harian dari backend atau komputasi lokal.
  * @returns {Promise<object>}
  */

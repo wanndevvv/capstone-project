@@ -11,6 +11,7 @@ import {
 } from '../../utils/receiptSettings';
 import { ReceiptModal } from './ReceiptModal';
 import { apiClient } from '../../services/api';
+import { getStoreProfileApi, updateStoreProfileApi } from '../../services/storeProfileService';
 import {
   Store,
   Printer,
@@ -87,6 +88,17 @@ export function SettingsModal({ isOpen, onClose }) {
     const timer = setTimeout(() => {
       setCashierSettings(getReceiptSettings());
       setPasswordError('');
+      getStoreProfileApi().then((profile) => {
+        if (profile && profile.name) {
+          setStoreSettings((prev) => ({
+            ...prev,
+            name: profile.name,
+            address: profile.address,
+            phone: profile.phone,
+            operatingHours: profile.operatingHours,
+          }));
+        }
+      });
     }, 0);
     return () => clearTimeout(timer);
   }, [isOpen]);
@@ -131,9 +143,14 @@ export function SettingsModal({ isOpen, onClose }) {
   };
 
   // Handler Simpan Pengaturan Toko (Owner)
-  const handleSaveStoreSettings = (e) => {
+  const handleSaveStoreSettings = async (e) => {
     e.preventDefault();
     localStorage.setItem(STORE_SETTINGS_KEY, JSON.stringify(storeSettings));
+    try {
+      await updateStoreProfileApi(storeSettings);
+    } catch (err) {
+      console.info('Gagal sinkron profil toko ke backend:', err.message);
+    }
     triggerSuccess('Pengaturan profil toko berhasil diperbarui!');
   };
 

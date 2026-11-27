@@ -100,7 +100,7 @@ export function DashboardGreeting() {
     : 'Terminal kasir POS Toko Frozen Food Azizah siap melayani transaksi pelanggan';
 
   return (
-    <div className="w-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-2xs mb-6 transition-all duration-200">
+    <div className="w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm mb-6 transition-all duration-200 lg:sticky lg:top-4 lg:z-30">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Sisi Kiri: Ucapan Typewriter & Subteks */}
         <div className="space-y-1 min-w-0">

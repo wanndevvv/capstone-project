@@ -394,11 +394,15 @@ export function CashierPage() {
                   <div>
                     <div className="relative aspect-4/3 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 mb-2.5">
                       <img
-                        src={product.image}
+                        src={product.image || product.imageUrl || '/logo-azizah.png'}
                         alt={product.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         loading="lazy"
                         decoding="async"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = '/logo-azizah.png';
+                        }}
                       />
                       <div className="absolute top-2 right-2">
                         <Badge variant={status.variant} showDot>

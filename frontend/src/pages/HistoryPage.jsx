@@ -40,21 +40,32 @@ const MONTH_NAMES = [
   { value: '12', label: 'Desember' },
 ];
 
-const CURRENT_YEAR = new Date().getFullYear();
-
 /**
- * Menghasilkan daftar tahun transaksi yang tersedia secara murni (pure).
+ * Menghasilkan daftar tahun transaksi jangka panjang dan dinamis.
+ * Mendukung opsi tahun dari awal rintisan toko (2024) hingga tahun masa depan (+5 tahun / min 2030).
+ *
  * @param {Array} transactions - Daftar transaksi.
  * @returns {Array<number>}
  */
 function getAvailableYears(transactions) {
-  const years = new Set([CURRENT_YEAR]);
-  transactions.forEach((t) => {
-    if (t.date) {
-      const y = new Date(t.date).getFullYear();
-      if (!isNaN(y)) years.add(y);
-    }
-  });
+  const currentYear = new Date().getFullYear();
+  const startYear = 2024; // Tahun awal rintisan toko Frozen Food Azizah
+  const endYear = Math.max(currentYear + 5, 2030); // Opsi tahun jangka panjang
+
+  const years = new Set();
+  for (let y = startYear; y <= endYear; y++) {
+    years.add(y);
+  }
+
+  if (Array.isArray(transactions)) {
+    transactions.forEach((t) => {
+      if (t.date) {
+        const y = new Date(t.date).getFullYear();
+        if (!isNaN(y)) years.add(y);
+      }
+    });
+  }
+
   return Array.from(years).sort((a, b) => b - a);
 }
 
@@ -73,6 +84,7 @@ export function HistoryPage() {
   const [methodFilter, setMethodFilter] = useState('ALL');
   const [monthFilter, setMonthFilter] = useState('ALL');
   const [yearFilter, setYearFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'SUCCESS' | 'VOID'
 
   const [selectedTrx, setSelectedTrx] = useState(null);
   const [printingTrx, setPrintingTrx] = useState(null);
@@ -100,6 +112,14 @@ export function HistoryPage() {
 
     let matchMonth = true;
     let matchYear = true;
+    let matchStatus = true;
+
+    const isVoid = trx.status === 'BATAL (VOID)' || trx.status === 'BATAL' || trx.status === 'VOID';
+    if (statusFilter === 'SUCCESS') {
+      matchStatus = !isVoid;
+    } else if (statusFilter === 'VOID') {
+      matchStatus = isVoid;
+    }
 
     if (trx.date) {
       const d = new Date(trx.date);
@@ -113,7 +133,7 @@ export function HistoryPage() {
       }
     }
 
-    return matchSearch && matchMethod && matchMonth && matchYear;
+    return matchSearch && matchMethod && matchStatus && matchMonth && matchYear;
   });
 
   // Handler Buka Modal Konfirmasi Batalkan Transaksi (Void)
@@ -155,13 +175,17 @@ export function HistoryPage() {
   };
 
   // Handler Ekspor Riwayat Transaksi ke Excel Berwarna (.xls)
-  // Menyesuaikan judul, subjudul, metadata, dan nama berkas berdasarkan filter bulan & tahun
+  // Menyesuaikan judul, subjudul, metadata, dan nama berkas berdasarkan filter bulan & tahun.
+  // Transaksi berstatus VOID tidak dimasukkan ke dalam perhitungan hasil rekapitulasi Excel.
   const handleExportExcel = () => {
-    const totalOmset = filteredTransactions.reduce((sum, t) => sum + (Number(t.totalAmount) || 0), 0);
+    const exportableTransactions = filteredTransactions.filter(
+      (t) => t.status !== 'BATAL (VOID)' && t.status !== 'BATAL' && t.status !== 'VOID'
+    );
+    const totalOmset = exportableTransactions.reduce((sum, t) => sum + (Number(t.totalAmount) || 0), 0);
     const summaryCards = [
-      { label: 'Total Transaksi', value: `${filteredTransactions.length} Pesanan` },
-      { label: 'Akumulasi Omset', value: formatRupiah(totalOmset) },
-      { label: 'Status Audit', value: 'Sesuai Sistem POS' },
+      { label: 'Total Pesanan Sah', value: `${exportableTransactions.length} Transaksi` },
+      { label: 'Akumulasi Omset Bersih', value: formatRupiah(totalOmset) },
+      { label: 'Status Audit', value: 'Bebas Transaksi Batal/Void' },
     ];
 
     const selectedMonthObj = MONTH_NAMES.find((m) => m.value === String(monthFilter));
@@ -193,7 +217,7 @@ export function HistoryPage() {
       { key: 'status', label: 'Status', align: 'center', isBadge: true, width: 100 },
     ];
 
-    const rows = filteredTransactions.map((trx) => ({
+    const rows = exportableTransactions.map((trx) => ({
       id: trx.id,
       date: formatTanggal(trx.date),
       cashierName: trx.cashierName || 'Kasir',
@@ -216,7 +240,7 @@ export function HistoryPage() {
         { label: 'Filter Bulan', value: monthLabel },
         { label: 'Filter Tahun', value: yearLabel },
         { label: 'Filter Pembayaran', value: methodFilter === 'ALL' ? 'Semua Metode' : methodFilter },
-        { label: 'Total Rekaman', value: `${filteredTransactions.length} Transaksi` },
+        { label: 'Total Pesanan Sah', value: `${exportableTransactions.length} Transaksi` },
       ],
       summaryCards,
       columns,
@@ -350,17 +374,41 @@ export function HistoryPage() {
                 </button>
               ))}
             </div>
+
+            {/* Filter Status Transaksi: Semua, Pesanan Sah, Dibatalkan (Void) */}
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar border-l border-slate-200 dark:border-slate-700 pl-1.5">
+              {[
+                { key: 'ALL', label: 'Semua Status' },
+                { key: 'SUCCESS', label: 'Pesanan Sah' },
+                { key: 'VOID', label: 'Batal (Void)' },
+              ].map((st) => (
+                <button
+                  key={st.key}
+                  type="button"
+                  onClick={() => setStatusFilter(st.key)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${statusFilter === st.key
+                      ? st.key === 'VOID'
+                        ? 'bg-rose-600 text-white shadow-2xs'
+                        : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-2xs'
+                      : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80'
+                    }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Info Filter Aktif */}
-        {(monthFilter !== 'ALL' || yearFilter !== 'ALL' || methodFilter !== 'ALL' || searchQuery) && (
+        {(monthFilter !== 'ALL' || yearFilter !== 'ALL' || methodFilter !== 'ALL' || statusFilter !== 'ALL' || searchQuery) && (
           <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-900/60 text-xs text-blue-900 dark:text-blue-300">
             <span className="font-medium">
               Menampilkan <strong>{filteredTransactions.length}</strong> transaksi
               {monthFilter !== 'ALL' && ` • Bulan ${MONTH_NAMES.find((m) => m.value === monthFilter)?.label}`}
               {yearFilter !== 'ALL' && ` • Tahun ${yearFilter}`}
               {methodFilter !== 'ALL' && ` • Metode ${methodFilter}`}
+              {statusFilter !== 'ALL' && ` • ${statusFilter === 'SUCCESS' ? 'Pesanan Sah Saja' : 'Batal/Void Saja'}`}
             </span>
             <button
               type="button"
@@ -369,6 +417,7 @@ export function HistoryPage() {
                 setMonthFilter('ALL');
                 setYearFilter('ALL');
                 setMethodFilter('ALL');
+                setStatusFilter('ALL');
               }}
               className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
             >

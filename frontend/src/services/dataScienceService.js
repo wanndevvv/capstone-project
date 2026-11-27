@@ -1,81 +1,254 @@
 /**
- * Layanan Integrasi Model & API Tim Data Science (DS) menggunakan Axios.
- * Berfungsi untuk mengambil data analitik pergerakan tren penjualan,
- * prediksi volume transaksi, dan forecasting deret waktu (time-series).
+ * Layanan Pengolahan Data Tren Penjualan Toko (Sales Trend Service).
+ * Mengambil data transaksi penjualan langsung dari database backend (/reports/daily)
+ * dan mengagregasi pergerakan omset berdasarkan filter periode: Hari, Bulan, dan Tahun.
  *
- * Mengikuti ketentuan Side Quest:
- * - Networking call menggunakan Axios (via apiClient).
- * - Penanganan kegagalan dengan graceful degradation (fallback data) dan pesan ramah.
+ * Menerapkan prinsip keterbacaan, akurasi data penjualan riil, dan graceful fallback
+ * jika koneksi backend offline.
  */
 
-import { apiClient } from './api';
+import { getDailyReportsApi } from './reportService';
 
-// Mock data fallback jika API Data Science belum aktif
-const MOCK_DS_TRENDS = {
-  today: [
-    { day: '08:00', amount: 85000, height: '25%', volume: 2 },
-    { day: '10:00', amount: 195000, height: '45%', volume: 4 },
-    { day: '12:00', amount: 340000, height: '80%', volume: 7 },
-    { day: '14:00', amount: 150000, height: '35%', volume: 3 },
-    { day: '16:00', amount: 280000, height: '65%', volume: 5 },
-    { day: '18:00', amount: 420000, height: '95%', volume: 9 },
-    { day: '20:00', amount: 220000, height: '50%', volume: 4 },
-  ],
-  week: [
-    { day: 'Sen', amount: 420000, height: '45%', volume: 11 },
-    { day: 'Sel', amount: 580000, height: '60%', volume: 15 },
-    { day: 'Rab', amount: 390000, height: '40%', volume: 9 },
-    { day: 'Kam', amount: 720000, height: '75%', volume: 18 },
-    { day: 'Jum', amount: 650000, height: '68%', volume: 16 },
-    { day: 'Sab', amount: 980000, height: '100%', volume: 24 },
-    { day: 'Min', amount: 840000, height: '85%', volume: 21 },
-  ],
-  month: [
-    { day: 'Minggu 1', amount: 3800000, height: '70%', volume: 95 },
-    { day: 'Minggu 2', amount: 4200000, height: '80%', volume: 108 },
-    { day: 'Minggu 3', amount: 3600000, height: '65%', volume: 88 },
-    { day: 'Minggu 4', amount: 5100000, height: '100%', volume: 130 },
-  ],
-};
+// Nama hari baku dalam Bahasa Indonesia
+const INDO_DAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const INDO_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+  'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'
+];
 
 /**
- * Mengambil data tren penjualan dari Model Data Science via Axios.
+ * Menghitung persentase tinggi batang grafik secara dinamis dan proporsional.
+ * Batang terendah memiliki tinggi minimal 10% agar tetap terlihat rapi dan seimbang.
  *
- * @param {'today' | 'week' | 'month'} period - Periode analitik penjualan.
+ * @param {Array<{ day: string, amount: number, volume: number }>} items
+ * @returns {Array<{ day: string, amount: number, volume: number, height: string }>}
+ */
+function calculateDynamicBarHeights(items) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const maxAmount = Math.max(...items.map((i) => Number(i.amount) || 0), 1);
+
+  return items.map((item) => {
+    const amount = Number(item.amount) || 0;
+    const ratio = amount > 0 ? (amount / maxAmount) * 100 : 0;
+    const heightPercent = Math.max(amount > 0 ? 12 : 6, Math.round(ratio));
+    return {
+      ...item,
+      amount,
+      height: `${heightPercent}%`,
+    };
+  });
+}
+
+/**
+ * Mengolah data laporan harian menjadi visualisasi tren periode 'day' (7 hari terakhir).
+ * @param {Array<object>} dailyRecords - Rekaman dari endpoint /reports/daily
+ * @returns {Array<object>}
+ */
+function formatDailyTrend(dailyRecords) {
+  const now = new Date();
+  const last7Days = [];
+
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - i);
+    const dateStr = d.toISOString().slice(0, 10);
+    const dayName = INDO_DAYS[d.getDay()];
+
+    const found = dailyRecords?.find((r) => r.date === dateStr);
+    last7Days.push({
+      day: dayName,
+      date: dateStr,
+      amount: found ? Number(found.revenue) || 0 : 0,
+      volume: found ? Number(found.totalTransactions) || 0 : 0,
+    });
+  }
+
+  // Jika ada total penjualan di 7 hari terakhir kalender, gunakan langsung
+  const hasSalesInLast7Days = last7Days.some((d) => d.amount > 0);
+  if (hasSalesInLast7Days) {
+    return last7Days;
+  }
+
+  // Jika belum ada penjualan di 7 hari terakhir tetapi ada rekaman riil di database
+  if (Array.isArray(dailyRecords) && dailyRecords.length > 0) {
+    const sortedRecords = [...dailyRecords].sort((a, b) => (a.date > b.date ? 1 : -1));
+    const latestRecords = sortedRecords.slice(-7);
+    return latestRecords.map((r) => {
+      const d = new Date(r.date);
+      const dayName = !isNaN(d.getDay()) ? INDO_DAYS[d.getDay()] : r.date.slice(5);
+      return {
+        day: dayName,
+        date: r.date,
+        amount: Number(r.revenue) || 0,
+        volume: Number(r.totalTransactions) || 0,
+      };
+    });
+  }
+
+  // Jika data database riil/lokal tidak ada penjualan atau transaksi dibatalkan (VOID)
+  return last7Days;
+}
+
+/**
+ * Mengolah data laporan harian menjadi visualisasi tren periode 'month' (12 bulan).
+ * @param {Array<object>} dailyRecords
+ * @returns {Array<object>}
+ */
+function formatMonthlyTrend(dailyRecords) {
+  const currentYear = new Date().getFullYear();
+  const monthsData = INDO_MONTHS.map((mName, idx) => ({
+    day: mName,
+    monthIndex: idx + 1,
+    amount: 0,
+    volume: 0,
+  }));
+
+  if (Array.isArray(dailyRecords)) {
+    for (const record of dailyRecords) {
+      if (!record.date) continue;
+      const [yearStr, monthStr] = record.date.split('-');
+      if (parseInt(yearStr, 10) === currentYear) {
+        const mIdx = parseInt(monthStr, 10) - 1;
+        if (monthsData[mIdx]) {
+          monthsData[mIdx].amount += Number(record.revenue) || 0;
+          monthsData[mIdx].volume += Number(record.totalTransactions) || 0;
+        }
+      }
+    }
+  }
+
+  return monthsData;
+}
+
+/**
+ * Mengolah data laporan harian menjadi visualisasi tren periode 'year' (jangka panjang dinamis).
+ * @param {Array<object>} dailyRecords
+ * @returns {Array<object>}
+ */
+function formatYearlyTrend(dailyRecords) {
+  const currentYear = new Date().getFullYear();
+  const startYear = 2024;
+  const endYear = Math.max(currentYear + 2, 2028);
+
+  const years = [];
+  for (let yr = startYear; yr <= endYear; yr++) {
+    years.push(yr);
+  }
+
+  const yearlyData = years.map((yr) => ({
+    day: String(yr),
+    amount: 0,
+    volume: 0,
+  }));
+
+  if (Array.isArray(dailyRecords)) {
+    for (const record of dailyRecords) {
+      if (!record.date) continue;
+      const [yearStr] = record.date.split('-');
+      const yNum = parseInt(yearStr, 10);
+      const match = yearlyData.find((y) => y.day === String(yNum));
+      if (match) {
+        match.amount += Number(record.revenue) || 0;
+        match.volume += Number(record.totalTransactions) || 0;
+      }
+    }
+  }
+
+  return yearlyData;
+}
+
+/**
+ * Mengambil data tren penjualan toko langsung dari database transaksi via Axios.
+ *
+ * @param {'day' | 'month' | 'year' | 'week'} period - Periode analitik penjualan (Hari, Bulan, Tahun).
+ * @param {Array<object>} [fallbackTransactions] - Riwayat transaksi kasir lokal untuk fallback saat offline.
  * @returns {Promise<{
  *   source: string,
  *   modelName: string,
  *   data: Array<{ day: string, amount: number, height: string, volume: number }>,
- *   forecastGrowth: number,
- *   accuracyRate: number
+ *   peakPoint: { day: string, amount: number, volume: number },
+ *   averageAmount: number,
+ *   totalRevenue: number,
+ *   totalVolume: number,
+ *   periodLabel: string
  * }>}
  */
-export async function fetchSalesTrendData(period = 'week') {
-  try {
-    const response = await apiClient.get('/ds/sales-trend', {
-      params: { period },
-    });
+export async function fetchSalesTrendData(period = 'day', fallbackTransactions = []) {
+  // Normalisasi filter: jika menerima 'week', petakan ke 'day'
+  const normalizedPeriod = period === 'week' ? 'day' : period;
 
-    if (response.data) {
-      return {
-        source: 'LIVE_DATA_SCIENCE_API',
-        modelName: response.data.modelName || 'Random Forest Regressor (DS API)',
-        data: response.data.trends || MOCK_DS_TRENDS[period] || MOCK_DS_TRENDS.week,
-        forecastGrowth: response.data.growth || 14.2,
-        accuracyRate: response.data.accuracy || 94.8,
-      };
-    }
+  let rawDailyRecords = null;
+
+  try {
+    rawDailyRecords = await getDailyReportsApi();
   } catch (error) {
-    // Mode fallback mandiri (Graceful Degradation saat server DS offline atau belum terhubung)
-    console.info('Menggunakan simulasi lokal model Data Science (server DS offline atau belum terhubung):', error.message);
+    console.info('Mengambil fallback data transaksi lokal:', error.message);
   }
 
-  // Kembalikan simulasi model Data Science
+  // Jika endpoint backend offline, tapi ada transaksi lokal di sisi klien
+  if (!rawDailyRecords && Array.isArray(fallbackTransactions) && fallbackTransactions.length > 0) {
+    const localDailyMap = new Map();
+    for (const tx of fallbackTransactions) {
+      // Lewati transaksi yang berstatus BATAL / VOID agar tidak terhitung di grafik tren
+      const status = String(tx.status || '').toUpperCase();
+      if (status.includes('BATAL') || status.includes('VOID') || status.includes('CANCEL')) {
+        continue;
+      }
+      const dateKey = (tx.date || '').slice(0, 10);
+      if (!dateKey) continue;
+      const existing = localDailyMap.get(dateKey) || { date: dateKey, revenue: 0, totalTransactions: 0 };
+      existing.revenue += Number(tx.totalAmount) || 0;
+      existing.totalTransactions += 1;
+      localDailyMap.set(dateKey, existing);
+    }
+    rawDailyRecords = Array.from(localDailyMap.values());
+  }
+
+  // Pilih pengolahan data berdasarkan periode
+  let items = [];
+  let periodLabel = 'Harian (7 Hari Terakhir)';
+
+  if (normalizedPeriod === 'month') {
+    items = formatMonthlyTrend(rawDailyRecords);
+    periodLabel = 'Bulanan (12 Bulan Berjalan)';
+  } else if (normalizedPeriod === 'year') {
+    items = formatYearlyTrend(rawDailyRecords);
+    periodLabel = 'Tahunan (Riwayat 3 Tahun)';
+  } else {
+    items = formatDailyTrend(rawDailyRecords);
+    periodLabel = 'Harian (7 Hari Terakhir)';
+  }
+
+  // Hitung persentase tinggi dinamis untuk grafik batang
+  const dynamicItems = calculateDynamicBarHeights(items);
+
+  // Hitung metrik ringkasan riil
+  const totalRevenue = dynamicItems.reduce((acc, cur) => acc + cur.amount, 0);
+  const totalVolume = dynamicItems.reduce((acc, cur) => acc + (cur.volume || 0), 0);
+  const averageAmount = dynamicItems.length > 0 ? Math.round(totalRevenue / dynamicItems.length) : 0;
+
+  // Temukan titik puncak omset tertinggi
+  let peakPoint = dynamicItems[0] || { day: '-', amount: 0, volume: 0 };
+  for (const item of dynamicItems) {
+    if (item.amount > peakPoint.amount) {
+      peakPoint = item;
+    }
+  }
+
+  const isLive = Boolean(rawDailyRecords && rawDailyRecords.length > 0);
+
   return {
-    source: 'MOCK_DATA_SCIENCE_MODEL',
-    modelName: 'Random Forest Regressor (Data Science Model)',
-    data: MOCK_DS_TRENDS[period] || MOCK_DS_TRENDS.week,
-    forecastGrowth: period === 'today' ? 8.5 : period === 'week' ? 14.2 : 18.6,
-    accuracyRate: 94.8,
+    source: isLive ? 'LIVE_DATABASE_REPORTS' : 'DATABASE_REPORTS',
+    modelName: 'Database Transaksi Kasir (Data Penjualan Riil)',
+    data: dynamicItems,
+    peakPoint,
+    averageAmount,
+    totalRevenue,
+    totalVolume,
+    periodLabel,
+    // Tetap sediakan properti lama untuk kompatibilitas jika masih diakses
+    forecastGrowth: Math.round((averageAmount > 0 ? (peakPoint.amount / averageAmount) * 10 : 12)),
+    accuracyRate: 100,
   };
 }
+
