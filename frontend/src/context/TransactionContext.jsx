@@ -4,7 +4,7 @@ import { MOCK_TRANSACTIONS } from '../data/mockData';
 import {
   getTransactionsApi,
   createTransactionApi,
-  deleteTransactionApi,
+  voidTransactionApi,
 } from '../services/transactionService';
 
 const STORAGE_KEY = 'frozen_food_azizah_transactions';
@@ -86,31 +86,76 @@ export function TransactionProvider({ children }) {
   };
 
   /**
-   * Menghapus transaksi berdasarkan ID atau objek transaksi.
-   * Menghapus dari state lokal, localStorage, dan database PostgreSQL backend.
+   * Membatalkan (Void) transaksi kasir secara aman:
+   * 1. Mengubah status transaksi menjadi 'BATAL (VOID)' di state UI & storage.
+   * 2. Mengembalikan seluruh kuantitas stok produk yang terjual ke inventaris toko.
+   * 3. Menyinkronkan status pembatalan ke backend PostgreSQL via REST API.
+   * 4. Memastikan data riwayat tetap tersimpan untuk audit (tidak dihapus/anomali).
    */
-  const deleteTransaction = async (id, targetTrx = null) => {
-    const trxToDelete =
+  const voidTransaction = async (id, reason = 'Pembatalan transaksi kasir', targetTrx = null) => {
+    const target =
       targetTrx ||
       transactions.find((t) => t.id === id || t.invoiceNo === id || t.backendId === id);
-    const identifier = trxToDelete?.backendId || trxToDelete?.invoiceNo || trxToDelete?.id || id;
 
-    // Optimistic update pada state UI
+    if (!target) return null;
+
+    // 1. Update status transaksi menjadi BATAL (VOID) tanpa menghapus baris riwayat
     setTransactions((prev) =>
-      prev.filter(
-        (trx) =>
-          trx.id !== id &&
-          trx.invoiceNo !== id &&
-          (!trxToDelete?.backendId || trx.backendId !== trxToDelete.backendId)
-      )
+      prev.map((t) => {
+        if (t.id === id || t.invoiceNo === id || (target.backendId && t.backendId === target.backendId)) {
+          return {
+            ...t,
+            status: 'BATAL (VOID)',
+            voidReason: reason,
+            voidedAt: new Date().toISOString(),
+          };
+        }
+        return t;
+      })
     );
 
-    // Kirim permintaan penghapusan ke REST API backend Express & PostgreSQL
+    // 2. Kembalikan stok produk ke penyimpanan lokal dan picu event sinkronisasi
     try {
-      await deleteTransactionApi(identifier);
+      const prodsRaw = localStorage.getItem('frozen_food_azizah_products');
+      if (prodsRaw && Array.isArray(target.items)) {
+        const prodList = JSON.parse(prodsRaw);
+        if (Array.isArray(prodList)) {
+          const updatedProds = prodList.map((prod) => {
+            const soldItem = target.items.find(
+              (item) => (item.productId || item.id) === prod.id || item.name === prod.name
+            );
+            if (soldItem) {
+              const qtyToRestore = Number(soldItem.qty || soldItem.quantity) || 1;
+              const newStock = (Number(prod.stock) || 0) + qtyToRestore;
+              return { ...prod, stock: newStock, isAvailable: newStock > 0 };
+            }
+            return prod;
+          });
+          localStorage.setItem('frozen_food_azizah_products', JSON.stringify(updatedProds));
+          window.dispatchEvent(new Event('products_updated'));
+        }
+      }
     } catch (err) {
-      console.warn('Gagal menghapus transaksi dari database:', err.message);
+      console.warn('Gagal mengembalikan stok produk lokal saat void:', err);
     }
+
+    // 3. Kirim permintaan void ke REST API backend Express & PostgreSQL
+    const identifier = target.backendId || target.invoiceNo || target.id;
+    try {
+      await voidTransactionApi(identifier, reason, target);
+    } catch (err) {
+      console.info('Gagal memproses void di database backend:', err.message);
+    }
+
+    return target;
+  };
+
+  /**
+   * Mengharmonisasi aksi delete/hapus agar menjalankan safe void
+   * sehingga tidak terjadi anomali data riwayat dan stok selalu kembali.
+   */
+  const deleteTransaction = async (id, targetTrx = null) => {
+    return voidTransaction(id, 'Pembatalan transaksi kasir (Safe Void)', targetTrx);
   };
 
   /**
@@ -125,6 +170,7 @@ export function TransactionProvider({ children }) {
     addTransaction,
     updateTransaction,
     deleteTransaction,
+    voidTransaction,
     resetTransactions,
   };
 

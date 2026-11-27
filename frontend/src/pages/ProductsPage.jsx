@@ -8,7 +8,9 @@ import {
   createProductApi,
   updateProductApi,
   deleteProductApi,
-  recordStockMovementApi,
+  restockProductApi,
+  adjustStockApi,
+  getStockMovementsApi,
 } from '../services/productService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { compressImageToWebP } from '../utils/imageCompressor';
@@ -178,6 +180,21 @@ export function ProductsPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+
+  // Sinkronkan riwayat mutasi stok dari database backend saat tab mutasi aktif
+  useEffect(() => {
+    let isMounted = true;
+    if (activeTab === 'movements') {
+      getStockMovementsApi().then((data) => {
+        if (isMounted && Array.isArray(data) && data.length > 0) {
+          setMovements(data);
+        }
+      }).catch(() => {});
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [activeTab]);
 
   // ==========================================
   // STATE MODAL RESTOK & KELOLA STOK
@@ -353,19 +370,37 @@ export function ProductsPage() {
     };
     setMovements((prev) => [newLog, ...prev]);
 
-    // Kirim pembaruan stok ke database PostgreSQL backend
-    await updateProductApi(stockProduct.id, {
-      ...stockProduct,
-      stock: newStock,
-      isAvailable: newStock > 0,
-    });
+    // Kirim langsung ke endpoint resmi restock atau adjust backend
+    try {
+      if (stockMode === 'IN') {
+        await restockProductApi({
+          productId: stockProduct.id,
+          quantity: val,
+          purchasePrice: stockProduct.costPrice || undefined,
+          note: stockNote || 'Restok masuk distributor',
+        });
+      } else {
+        await adjustStockApi({
+          productId: stockProduct.id,
+          actualStock: newStock,
+          reason: stockNote || (stockMode === 'OUT' ? 'Pemusnahan stok rusak/kedaluwarsa' : 'Penyesuaian stok opname fisik'),
+        });
+      }
 
-    // Kirim mutasi stok ke backend secara asinkron
-    recordStockMovementApi(stockProduct.id, {
-      type: type === 'IN' ? 'RESTOCK' : 'ADJUSTMENT',
-      quantityChange: quantityDelta,
-      note: stockNote || typeName,
-    });
+      // Sinkronkan ulang produk dari database PostgreSQL
+      const refreshedProducts = await getProductsApi();
+      if (Array.isArray(refreshedProducts) && refreshedProducts.length > 0) {
+        setProducts(refreshedProducts);
+      }
+
+      // Sinkronkan riwayat mutasi dari database PostgreSQL
+      const refreshedMovements = await getStockMovementsApi();
+      if (Array.isArray(refreshedMovements) && refreshedMovements.length > 0) {
+        setMovements(refreshedMovements);
+      }
+    } catch (err) {
+      console.info('Gagal sinkronisasi stok ke backend, fallback data lokal aktif:', err.message);
+    }
 
     setStockProduct(null);
     setStockAmount('10');
@@ -809,11 +844,15 @@ export function ProductsPage() {
                   {/* Bagian Kiri: Thumbnail & Metadata Produk */}
                   <div className="flex items-center gap-3.5 min-w-0">
                     <img
-                      src={p.image}
+                      src={p.image || p.imageUrl || '/logo-azizah.png'}
                       alt={p.name}
                       className="w-16 h-16 rounded-xl object-cover bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs"
                       loading="lazy"
                       decoding="async"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = '/logo-azizah.png';
+                      }}
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1442,11 +1481,15 @@ export function ProductsPage() {
 
             <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
               <img
-                src={deletingProduct.image}
+                src={deletingProduct.image || deletingProduct.imageUrl || '/logo-azizah.png'}
                 alt={deletingProduct.name}
                 className="w-14 h-14 rounded-xl object-cover bg-white border border-slate-200 shrink-0"
                 loading="lazy"
                 decoding="async"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/logo-azizah.png';
+                }}
               />
               <div className="text-xs">
                 <div className="font-bold text-slate-900">{deletingProduct.name}</div>

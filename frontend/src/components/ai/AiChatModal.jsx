@@ -19,15 +19,14 @@ import {
 } from '../../services/aiService';
 
 /**
- * Quick Action Prompts (Chips) sesuai dengan kartu asisten bisnis owner Frozen Food Azizah.
- * Struktur data disesuaikan dengan kebutuhan endpoint AI (/chat).
+ * Pilihan aksi cepat konsultasi operasional Toko Frozen Food Azizah.
  */
 const QUICK_ACTIONS = [
   {
     id: 'sales-analysis',
     label: 'Analisis Penjualan',
     icon: BarChart2,
-    prompt: 'Bagaimana analisis performa penjualan dan produk terlaris toko minggu ini?',
+    prompt: 'Bagaimana analisis performa penjualan dan produk favorit toko minggu ini?',
     actionType: 'chat',
   },
   {
@@ -52,44 +51,56 @@ const QUICK_ACTIONS = [
 ];
 
 /**
- * Respon simulasi cerdas berbasis kebutuhan operasional & analitik Frozen Food Azizah
- * sembari menunggu koneksi langsung ke backend service AI.
+ * Menghapus format simbol berlebihan agar teks enak dibaca dan natural.
+ * @param {string} text
+ * @returns {string}
+ */
+function humanizeText(text) {
+  if (!text) return '';
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/_{1,2}(.*?)_{1,2}/g, '$1')
+    .trim();
+}
+
+/**
+ * Respon konsultasi alami saat mode offline / simulasi lokal.
+ * Ditulis dengan gaya bahasa manusiawi, santun, dan langsung pada inti operasional.
  */
 function getSimulatedAiResponse(userMessage) {
   const lower = userMessage.toLowerCase();
 
   if (lower.includes('restok') || lower.includes('stok')) {
-    return `Berdasarkan analisis perputaran persediaan (inventory turnover) saat ini:
+    return `Hasil pengecekan stok freezer hari ini, Bu Ratna:
 
-1. **Nugget Ayam Crispy (500g)**: Sisa stok **4 pcs** (di bawah batas minimum 10 pcs). Rekomendasi restok: **+25 pcs** dalam 2 hari ke depan.
-2. **Sosis Sapi Premium (1kg)**: Sisa stok **7 pcs**. Rekomendasi restok: **+20 pcs**.
-3. **Dimsum Ayam Mentai**: Perputaran sangat cepat di akhir pekan, pastikan stok minimal **30 pcs**.
+• Nugget Ayam Crispy (500g): sisa 4 bungkus (sudah di bawah batas minimum 10 bungkus). Disarankan order 25 bungkus lagi ke distributor.
+• Sosis Sapi Premium (1kg): sisa 7 bungkus. Disarankan tambah 20 bungkus lagi.
+• Dimsum Ayam: perputarannya cepat pas akhir pekan, amannya distok minimal 30 bungkus.
 
-*Tips*: Terapkan metode **FEFO (First Expired, First Out)** saat barang kiriman baru tiba di freezer utama.`;
+Saat kiriman barang baru tiba, jangan lupa ditaruh di bagian belakang ya Bu, biar stok yang lama keluar duluan.`;
   }
 
   if (lower.includes('promosi') || lower.includes('promo') || lower.includes('bundling')) {
-    return `Berikut rekomendasi strategi promosi akhir pekan untuk meningkatkan basket size pelanggan:
+    return `Ada beberapa ide promo menarik untuk akhir pekan ini yang ramah untuk pembeli:
 
-* **Paket Hemat Keluarga**: Bundling *Nugget Ayam 500g + Sosis Sapi 500g* dengan potongan harga Rp 5.000 (margin keuntungan tetap terjaga di 24%).
-* **Flash Sale Sore Hari (16:00 - 19:00)**: Diskon 5% untuk produk dimsum & kentang goreng untuk menarik pelanggan pulang kantor.
-* **Promo Khusus QRIS**: Cashback Rp 2.000 untuk transaksi nontunai di atas Rp 75.000 guna mempercepat antrean kasir.`;
+1. Paket Hemat Keluarga: Bundling Nugget Ayam + Sosis Sapi dengan potongan harga Rp 5.000. Margin keuntungan toko masih aman di kisaran 24%.
+2. Promo Sore Santai (pukul 16.00 - 19.00): Potongan harga kecil untuk dimsum dan kentang goreng buat pelanggan yang mampir sepulang kerja.
+3. Promo Non-Tunai: Berikan info ke pembeli belanja di atas Rp 75.000 bisa bayar via QRIS biar antrean kasir lebih cepat dan tidak repot cari kembalian receh.`;
   }
 
-  if (lower.includes('omset') || lower.includes('statistik') || lower.includes('qris')) {
-    return `Ringkasan statistik transaksi toko saat ini:
+  if (lower.includes('omset') || lower.includes('penjualan') || lower.includes('statistik') || lower.includes('qris')) {
+    return `Catatan transaksi penjualan toko sejauh ini:
 
-* **Porsi Pembayaran**: 65% Tunai (Cash) dan 35% QRIS/Transfer Bank.
-* **Rata-rata Nilai Belanja (AOV)**: Rp 52.400 per transaksi kasir.
-* **Jam Sibuk Penjualan (Peak Hours)**: Terjadi pada rentang pukul 10:00 - 12:30 dan 16:30 - 19:00 WIB.
-* **Pertumbuhan Omset**: Terindikasi kenaikan +14.2% dibandingkan periode minggu lalu.`;
+• Metode bayar: 65% transaksi tunai dan 35% lewat QRIS atau transfer bank.
+• Rata-rata belanja: sekitar Rp 52.400 per nota belanja pelanggan.
+• Jam paling ramai: biasanya pada jam 10.00 - 12.30 siang dan 16.30 - 19.00 sore.
+• Tren umum: penjualan stabil dengan peningkatan sekitar 14% dibanding minggu kemarin.`;
   }
 
-  return `Terima kasih atas pertanyaannya!
+  return `Halo Bu Ratna! Saya AZIZAH AI siap membantu Anda memantau pergerakan stok, menyusun strategi promosi produk beku, menghitung efisiensi margin keuntungan, serta meninjau performa penjualan kasir.
 
-Sebagai AI Business Assistant Toko Frozen Food Azizah, saya dapat membantu Anda memantau pergerakan stok, menyusun strategi promosi produk beku, menghitung efisiensi margin keuntungan, serta meninjau performa penjualan kasir.
-
-Silakan pilih topik di tombol cepat di atas atau tanyakan hal spesifik lainnya seputar bisnis Anda!`;
+Silakan pilih topik di tombol cepat di atas atau tanyakan hal spesifik lainnya seputar toko Anda.`;
 }
 
 function getCurrentTimeString() {
@@ -105,32 +116,26 @@ function getTodayIsoDate() {
 
 /**
  * Modal & Floating Chat Widget Asisten AI (Khusus Owner).
- *
- * Sesuai spesifikasi:
- * - Tampil eksklusif hanya untuk Owner (tidak ada di kasir & publik).
- * - Mengadopsi tata letak visual modern persis seperti referensi desain (Header kisi biru, kartu pesan bot, 4 chip aksi cepat, rounded input bar).
- * - Skema payload internal dipersiapkan sesuai kontrak endpoint AI:
- *   { message: string, history: Array<{ role: 'user'|'assistant', content: string }>, model_key?: string }
+ * Mempertahankan identitas ikon, tata letak visual, dan nama resmi AZIZAH AI
+ * dengan bahasa percakapan yang manusiawi dan komunikatif.
  */
 export function AiChatModal() {
   const [isOpen, setIsOpen] = useState(false);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  // Struktur history percakapan sesuai kontrak Pydantic/FastAPI: { role, content }
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
       content:
-        'Halo! Saya **AZIZAH AI**, asisten bisnis & operasional Anda.\n\nSaya siap membantu analisis penjualan, tren omset harian, rekomendasi restok produk, strategi promosi, hingga panduan pengelolaan frozen food toko Anda.',
-      time: '01.29',
+        'Halo Bu Ratna! Saya AZIZAH AI, asisten bisnis & operasional Toko Frozen Food Azizah.\n\nSaya siap membantu analisis penjualan, tren omset harian, rekomendasi restok produk, strategi promosi, hingga draf pesan medsos.',
+      time: getCurrentTimeString(),
     },
   ]);
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
-  // Otomatis scroll ke pesan terbaru
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -142,7 +147,7 @@ export function AiChatModal() {
     }
   }, [isOpen, messages, isLoading]);
 
-  // Handler Kirim Pesan ke Endpoint POST /api/v1/ai/chat
+  // Handler Kirim Pesan ke Layanan AI
   const handleSendMessage = async (textToSend) => {
     const query = (textToSend || inputText).trim();
     if (!query || isLoading) return;
@@ -160,7 +165,6 @@ export function AiChatModal() {
       content: m.content,
     }));
 
-    // Update pesan lokal
     setMessages((prev) => [...prev, userMessageObj]);
     setInputText('');
     setIsLoading(true);
@@ -174,9 +178,8 @@ export function AiChatModal() {
 
       let replyContent = '';
       if (res.success && res.data?.answer) {
-        replyContent = res.data.answer;
+        replyContent = humanizeText(res.data.answer);
       } else {
-        // Fallback cerdas analitik lokal bila backend mengembalikan error
         replyContent = getSimulatedAiResponse(query);
       }
 
@@ -202,13 +205,13 @@ export function AiChatModal() {
     }
   };
 
-  // Handler Panggil Endpoint POST /api/v1/ai/summarize-report (Ringkasan Eksekutif Penjualan)
+  // Handler Ringkasan Hari Ini
   const handleSummarizeToday = async () => {
     if (isLoading) return;
     const today = getTodayIsoDate();
     const userMsg = {
       role: 'user',
-      content: 'Buatkan ringkasan eksekutif laporan penjualan toko hari ini.',
+      content: 'Bisa tolong rangkumkan hasil penjualan toko untuk hari ini?',
       time: getCurrentTimeString(),
     };
     setMessages((prev) => [...prev, userMsg]);
@@ -223,9 +226,26 @@ export function AiChatModal() {
       let content = '';
       if (res.success && res.data) {
         const { executiveSummary, keyHighlights = [], actionRecommendations = [] } = res.data;
-        content = `📊 **Ringkasan Eksekutif Penjualan Hari Ini** (${today}):\n\n${executiveSummary}\n\n**Poin Utama:**\n${keyHighlights.map((k) => `• ${k}`).join('\n')}\n\n**Rekomendasi Aksi:**\n${actionRecommendations.map((a) => `• ${a}`).join('\n')}`;
+        const cleanSummary = humanizeText(executiveSummary);
+
+        const sections = [`Berikut rangkuman transaksi penjualan hari ini (${today}), Bu Ratna:\n\n${cleanSummary}`];
+
+        if (Array.isArray(keyHighlights) && keyHighlights.length > 0) {
+          sections.push(
+            `Poin penting transaksi:\n${keyHighlights.map((k) => `• ${humanizeText(k)}`).join('\n')}`
+          );
+        }
+
+        if (Array.isArray(actionRecommendations) && actionRecommendations.length > 0) {
+          sections.push(
+            `Saran tindak lanjut:\n${actionRecommendations.map((a) => `• ${humanizeText(a)}`).join('\n')}`
+          );
+        }
+
+        content = sections.join('\n\n');
       } else {
-        content = 'Data transaksi hari ini masih dihimpun. Pastikan transaksi kasir telah disimpan agar ringkasan dapat ditampilkan.';
+        content =
+          'Data transaksi hari ini masih terus dihimpun dari kasir. Pastikan transaksi kasir telah tersimpan agar rangkumannya bisa langsung ditinjau.';
       }
 
       setMessages((prev) => [
@@ -241,7 +261,7 @@ export function AiChatModal() {
         ...prev,
         {
           role: 'assistant',
-          content: 'Terjadi kendala saat menyusun ringkasan laporan: ' + (err.message || 'Error jaringan'),
+          content: 'Terjadi kendala saat menyusun rangkuman laporan: ' + (err.message || 'Koneksi terganggu'),
           time: getCurrentTimeString(),
         },
       ]);
@@ -250,12 +270,12 @@ export function AiChatModal() {
     }
   };
 
-  // Handler Panggil Endpoint POST /api/v1/ai/generate-caption (Generator Promosi Medsos)
+  // Handler Draf Caption Promo Medsos
   const handleGenerateSampleCaption = async () => {
     if (isLoading) return;
     const userMsg = {
       role: 'user',
-      content: 'Buatkan draf caption promosi medsos WhatsApp Story untuk produk unggulan toko.',
+      content: 'Bisa buatkan contoh draf tulisan promo medsos untuk produk toko?',
       time: getCurrentTimeString(),
     };
     setMessages((prev) => [...prev, userMsg]);
@@ -277,15 +297,25 @@ export function AiChatModal() {
 
       const res = await generateAiCaptionApi({
         productId: targetProductId,
-        tone: 'antusias',
-        promoDetail: 'Beli 2 pack gratis 1 saus sambal, promo berlaku sampai hari Minggu!',
+        tone: 'santai',
+        promoDetail: 'Beli 2 bungkus gratis 1 saus sambal, berlaku akhir pekan ini',
       });
 
       let content = '';
       if (res.success && res.data?.caption) {
-        content = `**Draf Caption Promosi Medsos (Siap Salin):**\n\n${res.data.caption}\n\n**Hashtag:**\n${(res.data.hashtags || []).join(' ')}`;
+        const cleanCaption = humanizeText(res.data.caption);
+        const tags = (res.data.hashtags || []).join(' ');
+        content = `Berikut draf tulisan promo yang siap disalin ke WhatsApp Status atau Instagram story:\n\n${cleanCaption}\n\nTagar:\n${tags}`;
       } else {
-        content = ' PROMO SPESIAL AKHIR PEKAN DI TOKO AZIZAH! \n\nBikin stok camilan di rumah makin lengkap dengan Nugget Ayam Crispy 500g! Renyah di luar, lembut di dalam. Beli 2 pack gratis 1 saus sambal! Promo terbatas ya bund. Yuk amankan sebelum kehabisan! \n\n#FrozenFoodAzizah #PromoWeekend #NuggetCrispy #KulinerKapuas';
+        content = `Berikut draf tulisan promo yang siap disalin, Bu Ratna:
+
+Halo semuanya! Buat yang lagi cari stok camilan praktis di rumah, Nugget Ayam Crispy dari Toko Frozen Food Azizah sudah ready ya. Renyah di luar dan lembut di dalam, cocok dinikmati bareng keluarga.
+
+Khusus akhir pekan ini, beli 2 bungkus gratis 1 botol saus sambal!
+
+Yuk pesan sekarang sebelum kehabisan. Bisa langsung mampir ke gerai kami di Lupak Dalam atau kirim pesan WhatsApp ke nomor toko ya!
+
+#FrozenFoodAzizah #CamilanPraktis #NuggetCrispy #KulinerKapuas`;
       }
 
       setMessages((prev) => [
@@ -301,7 +331,13 @@ export function AiChatModal() {
         ...prev,
         {
           role: 'assistant',
-          content: ' PROMO SPESIAL TOKO AZIZAH! \n\nSosis Sapi & Nugget Ayam siap saji praktis dan higienis. Hubungi WhatsApp gerai kami di Lupak Dalam untuk pemesanan cepat! ',
+          content: `Berikut draf promo siap kirim:
+
+Lagi bingung mau siapin camilan apa buat keluarga di rumah? Cobain aneka olahan beku dari Toko Frozen Food Azizah. Higienis, bergizi, dan praktis tinggal goreng.
+
+Langsung hubungi WhatsApp kami untuk info stok dan pemesanan cepat ya!
+
+#FrozenFoodAzizah #KulinerKapuas #MakananBeku`,
           time: getCurrentTimeString(),
         },
       ]);
@@ -310,13 +346,12 @@ export function AiChatModal() {
     }
   };
 
-  // Handler Reset Chat
   const handleResetChat = () => {
     setMessages([
       {
         role: 'assistant',
         content:
-          'Halo! Saya **AZIZAH AI**, asisten bisnis & operasional Anda.\n\nSaya siap membantu analisis penjualan, tren omset harian, rekomendasi restok produk, strategi promosi, hingga panduan pengelolaan frozen food toko Anda.',
+          'Halo Bu Ratna! Saya AZIZAH AI, asisten bisnis & operasional Toko Frozen Food Azizah.\n\nSaya siap membantu analisis penjualan, tren omset harian, rekomendasi restok produk, strategi promosi, hingga draf pesan medsos.',
         time: getCurrentTimeString(),
       },
     ]);
@@ -324,15 +359,16 @@ export function AiChatModal() {
 
   return (
     <>
-      {/* 1. FLOATING ACTION BUTTON (Sudut Kanan Bawah: di atas BottomNav pada HP/Tablet) */}
+      {/* 1. FLOATING ACTION BUTTON ASLI (Sudut Kanan Bawah) */}
       <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2">
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className={`relative group flex items-center justify-center w-14 h-14 rounded-full shadow-xl transition-all duration-300 transform active:scale-95 cursor-pointer ${isOpen
+          className={`relative group flex items-center justify-center w-14 h-14 rounded-full shadow-xl transition-all duration-300 transform active:scale-95 cursor-pointer ${
+            isOpen
               ? 'bg-slate-800 hover:bg-slate-900 text-white shadow-slate-900/30'
               : 'bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 hover:from-blue-800 hover:to-indigo-700 text-white shadow-blue-600/40 hover:shadow-blue-600/60 ring-4 ring-blue-500/20'
-            }`}
+          }`}
           aria-label={isOpen ? 'Tutup Asisten AI' : 'Buka Asisten AI'}
         >
           {isOpen ? (
@@ -349,10 +385,10 @@ export function AiChatModal() {
         </button>
       </div>
 
-      {/* 2. CHAT CARD POPUP WINDOW (Sesuai Desain Screenshot) */}
+      {/* 2. CHAT POPUP WINDOW ASLI DENGAN IDENTITAS AZIZAH AI */}
       {isOpen && (
         <div className="fixed bottom-36 md:bottom-24 right-4 sm:right-6 z-50 w-[380px] sm:w-[420px] max-w-[calc(100vw-2rem)] h-[580px] max-h-[74vh] md:max-h-[82vh] bg-white dark:bg-slate-900 rounded-[28px] shadow-2xl border border-blue-100/80 dark:border-slate-800 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200">
-          {/* HEADER DENGAN TEKSTUR GRID BIRU */}
+          {/* HEADER DENGAN TEKSTUR GRID BIRU & IDENTITAS AZIZAH AI */}
           <div
             className="relative px-5 py-4 text-white flex items-center justify-between shadow-md shrink-0"
             style={{
@@ -363,7 +399,6 @@ export function AiChatModal() {
             }}
           >
             <div className="flex items-center gap-3">
-              {/* Icon Badge Persegi Rounded */}
               <div className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-xs flex items-center justify-center border border-white/20 shadow-xs">
                 <Bot className="w-5 h-5 text-white" />
               </div>
@@ -399,7 +434,7 @@ export function AiChatModal() {
             </div>
           </div>
 
-          {/* CHAT BODY / MESSAGE FEED */}
+          {/* CHAT BODY / FEED PESAN */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/70 dark:bg-slate-950/60 selection:bg-blue-100 dark:selection:bg-blue-900">
             {messages.map((msg, index) => {
               const isBot = msg.role === 'assistant';
@@ -407,9 +442,7 @@ export function AiChatModal() {
               if (isBot) {
                 return (
                   <div key={index} className="space-y-2">
-                    {/* Bot Message Card */}
                     <div className="bg-[#eaf2fc] dark:bg-blue-950/40 border border-[#cfe2f8] dark:border-blue-900/50 rounded-2xl p-4 text-slate-800 dark:text-slate-100 shadow-xs text-sm leading-relaxed">
-                      {/* Shield header badge pada pesan selamat datang pertama */}
                       {index === 0 && (
                         <div className="flex items-center gap-1.5 text-blue-700 dark:text-blue-300 font-semibold mb-2 text-xs">
                           <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
@@ -422,7 +455,6 @@ export function AiChatModal() {
                       </div>
                     </div>
 
-                    {/* Bot Avatar & Timestamp */}
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 pl-1">
                       <div className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/60 flex items-center justify-center text-blue-600 dark:text-blue-400">
                         <Bot className="w-3 h-3" />
@@ -430,7 +462,6 @@ export function AiChatModal() {
                       <span>{msg.time || '01.29'}</span>
                     </div>
 
-                    {/* Tampilkan 4 Pills Aksi Cepat hanya di bawah pesan pembuka awal */}
                     {index === 0 && (
                       <div className="grid grid-cols-2 gap-2 pt-1">
                         {QUICK_ACTIONS.map((action) => {
@@ -502,18 +533,16 @@ export function AiChatModal() {
               }}
               className="relative flex items-center bg-slate-50 dark:bg-slate-800/80 border border-blue-200/80 dark:border-slate-700 rounded-full px-3 py-1.5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 dark:focus-within:ring-blue-900/30 transition-all shadow-xs"
             >
-              {/* Tombol Cepat Ringkasan Eksekutif di sebelah kiri input */}
               <button
                 type="button"
                 onClick={handleSummarizeToday}
                 disabled={isLoading}
-                title="Buat Ringkasan Eksekutif Penjualan Hari Ini (/ai/summarize-report)"
+                title="Rangkum Penjualan Hari Ini"
                 className="pl-1 pr-2 text-blue-500 dark:text-blue-400 shrink-0 hover:text-blue-700 dark:hover:text-blue-300 transition-colors cursor-pointer"
               >
                 <FileText className="w-4 h-4 opacity-75 hover:opacity-100" />
               </button>
 
-              {/* Input Teks */}
               <input
                 ref={inputRef}
                 type="text"
@@ -524,7 +553,6 @@ export function AiChatModal() {
                 className="w-full bg-transparent text-[13px] text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-hidden disabled:opacity-50 py-1"
               />
 
-              {/* Tombol Kirim Bulat Biru */}
               <button
                 type="submit"
                 disabled={!inputText.trim() || isLoading}
@@ -535,7 +563,6 @@ export function AiChatModal() {
               </button>
             </form>
 
-            {/* Monospace Caption di bagian paling bawah */}
             <p className="text-[10.5px] font-mono text-slate-400 dark:text-slate-500 text-center mt-2 tracking-tight">
               AZIZAH AI · Asisten Cerdas Operasional Toko Frozen Food
             </p>

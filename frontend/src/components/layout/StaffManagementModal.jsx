@@ -41,6 +41,7 @@ export function StaffManagementModal() {
   const [editingStaff, setEditingStaff] = useState(null);
   const [staffToDelete, setStaffToDelete] = useState(null);
   const [successMessage, setSuccessMessage] = useState('');
+  const [passwordChangedStaff, setPasswordChangedStaff] = useState(null);
 
   // Form tambah kasir baru
   const [addForm, setAddForm] = useState({
@@ -103,12 +104,20 @@ export function StaffManagementModal() {
       email: editForm.email.trim(),
     };
 
-    if (editForm.newPassword.trim()) {
+    const isPasswordChanged = Boolean(editForm.newPassword.trim());
+    if (isPasswordChanged) {
       updates.password = editForm.newPassword.trim();
     }
 
     updateStaff(editingStaff.id, updates);
-    showNotification(`Perubahan akun "${editForm.name}" (username & sandi) berhasil disimpan.`);
+    if (isPasswordChanged) {
+      setPasswordChangedStaff({
+        name: editForm.name.trim(),
+        username: editForm.username.trim(),
+      });
+    } else {
+      showNotification(`Perubahan akun "${editForm.name}" berhasil disimpan.`);
+    }
     setEditingStaff(null);
   };
 
@@ -522,6 +531,56 @@ export function StaffManagementModal() {
                 Ya, Hapus Akun Kasir
               </Button>
             </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* MODAL SUKSES GANTI SANDI KASIR OLEH OWNER (ANTI-AI SLOP) */}
+      <Modal
+        isOpen={Boolean(passwordChangedStaff)}
+        onClose={() => setPasswordChangedStaff(null)}
+        title="Kata Sandi Kasir Berhasil Diperbarui"
+        footer={
+          <div className="flex items-center justify-end w-full">
+            <Button size="sm" onClick={() => setPasswordChangedStaff(null)}>
+              Selesai
+            </Button>
+          </div>
+        }
+      >
+        {passwordChangedStaff && (
+          <div className="space-y-4 py-2 text-center text-xs">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+              <ShieldCheck className="w-6 h-6 text-emerald-600" />
+            </div>
+
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Kata Sandi Kasir Berhasil Diganti
+              </h3>
+              <p className="text-slate-500 dark:text-slate-400">
+                Kredensial login kasir telah berhasil diperbarui dan aktif seketika.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-left space-y-2">
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                <span>Nama Petugas Kasir:</span>
+                <span className="font-bold text-slate-900 dark:text-white">{passwordChangedStaff.name}</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                <span>Username:</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-white">@{passwordChangedStaff.username}</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                <span>Status Keamanan:</span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">Tersinkronisasi & Aktif</span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-400 text-center">
+              Silakan berikan kata sandi baru ini kepada kasir bersangkutan untuk login berikutnya.
+            </p>
           </div>
         )}
       </Modal>

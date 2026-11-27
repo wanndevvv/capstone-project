@@ -82,6 +82,7 @@ export async function generateAiCaptionApi({ productId, tone = 'antusias', promo
   }
 }
 
+
 /**
  * 3. Menghasilkan ringkasan eksekutif laporan penjualan toko.
  * @param {object} payload - Rentang tanggal periode.
@@ -120,3 +121,9 @@ export async function summarizeAiReportApi({ startDate, endDate }) {
     };
   }
 }
+
+// Alias fungsi untuk kompatibilitas lintas komponen
+export const generateCaptionApi = generateAiCaptionApi;
+export const summarizeReportApi = summarizeAiReportApi;
+export const chatAiApi = sendAiChatApi;
+

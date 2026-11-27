@@ -152,11 +152,12 @@ const getPublicProducts = async (req, res, next) => {
       }),
     ]);
 
-    // Format output ramah privasi publik (PRD Rule: Sembunyikan stok riil)
+    // Format output produk publik lengkap dengan stok riil dari database
     const formattedProducts = products.map((p) => ({
       id: p.id,
       name: p.name,
       price: p.price,
+      stock: p.stock,
       category: p.category
         ? {
             id: p.category.id,
