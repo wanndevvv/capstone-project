@@ -236,11 +236,16 @@ model ProductInsight {
   unitsSold            Int?     @map("units_sold")
   revenue              Int?
   rankByUnits          Int?     @map("rank_by_units")
+  rankByRevenue        Int?     @map("rank_by_revenue")
   abcClass             String?  @map("abc_class") @db.Char(1)
   avgDailySales        Decimal? @map("avg_daily_sales") @db.Decimal(10, 2)
+  avgDailySales14d     Decimal? @map("avg_daily_sales_14d") @db.Decimal(10, 2)
   forecast7d           Int?     @map("forecast_7d")
   suggestedRestockQty  Int?     @map("suggested_restock_qty")
   daysUntilStockout    Int?     @map("days_until_stockout")
+  dataPoints           Int?     @map("data_points")
+  dataSourceType       String?  @map("data_source_type") @db.VarChar(30)
+  confidenceLevel      String?  @map("confidence_level") @db.VarChar(30)
   method               String?  @db.VarChar(50)
   generatedAt          DateTime @default(now()) @map("generated_at") @db.Timestamptz
 

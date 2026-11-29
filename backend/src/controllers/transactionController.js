@@ -1,4 +1,5 @@
 const prisma = require('../config/db');
+const { buildWitaDateRangeFilter } = require('../utils/timezone');
 
 /**
  * Controller Transaksi Penjualan Kasir (POS) Frozen Food Azizah.
@@ -258,14 +259,9 @@ const getAllTransactions = async (req, res, next) => {
       where.paymentMethod = paymentMethod;
     }
 
-    if (startDate || endDate) {
-      where.createdAt = {};
-      if (startDate) {
-        where.createdAt.gte = new Date(`${startDate}T00:00:00.000Z`);
-      }
-      if (endDate) {
-        where.createdAt.lte = new Date(`${endDate}T23:59:59.999Z`);
-      }
+    const dateRange = buildWitaDateRangeFilter(startDate, endDate);
+    if (dateRange) {
+      where.createdAt = dateRange;
     }
 
     const transactions = await prisma.transaction.findMany({
