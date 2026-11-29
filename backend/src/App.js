@@ -16,6 +16,7 @@ const stockRoutes = require("./routes/stockRoute");
 const publicRoutes = require("./routes/publicRoute");
 const reportRoutes = require("./routes/reportRoute");
 const aiRoutes = require("./routes/aiRoute");
+const analyticsRoutes = require("./routes/analyticsRoute");
 
 const app = express();
 
@@ -48,6 +49,7 @@ app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/stock", stockRoutes);
 app.use("/api/v1/public", publicRoutes);
 app.use("/api/v1/reports", reportRoutes);
+app.use("/api/v1/analytics", analyticsRoutes);
 app.use("/api/v1/ai", aiRoutes);
 app.use("/ai", aiRoutes); // Dukung alias path langsung sesuai dokumen openapi
 

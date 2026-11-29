@@ -1,5 +1,6 @@
 const axios = require('axios');
 const prisma = require('../config/db');
+const { parseWitaDateBoundary } = require('../utils/timezone');
 
 /**
  * Controller Pengelolaan Generative AI Service
@@ -139,7 +140,7 @@ const chatWithAI = async (req, res, next) => {
         },
         {
           headers: forwardHeaders,
-          timeout: 10000, // Timeout 10 detik
+          timeout: 30000, // Timeout 30 detik untuk mendukung multi-step tool calling
         }
       );
 
@@ -335,8 +336,8 @@ const summarizeSalesReport = async (req, res, next) => {
   const user = req.user;
 
   try {
-    const start = new Date(`${startDate}T00:00:00.000Z`);
-    const end = new Date(`${endDate}T23:59:59.999Z`);
+    const start = parseWitaDateBoundary(startDate, false);
+    const end = parseWitaDateBoundary(endDate, true);
 
     // 1. Ambil agregasi data penjualan aktual dari database
     const transactions = await prisma.transaction.findMany({

@@ -1,4 +1,5 @@
 const prisma = require('../config/db');
+const { buildWitaDateRangeFilter, formatWitaDateKey } = require('../utils/timezone');
 
 /**
  * Controller Laporan Pendapatan & Bisnis Toko Frozen Food Azizah.
@@ -22,14 +23,9 @@ const getReportSummary = async (req, res, next) => {
       where.cashierId = cashierId;
     }
 
-    if (startDate || endDate) {
-      where.createdAt = {};
-      if (startDate) {
-        where.createdAt.gte = new Date(`${startDate}T00:00:00.000Z`);
-      }
-      if (endDate) {
-        where.createdAt.lte = new Date(`${endDate}T23:59:59.999Z`);
-      }
+    const dateRange = buildWitaDateRangeFilter(startDate, endDate);
+    if (dateRange) {
+      where.createdAt = dateRange;
     }
 
     const transactions = await prisma.transaction.findMany({
@@ -96,14 +92,9 @@ const getTopProducts = async (req, res, next) => {
       status: 'COMPLETED',
     };
 
-    if (startDate || endDate) {
-      transactionWhere.createdAt = {};
-      if (startDate) {
-        transactionWhere.createdAt.gte = new Date(`${startDate}T00:00:00.000Z`);
-      }
-      if (endDate) {
-        transactionWhere.createdAt.lte = new Date(`${endDate}T23:59:59.999Z`);
-      }
+    const dateRange = buildWitaDateRangeFilter(startDate, endDate);
+    if (dateRange) {
+      transactionWhere.createdAt = dateRange;
     }
 
     // Ambil item dari transaksi COMPLETED dalam rentang waktu
@@ -171,14 +162,9 @@ const getDailyReports = async (req, res, next) => {
       status: 'COMPLETED',
     };
 
-    if (startDate || endDate) {
-      where.createdAt = {};
-      if (startDate) {
-        where.createdAt.gte = new Date(`${startDate}T00:00:00.000Z`);
-      }
-      if (endDate) {
-        where.createdAt.lte = new Date(`${endDate}T23:59:59.999Z`);
-      }
+    const dateRange = buildWitaDateRangeFilter(startDate, endDate);
+    if (dateRange) {
+      where.createdAt = dateRange;
     }
 
     const transactions = await prisma.transaction.findMany({
@@ -195,7 +181,7 @@ const getDailyReports = async (req, res, next) => {
     const dailyMap = new Map();
 
     for (const tx of transactions) {
-      const dateKey = tx.createdAt.toISOString().slice(0, 10);
+      const dateKey = formatWitaDateKey(tx.createdAt);
       const existing = dailyMap.get(dateKey);
 
       if (existing) {
@@ -234,14 +220,9 @@ const exportReports = async (req, res, next) => {
       status: 'COMPLETED',
     };
 
-    if (startDate || endDate) {
-      where.createdAt = {};
-      if (startDate) {
-        where.createdAt.gte = new Date(`${startDate}T00:00:00.000Z`);
-      }
-      if (endDate) {
-        where.createdAt.lte = new Date(`${endDate}T23:59:59.999Z`);
-      }
+    const dateRange = buildWitaDateRangeFilter(startDate, endDate);
+    if (dateRange) {
+      where.createdAt = dateRange;
     }
 
     const transactions = await prisma.transaction.findMany({
