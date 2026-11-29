@@ -4,7 +4,8 @@
 -- ============================================================================
 
 -- 1. Penjualan harian per produk (hanya transaksi COMPLETED, agregasi tanggal WITA)
-CREATE OR REPLACE VIEW v_daily_product_sales AS
+DROP VIEW IF EXISTS v_daily_product_sales;
+CREATE VIEW v_daily_product_sales AS
 SELECT
   DATE(t.created_at AT TIME ZONE 'Asia/Makassar') AS sale_date,
   ti.product_id,
@@ -17,7 +18,8 @@ WHERE t.status = 'COMPLETED'
 GROUP BY 1, 2, 3;
 
 -- 2. Ringkasan transaksi harian (hanya transaksi COMPLETED, agregasi tanggal WITA)
-CREATE OR REPLACE VIEW v_daily_summary AS
+DROP VIEW IF EXISTS v_daily_summary;
+CREATE VIEW v_daily_summary AS
 SELECT
   DATE(created_at AT TIME ZONE 'Asia/Makassar') AS sale_date,
   COUNT(*)::INTEGER AS total_transactions,
@@ -27,7 +29,8 @@ WHERE status = 'COMPLETED'
 GROUP BY 1;
 
 -- 3. Detail item transaksi untuk analisis jam ramai & market basket (WITA)
-CREATE OR REPLACE VIEW v_transaction_item_analytics AS
+DROP VIEW IF EXISTS v_transaction_item_analytics;
+CREATE VIEW v_transaction_item_analytics AS
 SELECT
   t.id AS transaction_id,
   t.invoice_no,
@@ -45,7 +48,8 @@ JOIN transaction_items ti ON ti.transaction_id = t.id
 WHERE t.status = 'COMPLETED';
 
 -- 4. Snapshot stok produk terkini (untuk perhitungan days_until_stockout & restok)
-CREATE OR REPLACE VIEW v_product_stock_snapshot AS
+DROP VIEW IF EXISTS v_product_stock_snapshot;
+CREATE VIEW v_product_stock_snapshot AS
 SELECT
   p.id AS product_id,
   p.name AS product_name,
