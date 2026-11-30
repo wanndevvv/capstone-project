@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "nodemon src/App.js",
+    "dev": "nodemon -e js,json,yaml,yml src/App.js",
     "postinstall": "prisma skills sync || exit 0",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
@@ -34,8 +34,5 @@
     "@prisma/client": "^6.19.3",
     "nodemon": "^3.1.14",
     "prisma": "^6.19.3"
-  },
-  "prisma": {
-    "seed": "node prisma/seed.js"
   }
 }

@@ -6,16 +6,34 @@ const login = async (req, res, next) => {
   try {
     const { username, password } = req.body;
 
-    // mencari user
-    const user = await prisma.user.findUnique({ where: { username } });
-    if (!user || !user.isActive) {
+    const trimmedUsername = String(username || '').trim();
+
+    // Mencari pengguna di database
+    const user = await prisma.user.findFirst({
+      where: {
+        username: { equals: trimmedUsername, mode: 'insensitive' },
+      },
+    });
+
+    if (!user) {
       return res.status(401).json({
         success: false,
         error: { message: 'Username atau password salah' },
       });
     }
 
-    // cek password
+    // Periksa status keaktifan akun kasir/pegawai
+    if (!user.isActive) {
+      return res.status(403).json({
+        success: false,
+        error: {
+          code: 'ACCOUNT_DEACTIVATED',
+          message: 'Akun Anda telah dinonaktifkan oleh pemilik toko (Owner). Silakan hubungi Owner untuk mengaktifkan kembali akses Anda.',
+        },
+      });
+    }
+
+    // Cek kecocokan password
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -65,4 +83,55 @@ const getMe = async (req, res, next) => {
   }
 };
 
-module.exports = { login, getMe };
+/**
+ * Ubah Kata Sandi Mandiri (Owner / Staff)
+ * POST /api/v1/auth/change-password
+ * Akses: Pengguna yang sedang login (Authenticated)
+ */
+const changePassword = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const { currentPassword, newPassword } = req.body;
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Pengguna tidak ditemukan' },
+      });
+    }
+
+    // Verifikasi kata sandi lama
+    const isPasswordValid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isPasswordValid) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_PASSWORD',
+          message: 'Kata sandi saat ini salah',
+        },
+      });
+    }
+
+    // Hash kata sandi baru
+    const saltRounds = 10;
+    const newPasswordHash = await bcrypt.hash(newPassword, saltRounds);
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash: newPasswordHash },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Kata sandi berhasil diperbarui',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { login, getMe, changePassword };

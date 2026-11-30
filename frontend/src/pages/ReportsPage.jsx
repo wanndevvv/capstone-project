@@ -5,6 +5,7 @@ import { exportToExcelTable } from '../utils/excelExport';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { ActiveRoleBadge } from '../components/ui/ActiveRoleBadge';
 import {
   TrendingUp,
   DollarSign,
@@ -13,20 +14,20 @@ import {
   Calendar,
   Users,
   Award,
-  Cpu,
   RefreshCw,
   CheckCircle2,
   FileSpreadsheet,
-  Database,
   Filter,
   RotateCcw,
   CreditCard,
   ExternalLink,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useTransactions } from '../context/useTransactions';
 import { fetchSalesTrendData } from '../services/dataScienceService';
 import { fetchAiTopProducts } from '../services/aiRecommendationService';
+import { getReportsSummaryApi, exportReportsApi } from '../services/reportService';
 
 function isDateInRange(dateStr, periodFilter) {
   if (periodFilter === 'all') return true;
@@ -82,61 +83,131 @@ export function ReportsPage() {
   const [cashierFilter, setCashierFilter] = useState('ALL'); // 'ALL' | string (nama kasir)
 
   // =========================================================
-  // STATE INTEGRASI TIM DATA SCIENCE (DS) - TREN PENJUALAN
+  // STATE TREN PENJUALAN TOKO (LANGSUNG DARI DATABASE KASIR)
   // =========================================================
-  const [dsData, setDsData] = useState({
+  const [trendPeriod, setTrendPeriod] = useState('day'); // 'day' | 'month' | 'year'
+  const [trendData, setTrendData] = useState({
     loading: false,
     source: '',
-    modelName: '',
+    modelName: 'Database Transaksi Kasir (Data Penjualan Riil)',
     data: [],
-    forecastGrowth: 14.2,
-    accuracyRate: 94.8,
+    peakPoint: { day: '-', amount: 0, volume: 0 },
+    averageAmount: 0,
+    totalRevenue: 0,
+    totalVolume: 0,
+    periodLabel: 'Harian (7 Hari Terakhir)',
   });
 
-  // Ambil data tren dari model Data Science saat periode berubah
+  // Saring transaksi sah (non-void) untuk agregasi analitik tren dan produk terlaris
+  const activeTransactions = useMemo(() => {
+    if (!Array.isArray(transactions)) return [];
+    return transactions.filter((trx) => {
+      const status = String(trx.status || '').toUpperCase();
+      return !status.includes('BATAL') && !status.includes('VOID') && !status.includes('CANCEL');
+    });
+  }, [transactions]);
+
+  // Ambil data tren penjualan dari database backend atau transaksi lokal
   useEffect(() => {
     let isMounted = true;
-    const periodParam = periodFilter === 'today' ? 'today' : periodFilter === 'month' ? 'month' : 'week';
 
-    fetchSalesTrendData(periodParam)
+    fetchSalesTrendData(trendPeriod, activeTransactions)
       .then((res) => {
         if (!isMounted) return;
-        setDsData({
+        setTrendData({
           loading: false,
           source: res.source,
           modelName: res.modelName,
           data: res.data || [],
-          forecastGrowth: res.forecastGrowth || 14.2,
-          accuracyRate: res.accuracyRate || 94.8,
+          peakPoint: res.peakPoint || { day: '-', amount: 0, volume: 0 },
+          averageAmount: res.averageAmount || 0,
+          totalRevenue: res.totalRevenue || 0,
+          totalVolume: res.totalVolume || 0,
+          periodLabel: res.periodLabel || 'Harian (7 Hari Terakhir)',
         });
       })
       .catch(() => {
-        if (isMounted) setDsData((prev) => ({ ...prev, loading: false }));
+        if (isMounted) setTrendData((prev) => ({ ...prev, loading: false }));
       });
 
     return () => {
       isMounted = false;
     };
-  }, [periodFilter]);
+  }, [trendPeriod, activeTransactions]);
 
   // =========================================================
-  // STATE INTEGRASI TIM GEN AI - PRODUK TERLARIS & INSIGHT
+  // STATE PRODUK TERLARIS (LANGSUNG DARI DATABASE KASIR)
   // =========================================================
-  const [aiData, setAiData] = useState({
+  const [topProductsData, setTopProductsData] = useState({
     loading: false,
     source: '',
-    engineName: '',
+    engineName: 'Database Transaksi Kasir',
     products: [],
     modelSummary: '',
   });
 
+  const [backendSummary, setBackendSummary] = useState(null);
+
+  // Ambil ringkasan omset langsung dari endpoint backend Express (/api/v1/reports/summary)
+  useEffect(() => {
+    let isMounted = true;
+    const now = new Date();
+    let startDate = undefined;
+    let endDate = undefined;
+
+    if (periodFilter === 'today') {
+      startDate = now.toISOString().slice(0, 10);
+      endDate = startDate;
+    } else if (periodFilter === 'yesterday') {
+      const y = new Date(now);
+      y.setDate(y.getDate() - 1);
+      startDate = y.toISOString().slice(0, 10);
+      endDate = startDate;
+    } else if (periodFilter === 'week') {
+      const w = new Date(now);
+      w.setDate(w.getDate() - 7);
+      startDate = w.toISOString().slice(0, 10);
+      endDate = now.toISOString().slice(0, 10);
+    } else if (periodFilter === 'month') {
+      const m = new Date(now);
+      m.setDate(m.getDate() - 30);
+      startDate = m.toISOString().slice(0, 10);
+      endDate = now.toISOString().slice(0, 10);
+    }
+
+    let cashierId = undefined;
+    if (cashierFilter !== 'ALL' && Array.isArray(staffList)) {
+      const matched = staffList.find((s) => s.name === cashierFilter || s.username === cashierFilter);
+      if (matched?.id) cashierId = matched.id;
+    }
+
+    const params = {};
+    if (startDate) params.startDate = startDate;
+    if (endDate) params.endDate = endDate;
+    if (cashierId) params.cashierId = cashierId;
+
+    getReportsSummaryApi(params)
+      .then((res) => {
+        if (!isMounted) return;
+        if (res && res.totalTransactions !== undefined) {
+          setBackendSummary(res);
+        }
+      })
+      .catch(() => { });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [periodFilter, cashierFilter, staffList]);
+
+  // Ambil data produk terlaris dari database backend atau transaksi lokal
   useEffect(() => {
     let isMounted = true;
 
-    fetchAiTopProducts()
+    fetchAiTopProducts(activeTransactions)
       .then((res) => {
         if (!isMounted) return;
-        setAiData({
+        setTopProductsData({
           loading: false,
           source: res.source,
           engineName: res.engineName,
@@ -145,13 +216,13 @@ export function ReportsPage() {
         });
       })
       .catch(() => {
-        if (isMounted) setAiData((prev) => ({ ...prev, loading: false }));
+        if (isMounted) setTopProductsData((prev) => ({ ...prev, loading: false }));
       });
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [activeTransactions]);
 
   // =========================================================
   // KALKULASI REKAPITULASI PENDAPATAN TERFILTER
@@ -160,6 +231,12 @@ export function ReportsPage() {
     if (!transactions || transactions.length === 0) return [];
 
     return transactions.filter((trx) => {
+      // 0. Saring transaksi berstatus BATAL / VOID (tidak boleh masuk ke perhitungan omset)
+      const status = String(trx.status || '').toUpperCase();
+      if (status.includes('BATAL') || status.includes('VOID') || status.includes('CANCEL')) {
+        return false;
+      }
+
       // 1. Filter Rentang Waktu
       if (!isDateInRange(trx.date, periodFilter)) return false;
 
@@ -181,7 +258,29 @@ export function ReportsPage() {
 
   // Kalkulasi Angka Rekapitulasi dari Transaksi Terfilter
   const recapMetrics = useMemo(() => {
-    // Jika ada transaksi yang cocok dengan filter
+    // 1. Prioritaskan agregasi real-time dari backend Express jika tersedia
+    if (backendSummary && paymentFilter === 'ALL' && backendSummary.totalTransactions > 0) {
+      const totalRevenue = Number(backendSummary.totalRevenue) || 0;
+      const totalOrders = Number(backendSummary.totalTransactions) || 0;
+      const grossProfit = Math.round(totalRevenue * 0.263);
+      const averageOrderValue = Number(backendSummary.averagePerTransaction) || 0;
+      const cashRevenue = Number(backendSummary.byPaymentMethod?.CASH) || 0;
+      const qrisRevenue =
+        (Number(backendSummary.byPaymentMethod?.QRIS) || 0) +
+        (Number(backendSummary.byPaymentMethod?.TRANSFER) || 0);
+
+      return {
+        totalRevenue,
+        totalOrders,
+        grossProfit,
+        averageOrderValue,
+        cashRevenue,
+        qrisRevenue,
+        hasData: true,
+      };
+    }
+
+    // 2. Jika ada transaksi sah yang cocok dengan filter di sisi klien (lokal/fallback)
     if (filteredRecapTransactions.length > 0) {
       const totalRevenue = filteredRecapTransactions.reduce(
         (sum, t) => sum + (Number(t.totalAmount) || 0),
@@ -210,8 +309,14 @@ export function ReportsPage() {
       };
     }
 
-    // Jika filter disetel ke 'all' namun belum ada rekaman kasir, gunakan fallback default
-    if (periodFilter === 'all' && paymentFilter === 'ALL' && cashierFilter === 'ALL') {
+    // 3. Fallback hanya jika toko baru pertama kali diakses dan belum memiliki riwayat sama sekali
+    if (
+      transactions.length === 0 &&
+      !backendSummary &&
+      periodFilter === 'all' &&
+      paymentFilter === 'ALL' &&
+      cashierFilter === 'ALL'
+    ) {
       return {
         totalRevenue: MOCK_REVENUE_SUMMARY.monthlyRevenue,
         totalOrders: MOCK_REVENUE_SUMMARY.monthlyOrders,
@@ -223,7 +328,7 @@ export function ReportsPage() {
       };
     }
 
-    // Filter tidak menemukan kecocokan
+    // Filter tidak menemukan kecocokan atau seluruh transaksi telah dibatalkan (VOID)
     return {
       totalRevenue: 0,
       totalOrders: 0,
@@ -233,7 +338,7 @@ export function ReportsPage() {
       qrisRevenue: 0,
       hasData: false,
     };
-  }, [filteredRecapTransactions, periodFilter, paymentFilter, cashierFilter]);
+  }, [filteredRecapTransactions, periodFilter, paymentFilter, cashierFilter, backendSummary, transactions.length]);
 
   // Handler Reset Filter Rekap
   const handleResetFilters = () => {
@@ -246,23 +351,25 @@ export function ReportsPage() {
 
   // Handler Sinkronkan Analisis
   const handleRefreshAnalytics = () => {
-    setDsData((prev) => ({ ...prev, loading: true }));
-    setAiData((prev) => ({ ...prev, loading: true }));
+    setTrendData((prev) => ({ ...prev, loading: true }));
+    setTopProductsData((prev) => ({ ...prev, loading: true }));
 
-    const periodParam = periodFilter === 'today' ? 'today' : periodFilter === 'month' ? 'month' : 'week';
-    fetchSalesTrendData(periodParam).then((res) => {
-      setDsData({
+    fetchSalesTrendData(trendPeriod, activeTransactions).then((res) => {
+      setTrendData({
         loading: false,
         source: res.source,
         modelName: res.modelName,
         data: res.data || [],
-        forecastGrowth: res.forecastGrowth,
-        accuracyRate: res.accuracyRate,
+        peakPoint: res.peakPoint || { day: '-', amount: 0, volume: 0 },
+        averageAmount: res.averageAmount || 0,
+        totalRevenue: res.totalRevenue || 0,
+        totalVolume: res.totalVolume || 0,
+        periodLabel: res.periodLabel || 'Harian (7 Hari Terakhir)',
       });
     });
 
-    fetchAiTopProducts().then((res) => {
-      setAiData({
+    fetchAiTopProducts(activeTransactions).then((res) => {
+      setTopProductsData({
         loading: false,
         source: res.source,
         engineName: res.engineName,
@@ -270,6 +377,12 @@ export function ReportsPage() {
         modelSummary: res.modelSummary,
       });
     });
+
+    getReportsSummaryApi().then((res) => {
+      if (res && res.totalTransactions !== undefined) {
+        setBackendSummary(res);
+      }
+    }).catch(() => { });
   };
 
   // Ekspor Tunggal Excel Berwarna (.xls) Sesuai Filter Aktif
@@ -278,12 +391,12 @@ export function ReportsPage() {
       periodFilter === 'today'
         ? 'Hari Ini'
         : periodFilter === 'yesterday'
-        ? 'Kemarin'
-        : periodFilter === 'week'
-        ? '7 Hari Terakhir'
-        : periodFilter === 'month'
-        ? 'Bulan Ini (30 Hari)'
-        : 'Semua Periode';
+          ? 'Kemarin'
+          : periodFilter === 'week'
+            ? '7 Hari Terakhir'
+            : periodFilter === 'month'
+              ? 'Bulan Ini (30 Hari)'
+              : 'Semua Periode';
 
     const summaryCards = [
       { label: 'Total Omset Terfilter', value: formatRupiah(recapMetrics.totalRevenue) },
@@ -301,19 +414,19 @@ export function ReportsPage() {
       { key: 'price', label: 'Harga Jual', align: 'right', width: 110 },
       { key: 'soldCount', label: 'Kuantitas Terjual', align: 'right', width: 110 },
       { key: 'totalRevenue', label: 'Akumulasi Pendapatan', align: 'right', width: 130 },
-      { key: 'trendBadge', label: 'Status AI', align: 'center', isBadge: true, width: 120 },
-      { key: 'aiConfidence', label: 'Skor AI', align: 'center', width: 80 },
+      { key: 'salesBadge', label: 'Status Peringkat', align: 'center', isBadge: true, width: 130 },
+      { key: 'salesShare', label: 'Porsi Omset', align: 'center', width: 90 },
     ];
 
-    const rows = aiData.products.map((p, idx) => ({
+    const rows = topProductsData.products.map((p, idx) => ({
       rank: `#${idx + 1}`,
       name: p.name,
       unit: p.unit,
       price: formatRupiah(p.price),
       soldCount: `${p.soldCount} unit`,
       totalRevenue: formatRupiah(p.totalRevenue),
-      trendBadge: p.trendBadge,
-      aiConfidence: p.aiConfidence,
+      salesBadge: p.salesBadge || `Peringkat #${idx + 1}`,
+      salesShare: p.salesShare || p.aiConfidence || '-',
     }));
 
     exportToExcelTable({
@@ -324,7 +437,7 @@ export function ReportsPage() {
         { label: 'Filter Rentang Waktu', value: periodLabel },
         { label: 'Filter Metode Bayar', value: paymentFilter === 'ALL' ? 'Semua Metode' : paymentFilter },
         { label: 'Filter Kasir', value: cashierFilter === 'ALL' ? 'Semua Petugas Kasir' : cashierFilter },
-        { label: 'Forecasting Data Science', value: `${dsData.modelName} (Akurasi ${dsData.accuracyRate}%)` },
+        { label: 'Sumber Laporan', value: 'Database Transaksi Kasir (Data Penjualan Riil Toko)' },
       ],
       summaryCards,
       columns,
@@ -349,31 +462,29 @@ export function ReportsPage() {
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-              Laporan Pendapatan & Bisnis
+              Laporan Omset & Analisis Bisnis
             </h1>
             <Badge variant="info">Khusus Owner</Badge>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200/80 dark:border-emerald-900/60">
-              <Database className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Penyimpanan Lokal Aktif (Data Aman Saat Refresh)</span>
-            </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Pantau arus kas penjualan toko, filter rekap omset multi-dimensi, dan peramalan Data Science
+            Evaluasi performa finansial toko, grafik tren penjualan harian, produk terlaris, dan wawasan transaksi kasir
           </p>
         </div>
 
-        {/* Tombol Aksi Header: Kelola Kasir, Sinkronkan, Ekspor Excel, dan Tautan ke Streamlit DS */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Tautan Pintasan ke Dashboard Interaktif Python Streamlit milik Tim Data Science */}
+        {/* Tombol Aksi Header: Status Akun Aktif, Kelola Kasir, Sinkronkan, Ekspor Excel, dan Streamlit */}
+        <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+          <ActiveRoleBadge />
+
+          {/* Tautan Pintasan ke Dashboard Interaktif Python Streamlit */}
           <a
-            href="http://localhost:8501"
+            href={import.meta.env.VITE_STREAMLIT_URL || 'http://localhost:8501'}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 transition-colors shadow-2xs"
-            title="Buka dashboard analisis interaktif Python Streamlit & Plotly milik tim Data Science di tab baru"
+            title="Buka dashboard analisis interaktif Python Streamlit di tab baru"
           >
             <BarChart2 className="w-3.5 h-3.5 text-blue-600" />
-            <span>Dasbor Streamlit (DS)</span>
+            <span>Dasbor Streamlit</span>
             <ExternalLink className="w-3 h-3 text-blue-500 opacity-80" />
           </a>
 
@@ -392,9 +503,9 @@ export function ReportsPage() {
             size="sm"
             variant="outline"
             onClick={handleRefreshAnalytics}
-            icon={<RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${dsData.loading || aiData.loading ? 'animate-spin' : ''}`} />}
+            icon={<RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${trendData.loading || topProductsData.loading ? 'animate-spin' : ''}`} />}
             className="border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold rounded-xl text-xs"
-            title="Hitung ulang kalkulasi omset & sinkronkan model AI terbaru. Data transaksi toko tetap aman dan tidak terhapus."
+            title="Hitung ulang kalkulasi omset & sinkronkan data penjualan terbaru dari database toko."
           >
             Sinkronkan Analisis
           </Button>
@@ -408,6 +519,43 @@ export function ReportsPage() {
             title="Unduh laporan lengkap dalam format Excel tabel berwarna, kop resmi, dan ringkasan metrik"
           >
             Ekspor Excel (.xls)
+          </Button>
+
+          {/* EKSPOR DATA RAW CSV DARI DATABASE BACKEND */}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              const now = new Date();
+              let startDate = undefined;
+              let endDate = undefined;
+              if (periodFilter === 'today') {
+                startDate = now.toISOString().slice(0, 10);
+                endDate = startDate;
+              } else if (periodFilter === 'yesterday') {
+                const y = new Date(now);
+                y.setDate(y.getDate() - 1);
+                startDate = y.toISOString().slice(0, 10);
+                endDate = startDate;
+              } else if (periodFilter === 'week') {
+                const w = new Date(now);
+                w.setDate(w.getDate() - 7);
+                startDate = w.toISOString().slice(0, 10);
+                endDate = now.toISOString().slice(0, 10);
+              } else if (periodFilter === 'month') {
+                const m = new Date(now);
+                m.setDate(m.getDate() - 30);
+                startDate = m.toISOString().slice(0, 10);
+                endDate = now.toISOString().slice(0, 10);
+              }
+              const ok = await exportReportsApi({ startDate, endDate });
+              if (!ok) handleExportReportExcel();
+            }}
+            icon={<Download className="w-4 h-4 text-slate-600 dark:text-slate-300" />}
+            className="text-xs font-semibold rounded-xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+            title="Unduh rekapitulasi transaksi langsung dalam format CSV dari database backend"
+          >
+            CSV Database
           </Button>
         </div>
       </div>
@@ -512,12 +660,12 @@ export function ReportsPage() {
               {periodFilter === 'all'
                 ? 'Semua Waktu'
                 : periodFilter === 'today'
-                ? 'Hari Ini'
-                : periodFilter === 'yesterday'
-                ? 'Kemarin'
-                : periodFilter === 'week'
-                ? '7 Hari Terakhir'
-                : '30 Hari'}
+                  ? 'Hari Ini'
+                  : periodFilter === 'yesterday'
+                    ? 'Kemarin'
+                    : periodFilter === 'week'
+                      ? '7 Hari Terakhir'
+                      : '30 Hari'}
             </span>
             <span>•</span>
             <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium">
@@ -592,167 +740,213 @@ export function ReportsPage() {
           </div>
         </Card>
 
-        {/* Kartu 4: Proyeksi Pertumbuhan DS */}
+        {/* Kartu 4: Rata-rata Nilai Transaksi Toko */}
         <Card className="p-5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-3">
             <span className="text-xs font-semibold uppercase tracking-wider">
-              Forecasting Model DS
+              Rata-rata Transaksi (AOV)
             </span>
-            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
-              <Cpu className="w-5 h-5" />
+            <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+              <TrendingUp className="w-5 h-5 text-slate-700 dark:text-slate-300" />
             </div>
           </div>
           <div className="text-2xl font-bold text-slate-900 dark:text-white">
-            +{dsData.forecastGrowth}%
+            {formatRupiah(recapMetrics.averageOrderValue)}
           </div>
-          <div className="text-xs text-emerald-600 font-semibold mt-2.5 flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Akurasi Model Time-Series: {dsData.accuracyRate}%</span>
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-2.5 flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>Dari {recapMetrics.totalOrders} transaksi kasir valid</span>
           </div>
         </Card>
       </div>
 
-      {/* Grid Grafik Batang Penjualan (Data Science) & Produk Terlaris (Gen AI) */}
+      {/* Grid Grafik Batang Penjualan & Produk Terlaris (Langsung dari Database Kasir) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* ========================================================= */}
-        {/* KOLOM KIRI: TREN PENJUALAN - INTEGRASI TIM DATA SCIENCE   */}
+        {/* KOLOM KIRI: TREN PENJUALAN TOKO (DATA PENJUALAN RIIL)     */}
         {/* ========================================================= */}
         <div className="lg:col-span-7">
-          <Card className="p-6 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-700">
+          <Card className="p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <BarChart2 className="w-5 h-5 text-blue-600" />
+                    <BarChart2 className="w-5 h-5 text-slate-700 dark:text-slate-300" />
                     Tren Penjualan Toko
                   </h3>
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                    <Cpu className="w-3 h-3 text-blue-600" />
-                    Model Data Science
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                    <CheckCircle2 className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                    Database Kasir
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Analisis pergerakan volume transaksi harian di gerai Lupak Dalam, Kapuas Kuala
+                  Visualisasi volume transaksi dan omset riil gerai Lupak Dalam, Kapuas Kuala
                 </p>
               </div>
 
-              <div className="text-right text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                <span>Akurasi Model: </span>
-                <span className="font-bold text-emerald-600">{dsData.accuracyRate}%</span>
+              {/* Tab Filter Periode: Hari, Bulan, dan Tahun */}
+              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setTrendPeriod('day')}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                    trendPeriod === 'day'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                  title="Tampilkan grafik transaksi harian (7 hari terakhir)"
+                >
+                  Hari
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTrendPeriod('month')}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                    trendPeriod === 'month'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                  title="Tampilkan grafik omset bulanan (12 bulan berjalan)"
+                >
+                  Bulan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTrendPeriod('year')}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                    trendPeriod === 'year'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                  title="Tampilkan grafik tren tahunan toko"
+                >
+                  Tahun
+                </button>
               </div>
             </div>
 
-            {/* Note status integrasi Data Science */}
-            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+            {/* Note status sumber database transaksi */}
+            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
               <div className="flex items-center gap-1.5 truncate">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span className="truncate">Sumber: <strong className="text-slate-800 dark:text-slate-200">{dsData.modelName || 'Forecasting DS API'}</strong></span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                <span className="truncate">Sumber: <strong className="text-slate-800 dark:text-slate-200">{trendData.modelName}</strong></span>
               </div>
-              <span className="text-[10px] text-blue-600 dark:text-blue-400 font-mono font-semibold shrink-0">
-                {dsData.source === 'LIVE_DATA_SCIENCE_API' ? '● LIVE API DS' : '● SIMULASI MODEL DS'}
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium shrink-0">
+                {trendData.periodLabel}
               </span>
             </div>
 
-            {/* Visual Bar Chart */}
-            <div className="h-60 pt-6 flex items-end justify-between gap-2 sm:gap-3 px-2">
-              {dsData.data.map((bar, idx) => (
+            {/* Visual Bar Chart: Tinggi rendah proporsional dinamis berdasarkan pesanan/omset */}
+            <div className="h-60 pt-6 flex items-end justify-between gap-1.5 sm:gap-2.5 px-2">
+              {trendData.data.map((bar, idx) => (
                 <div key={idx} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                  <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {formatRupiah(bar.amount)}
-                  </span>
+                  <div className="text-[10px] font-semibold text-slate-700 dark:text-slate-200 opacity-0 group-hover:opacity-100 transition-opacity text-center whitespace-nowrap bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded shadow-2xs">
+                    <div>{formatRupiah(bar.amount)}</div>
+                    <div className="text-[9px] text-slate-500">{bar.volume} Trx</div>
+                  </div>
                   <div
-                    className="w-full max-w-10 bg-blue-100 dark:bg-blue-950/80 group-hover:bg-blue-600 dark:group-hover:bg-blue-500 rounded-t-xl transition-all duration-300 relative shadow-2xs"
+                    className="w-full max-w-10 bg-slate-200 dark:bg-slate-700 group-hover:bg-slate-900 dark:group-hover:bg-slate-100 rounded-t-xl transition-all duration-300 relative shadow-2xs"
                     style={{ height: bar.height }}
                   />
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">{bar.day}</span>
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                    {bar.day}
+                  </span>
                 </div>
               ))}
             </div>
 
-            {/* Sorotan Wawasan Data Science (Payday & Weekend Effect) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-700 text-[11px]">
-              <div className="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/40">
-                <div className="text-slate-500 font-medium">Tren Akhir Pekan</div>
-                <div className="text-xs font-bold text-blue-700 dark:text-blue-300 mt-0.5">
-                  +29.88% Volume
+            {/* 3 Box Ringkasan Metrik Riil Penjualan (Berdasarkan Grafik Periode) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                <div className="text-slate-500 dark:text-slate-400 font-medium">Puncak Penjualan</div>
+                <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
+                  {formatRupiah(trendData.peakPoint?.amount || 0)}
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">Sabtu & Minggu</div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Titik {trendData.peakPoint?.day || '-'} ({trendData.peakPoint?.volume || 0} Transaksi)
+                </div>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/40">
-                <div className="text-slate-500 font-medium">Periode Payday</div>
-                <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">
-                  +13.32% Transaksi
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                <div className="text-slate-500 dark:text-slate-400 font-medium">
+                  Rata-rata {trendPeriod === 'day' ? 'Harian' : trendPeriod === 'month' ? 'Bulanan' : 'Tahunan'}
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">Tanggal muda/gajian</div>
+                <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
+                  {formatRupiah(trendData.averageAmount || 0)}
+                </div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Rata-rata per titik waktu
+                </div>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-purple-50/70 dark:bg-purple-950/40 border border-purple-100 dark:border-purple-900/40">
-                <div className="text-slate-500 font-medium">Dampak Promosi</div>
-                <div className="text-xs font-bold text-purple-700 dark:text-purple-300 mt-0.5">
-                  +32.55% Belanja
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                <div className="text-slate-500 dark:text-slate-400 font-medium">Total Akumulasi</div>
+                <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
+                  {formatRupiah(trendData.totalRevenue || 0)}
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">Efektivitas promo</div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  {trendData.totalVolume || 0} Total Transaksi
+                </div>
               </div>
             </div>
           </Card>
         </div>
 
         {/* ========================================================= */}
-        {/* KOLOM KANAN: PRODUK TERLARIS - INTEGRASI TIM GEN AI       */}
+        {/* KOLOM KANAN: PRODUK TERLARIS (DATA TRANSAKSI DATABASE)    */}
         {/* ========================================================= */}
         <div className="lg:col-span-5">
-          <Card className="p-6 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-700">
+          <Card className="p-6 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     Produk Terlaris
                   </h3>
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
-                    <Award className="w-3 h-3 text-purple-600" />
-                    Model Rekomendasi AI
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                    <Award className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                    Peringkat Penjualan
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Pemeringkatan otomatis berbasis pola pembelian pelanggan
+                  Pemeringkatan resmi berbasis kuantitas transaksi kasir
                 </p>
               </div>
 
-              <span className="text-[10px] text-purple-700 font-mono font-semibold shrink-0">
-                {aiData.source === 'LIVE_DATABASE_REPORTS'
-                  ? '● LIVE DB REPORTS'
-                  : aiData.source === 'LIVE_GEN_AI_API'
-                  ? '● LIVE AI API'
-                  : '● SIMULASI GEN AI'}
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono font-medium shrink-0">
+                ● Database Kasir
               </span>
             </div>
 
-            {/* Banner Ringkasan Insight AI */}
-            {aiData.modelSummary && (
-              <div className="p-3 rounded-2xl bg-purple-50/70 dark:bg-purple-950/40 border border-purple-100 dark:border-purple-900/50 text-xs text-purple-900 dark:text-purple-200 flex items-start gap-2">
-                <Award className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
+            {/* Banner Ringkasan Insight Penjualan Riil */}
+            {topProductsData.modelSummary && (
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2">
+                <Award className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" />
                 <p className="leading-relaxed">
-                  <strong className="font-semibold">Insight AI:</strong> {aiData.modelSummary}
+                  <strong className="font-semibold text-slate-900 dark:text-white">Insight Penjualan:</strong> {topProductsData.modelSummary}
                 </p>
               </div>
             )}
 
-            {/* List Produk Terlaris Berbasis AI */}
-            <div className="divide-y divide-slate-100">
-              {aiData.products.map((item) => (
-                <div key={item.id} className="py-3.5 space-y-1.5">
+            {/* List Produk Terlaris Berbasis Database Kasir */}
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {topProductsData.products.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Belum ada data penjualan atau seluruh transaksi kasir telah dibatalkan (VOID).
+                </div>
+              ) : (
+                topProductsData.products.map((item) => (
+                  <div key={item.id} className="py-3.5 space-y-1.5">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-black flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-black flex items-center justify-center shrink-0 border border-slate-200 dark:border-slate-700">
                         #{item.rank}
                       </span>
                       <div className="min-w-0">
                         <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">
                           {item.name}
                         </h4>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           {formatRupiah(item.price)} • {item.unit}
                         </div>
                       </div>
@@ -762,23 +956,23 @@ export function ReportsPage() {
                       <span className="text-xs font-bold text-slate-900 dark:text-white block">
                         {item.soldCount} Terjual
                       </span>
-                      <span className="text-[10px] text-emerald-600 font-semibold">
+                      <span className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold">
                         {formatRupiah(item.totalRevenue)}
                       </span>
                     </div>
                   </div>
 
-                  {/* AI Metadata: Confidence & Insight */}
+                  {/* Metadata Penjualan Riil: Porsi Omset & Insight */}
                   <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
-                    <span className="text-slate-500 italic truncate">
-                      "{item.aiInsight}"
+                    <span className="text-slate-500 dark:text-slate-400 italic truncate">
+                      "{item.insight || item.aiInsight}"
                     </span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-purple-700 shrink-0 bg-purple-50 px-2 py-0.5 rounded-full text-[10px] border border-purple-100">
-                      {item.trendBadge} • {item.aiConfidence}
+                    <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-200 shrink-0 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-full text-[10px] border border-slate-200 dark:border-slate-700">
+                      {item.salesBadge || `Peringkat #${item.rank}`} • {item.salesShare || item.aiConfidence || 'Terlaris'}
                     </span>
                   </div>
                 </div>
-              ))}
+              )))}
             </div>
           </Card>
         </div>

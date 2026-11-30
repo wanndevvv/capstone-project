@@ -294,28 +294,297 @@ export async function deleteProductApi(id) {
 }
 
 /**
+ * 1. Restok Produk Masuk ke database backend.
+ * Mengirim request ke POST /api/v1/stock/restock.
+ *
+ * @param {object} params
+ * @param {string} params.productId - UUID produk target.
+ * @param {number} params.quantity - Jumlah unit masuk.
+ * @param {number} [params.purchasePrice] - Harga beli distributor (opsional).
+ * @param {string} [params.note] - Catatan nomor faktur/supplier.
+ * @returns {Promise<object>} Data hasil restok dari backend.
+ */
+export async function restockProductApi({ productId, quantity, purchasePrice, note }) {
+  try {
+    const payload = {
+      productId,
+      quantity: Number(quantity),
+      purchasePrice: purchasePrice ? Number(purchasePrice) : undefined,
+      note: note && note.trim() ? note.trim() : undefined,
+    };
+    const response = await apiClient.post('/stock/restock', payload);
+    if (response.data && response.data.success) {
+      return response.data.data;
+    }
+  } catch (err) {
+    console.info('Gagal memanggil endpoint /stock/restock backend:', err.message);
+  }
+  return null;
+}
+
+/**
+ * 2. Koreksi Stok Opname Fisik Manual ke database backend (Khusus Owner).
+ * Mengirim request ke POST /api/v1/stock/adjust.
+ *
+ * @param {object} params
+ * @param {string} params.productId - UUID produk target.
+ * @param {number} params.actualStock - Angka fisik riil hasil hitung langsung di freezer.
+ * @param {string} params.reason - Alasan penyesuaian opname fisik.
+ * @returns {Promise<object>} Data hasil koreksi stok dari backend.
+ */
+export async function adjustStockApi({ productId, actualStock, reason }) {
+  try {
+    const payload = {
+      productId,
+      actualStock: Number(actualStock),
+      reason: reason && reason.trim() ? reason.trim() : 'Penyesuaian stok opname fisik',
+    };
+    const response = await apiClient.post('/stock/adjust', payload);
+    if (response.data && response.data.success) {
+      return response.data.data;
+    }
+  } catch (err) {
+    console.info('Gagal memanggil endpoint /stock/adjust backend:', err.message);
+  }
+  return null;
+}
+
+/**
+ * 3. Mengambil riwayat buku besar mutasi stok dari database backend.
+ * Mengirim request ke GET /api/v1/stock/movements.
+ *
+ * @param {object} [params] - Parameter filter pencarian dan paginasi.
+ * @returns {Promise<Array<object>>} Daftar mutasi stok.
+ */
+export async function getStockMovementsApi(params = {}) {
+  try {
+    const response = await apiClient.get('/stock/movements', { params });
+    const rawList = response.data?.data?.movements || response.data?.data;
+    if (response.data && response.data.success && Array.isArray(rawList)) {
+      return rawList.map((m) => {
+        const isRestock = m.type === 'RESTOCK' || m.type === 'IN';
+        const isAdjustment = m.type === 'ADJUSTMENT' || m.type === 'ADJUST';
+        const isSale = m.type === 'SALE' || m.type === 'OUT';
+        const qtyChange = m.quantityChange !== undefined ? m.quantityChange : (m.quantity || 0);
+
+        let uiType = 'ADJUST';
+        let typeName = 'Mutasi Stok';
+        if (isRestock) {
+          uiType = 'IN';
+          typeName = 'Restok Masuk';
+        } else if (isSale || qtyChange < 0) {
+          uiType = 'OUT';
+          typeName = isSale ? 'Penjualan POS' : 'Koreksi/Buang Rusak';
+        } else if (isAdjustment) {
+          uiType = 'ADJUST';
+          typeName = 'Koreksi Stok';
+        }
+
+        return {
+          id: m.id,
+          date: m.createdAt || m.date || new Date().toISOString(),
+          type: uiType,
+          typeName: m.typeName || typeName,
+          productName: m.product?.name || m.productName || 'Produk',
+          sku: m.product?.sku || m.sku || '-',
+          quantity: qtyChange,
+          actor: m.createdByName || m.actor || 'Staf',
+          note: m.note || '-',
+        };
+      });
+    }
+  } catch (err) {
+    console.info('Gagal memuat log mutasi dari /stock/movements backend:', err.message);
+  }
+
+  // Fallback data mutasi lokal
+  try {
+    const raw = localStorage.getItem(MOVEMENTS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // Abaikan
+  }
+  return [];
+}
+
+/**
+ * 4. Mengambil daftar produk dengan stok kritis/menipis di bawah minStock.
+ * Mengirim request ke GET /api/v1/stock/low.
+ *
+ * @param {number} [limit=10] - Jumlah maksimal data.
+ * @returns {Promise<Array<object>>}
+ */
+export async function getLowStockProductsApi(limit = 10) {
+  try {
+    const response = await apiClient.get('/stock/low', { params: { limit } });
+    if (response.data && response.data.success && Array.isArray(response.data.data)) {
+      return response.data.data;
+    }
+  } catch (err) {
+    console.info('Gagal memuat produk stok kritis backend:', err.message);
+  }
+  return [];
+}
+
+/**
+ * 5. Mengambil katalog produk etalase publik (kuantitas stok disembunyikan).
+ * Mengirim request ke GET /api/v1/public/products.
+ *
+ * @returns {Promise<Array<object>>}
+ */
+export async function getPublicProductsApi() {
+  try {
+    const response = await apiClient.get('/public/products');
+    if (response.data && response.data.success && Array.isArray(response.data.data)) {
+      // Ambil cache produk lokal sebagai sumber data pelengkap stok jika diperlukan
+      let localProducts = [];
+      try {
+        const cached = localStorage.getItem('frozen_food_azizah_products');
+        if (cached) localProducts = JSON.parse(cached) || [];
+      } catch {
+        localProducts = [];
+      }
+
+      return response.data.data.map((item) => {
+        const img = item.imageUrl || item.image || '/logo-azizah.png';
+        const categoryId = item.category?.id || item.categoryId || 'all';
+        const categoryName = item.category?.name || item.categoryName || 'Makanan Beku';
+
+        // Baca stok langsung dari backend database; fallback ke cache lokal jika backend tidak menyertakan stok
+        let actualStock = 0;
+        if (item.stock !== undefined && item.stock !== null) {
+          actualStock = Number(item.stock) || 0;
+        } else {
+          const match = localProducts.find((p) => p.id === item.id || p.name === item.name);
+          if (match && match.stock !== undefined) {
+            actualStock = Number(match.stock) || 0;
+          }
+        }
+
+        const isAvailable = actualStock > 0 || item.status === 'Tersedia';
+
+        return {
+          id: item.id,
+          name: item.name,
+          price: Number(item.price) || 0,
+          unit: item.unit || 'pack',
+          categoryId: categoryId,
+          category: categoryId,
+          categoryName: categoryName,
+          image: img,
+          imageUrl: img,
+          description: item.description || '',
+          isAvailable: isAvailable,
+          stock: actualStock,
+          minStock: Number(item.minStock) || 5,
+        };
+      });
+    }
+  } catch (err) {
+    console.info('Gagal memuat produk dari /public/products, fallback ke produk lokal:', err.message);
+  }
+  return getProductsApi();
+}
+
+/**
+ * 6. Mengambil daftar kategori publik tanpa autentikasi login.
+ * Mengirim request ke GET /api/v1/public/categories.
+ * @returns {Promise<Array<object>>}
+ */
+export async function getPublicCategoriesApi() {
+  try {
+    const response = await apiClient.get('/public/categories');
+    if (response.data && response.data.success && Array.isArray(response.data.data)) {
+      return response.data.data.map((c) => ({
+        id: c.id,
+        name: c.name,
+        productCount: c.productCount || 0,
+      }));
+    }
+  } catch (err) {
+    console.info('Endpoint /public/categories backend offline, memuat data kategori reguler:', err.message);
+  }
+  return getCategoriesApi();
+}
+
+/**
+ * 7. Mengambil detail satu kategori berdasarkan ID (UUID).
+ * Mengirim request ke GET /api/v1/categories/:id.
+ * @param {string} id - UUID kategori.
+ * @returns {Promise<object|null>}
+ */
+export async function getCategoryByIdApi(id) {
+  try {
+    const response = await apiClient.get(`/categories/${id}`);
+    if (response.data && response.data.success && response.data.data) {
+      return response.data.data;
+    }
+  } catch (err) {
+    console.info(`Gagal mengambil detail kategori ${id}:`, err.message);
+  }
+  return null;
+}
+
+/**
+ * 8. Memperbarui stok produk secara langsung via endpoint produk.
+ * Mengirim request ke POST /api/v1/products/:id/stock.
+ * @param {string} id - UUID produk.
+ * @param {{ quantityChange: number, type?: string, note?: string }} payload
+ * @returns {Promise<object|null>}
+ */
+export async function updateProductStockApi(id, { quantityChange, type = 'RESTOCK', note = '' }) {
+  try {
+    const response = await apiClient.post(`/products/${id}/stock`, {
+      quantityChange,
+      type,
+      note,
+    });
+    if (response.data && response.data.success) {
+      return response.data.data;
+    }
+  } catch (err) {
+    console.info(`Gagal memperbarui stok produk ${id} via /products/:id/stock:`, err.message);
+  }
+  return null;
+}
+
+/**
  * Mencatat penyesuaian stok produk (Stock Movement) ke backend.
+ * Otomatis mengarahkan ke endpoint /stock/restock atau /stock/adjust sesuai jenis mutasi.
+ *
  * @param {string} productId - ID produk yang disesuaikan.
  * @param {object} movementData - Detail pergerakan stok.
  * @returns {Promise<object>}
  */
 export async function recordStockMovementApi(productId, movementData) {
-  try {
-    const response = await apiClient.post(`/products/${productId}/stock`, movementData);
-    if (response.data && response.data.success) {
-      return response.data.data;
-    }
-  } catch (err) {
-    console.info('Pencatatan mutasi stok backend belum aktif, dicatat di lokal:', err.message);
+  let backendResult = null;
+
+  // Sambungkan ke endpoint backend baru sesuai jenis mutasi
+  if (movementData.type === 'RESTOCK' || movementData.mode === 'IN') {
+    backendResult = await restockProductApi({
+      productId,
+      quantity: movementData.quantityChange || movementData.quantity,
+      purchasePrice: movementData.purchasePrice,
+      note: movementData.note,
+    });
+  } else if (movementData.type === 'ADJUSTMENT' || movementData.mode === 'ADJUST' || movementData.mode === 'OUT') {
+    backendResult = await adjustStockApi({
+      productId,
+      actualStock: movementData.actualStock !== undefined ? movementData.actualStock : movementData.stockAfter,
+      reason: movementData.note || 'Penyesuaian stok fisik',
+    });
   }
 
-  // Fallback riwayat mutasi lokal
+  // Simpan pula ke fallback riwayat mutasi lokal agar antarmuka instan responsif
   try {
     const raw = localStorage.getItem(MOVEMENTS_STORAGE_KEY);
     const existing = raw ? JSON.parse(raw) : [];
     const nextList = [
       {
-        id: `mov-${Date.now()}`,
+        id: backendResult?.movementId || `mov-${Date.now()}`,
         date: new Date().toISOString(),
         ...movementData,
       },
@@ -326,5 +595,5 @@ export async function recordStockMovementApi(productId, movementData) {
     // Abaikan
   }
 
-  return movementData;
+  return backendResult || movementData;
 }

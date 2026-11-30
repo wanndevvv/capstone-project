@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { STORE_PROFILE, CATEGORIES } from '../data/mockData';
-import { getProductsApi, getCategoriesApi } from '../services/productService';
+import { getPublicProductsApi, getPublicCategoriesApi } from '../services/productService';
+import { getStoreProfileApi } from '../services/storeProfileService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -42,8 +43,18 @@ export function CatalogPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isViewAll, setIsViewAll] = useState(false);
   const [categoriesList, setCategoriesList] = useState(CATEGORIES);
+  const [storeProfile, setStoreProfile] = useState(STORE_PROFILE);
 
   const PRODUCTS_STORAGE_KEY = 'frozen_food_azizah_products';
+
+  // Sinkronkan data profil toko resmi dari database backend
+  useEffect(() => {
+    getStoreProfileApi().then((profile) => {
+      if (profile && profile.name) {
+        setStoreProfile(profile);
+      }
+    });
+  }, []);
 
   // Sinkronkan daftar produk dari backend atau penyimpanan lokal
   const [products, setProducts] = useState(() => {
@@ -60,15 +71,15 @@ export function CatalogPage() {
   });
 
   useEffect(() => {
-    // Ambil data produk murni dari REST API backend
-    getProductsApi().then((data) => {
+    // Ambil data produk murni dari REST API backend melalui endpoint katalog publik
+    getPublicProductsApi().then((data) => {
       if (Array.isArray(data)) {
         setProducts(data);
       }
     });
 
     // Ambil daftar kategori produk dari backend Express
-    getCategoriesApi().then((cats) => {
+    getPublicCategoriesApi().then((cats) => {
       if (Array.isArray(cats) && cats.length > 0) {
         const hasAll = cats.some((c) => c.id === 'all');
         const finalCats = hasAll ? cats : [{ id: 'all', name: 'Semua Kategori' }, ...cats];
@@ -218,7 +229,7 @@ export function CatalogPage() {
       {/* 1. SECTION BERANDA — HERO VIDEO FULL-BLEED ALAMI */}
       <section
         id="beranda"
-        className="relative w-full -mt-16 sm:-mt-20 pt-24 sm:pt-32 pb-14 sm:pb-20 px-4 sm:px-8 lg:px-14 min-h-[480px] sm:min-h-[560px] lg:min-h-[660px] xl:min-h-[720px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-center text-center bg-slate-950 border-b border-slate-200/80 dark:border-slate-700"
+        className="relative w-full -mt-16 sm:-mt-20 pt-24 sm:pt-32 pb-14 sm:pb-20 px-4 sm:px-8 lg:px-14 min-h-[480px] sm:min-h-[560px] lg:min-h-[660px] xl:min-h-[720px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-center text-center bg-slate-950 border-b border-slate-200/80 dark:border-slate-700 select-none"
       >
         {/* Video Latar Full Penuh di SEMUA Ukuran Layar (HP, Tablet, dan Desktop) */}
         <video
@@ -227,25 +238,25 @@ export function CatalogPage() {
           loop
           muted
           playsInline
-          className="absolute inset-0 w-full h-full object-cover object-center"
+          className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
         />
 
         {/* Ambient Scrim Halus agar Video Tetap Cerah dan Teks Terbaca Kontras */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-black/45 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-black/45 pointer-events-none select-none" />
 
-        {/* Konten Utama Hero di Tengah dengan Animasi Framer Motion */}
+        {/* Konten Utama Hero di Tengah dengan Animasi Framer Motion (Teks Dibuat Unselectable / Tidak Bisa di-Copy) */}
         <motion.div
           initial={{ opacity: 0, y: 28 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-10 max-w-4xl mx-auto space-y-4 sm:space-y-6 my-auto py-6 sm:py-10"
+          className="relative z-10 max-w-4xl mx-auto space-y-4 sm:space-y-6 my-auto py-6 sm:py-10 select-none"
         >
           {/* Badge Top Pill */}
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.1 }}
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/90 text-slate-800 text-xs sm:text-sm font-semibold tracking-wide shadow-xs mx-auto hover:bg-white/95 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/90 text-slate-800 text-xs sm:text-sm font-semibold tracking-wide shadow-xs mx-auto hover:bg-white/95 transition-colors select-none"
           >
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <span>100% Halal Resmi MUI & Kualitas Higienis</span>
@@ -256,7 +267,7 @@ export function CatalogPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="text-3xl sm:text-5xl lg:text-7xl xl:text-8xl font-black text-white tracking-tight sm:tracking-widest uppercase leading-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]"
+            className="text-3xl sm:text-5xl lg:text-7xl xl:text-8xl font-black text-white tracking-tight sm:tracking-widest uppercase leading-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] select-none"
           >
             FROZEN FOOD AZIZAH
           </motion.h1>
@@ -266,7 +277,7 @@ export function CatalogPage() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3 }}
-            className="text-base sm:text-xl lg:text-2xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+            className="text-base sm:text-xl lg:text-2xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] select-none"
           >
             Solusi Praktis & Lezat Sajian Keluarga di Kapuas
           </motion.p>
@@ -276,7 +287,7 @@ export function CatalogPage() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.4 }}
-            className="text-xs sm:text-sm lg:text-base text-white max-w-2xl mx-auto leading-relaxed drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] font-normal"
+            className="text-xs sm:text-sm lg:text-base text-white max-w-2xl mx-auto leading-relaxed drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] font-normal select-none"
           >
             Pilihan aneka makanan beku terpercaya untuk keluarga tercinta di Kapuas Kuala. Tersedia nugget krispi, sosis premium, dimsum gurih, dan bakso sapi segar dengan kualitas beku terstandarisasi -18°C langsung dari gerai resmi Lupak Dalam.
           </motion.p>
@@ -299,7 +310,7 @@ export function CatalogPage() {
             </a>
 
             <a
-              href={STORE_PROFILE.whatsappUrl}
+              href={storeProfile.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -503,11 +514,15 @@ export function CatalogPage() {
                         {/* Foto Produk */}
                         <div className="relative aspect-4/3 overflow-hidden bg-slate-100 dark:bg-slate-800">
                           <img
-                            src={product.image}
+                            src={product.image || product.imageUrl || '/logo-azizah.png'}
                             alt={product.name}
                             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-out"
                             loading="lazy"
                             decoding="async"
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src = '/logo-azizah.png';
+                            }}
                           />
                           <div className="absolute top-3 right-3">
                             <Badge variant={status.variant} showDot>
@@ -967,16 +982,16 @@ export function CatalogPage() {
                     Toko Buka Setiap Hari
                   </Badge>
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    {STORE_PROFILE.operatingHours}
+                    {storeProfile.operatingHours}
                   </span>
                 </div>
 
                 <div>
                   <h3 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
-                    {STORE_PROFILE.name}
+                    {storeProfile.name}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                    {STORE_PROFILE.tagline}. Melayani pembelian langsung di toko maupun pemesanan antar di wilayah Kapuas Kuala dan sekitarnya.
+                    {storeProfile.tagline || storeProfile.description}. Melayani pembelian langsung di toko maupun pemesanan antar di wilayah Kapuas Kuala dan sekitarnya.
                   </p>
                 </div>
 
@@ -988,7 +1003,7 @@ export function CatalogPage() {
                     <div className="min-w-0">
                       <div className="font-bold text-slate-900 dark:text-white">Alamat Resmi Toko:</div>
                       <p className="text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">
-                        {STORE_PROFILE.address}
+                        {storeProfile.address}
                       </p>
                     </div>
                   </div>
@@ -1000,7 +1015,7 @@ export function CatalogPage() {
                     <div className="min-w-0">
                       <div className="font-bold text-slate-900 dark:text-white">Jam Operasional:</div>
                       <p className="text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">
-                        {STORE_PROFILE.operatingHours} (Buka Setiap Hari)
+                        {storeProfile.operatingHours} (Buka Setiap Hari)
                       </p>
                     </div>
                   </div>
@@ -1012,7 +1027,7 @@ export function CatalogPage() {
                     <div className="min-w-0">
                       <div className="font-bold text-slate-900 dark:text-white">Kontak Telepon / WhatsApp:</div>
                       <p className="text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">
-                        {STORE_PROFILE.phone} (a.n {STORE_PROFILE.owner})
+                        {storeProfile.phone} (a.n {storeProfile.owner || 'Ibu Ratna Wati'})
                       </p>
                     </div>
                   </div>
@@ -1032,7 +1047,7 @@ export function CatalogPage() {
               {/* Tombol Aksi Kontak WhatsApp */}
               <div className="pt-2">
                 <a
-                  href={STORE_PROFILE.whatsappUrl}
+                  href={storeProfile.whatsappUrl || STORE_PROFILE.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full block"
@@ -1067,13 +1082,13 @@ export function CatalogPage() {
                       Peta Lokasi Toko Kami
                     </h3>
                     <p className="text-xs text-slate-400 leading-relaxed">
-                      Lupak Dalam, Kec. Kapuas Kuala, Kab. Kapuas, Kalimantan Tengah
+                      {storeProfile.address || 'Lupak Dalam, Kec. Kapuas Kuala, Kab. Kapuas, Kalimantan Tengah'}
                     </p>
                   </div>
                 </div>
 
                 <a
-                  href={STORE_PROFILE.googleMapsUrl}
+                  href={storeProfile.googleMapsUrl || STORE_PROFILE.googleMapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-blue-300 hover:text-white transition-colors shrink-0 self-start sm:self-auto"
@@ -1087,7 +1102,7 @@ export function CatalogPage() {
               <div className="relative w-full h-72 sm:h-84 rounded-2xl overflow-hidden border border-slate-700/80 shadow-2xl bg-slate-800">
                 <iframe
                   title="Peta Lokasi Toko Frozen Food Azizah Lupak Dalam"
-                  src={STORE_PROFILE.googleMapsEmbedUrl}
+                  src={storeProfile.googleMapsEmbedUrl || STORE_PROFILE.googleMapsEmbedUrl}
                   className="w-full h-full border-0"
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
@@ -1100,12 +1115,12 @@ export function CatalogPage() {
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
                   <span className="text-slate-300 font-medium">
-                    Jl. Keramat No.RT.05, Lupak Dalam 73583
+                    {storeProfile.address || 'Jl. Keramat No.RT.05, Lupak Dalam 73583'}
                   </span>
                 </div>
 
                 <a
-                  href={STORE_PROFILE.googleMapsUrl}
+                  href={storeProfile.googleMapsUrl || STORE_PROFILE.googleMapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-bold text-blue-400 hover:text-blue-300 flex items-center gap-1.5 transition-colors underline underline-offset-4"

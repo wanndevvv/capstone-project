@@ -8,7 +8,9 @@ import {
   createProductApi,
   updateProductApi,
   deleteProductApi,
-  recordStockMovementApi,
+  restockProductApi,
+  adjustStockApi,
+  getStockMovementsApi,
 } from '../services/productService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
 import { compressImageToWebP } from '../utils/imageCompressor';
@@ -20,6 +22,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { ImageCropperModal } from '../components/ui/ImageCropperModal';
+import { ActiveRoleBadge } from '../components/ui/ActiveRoleBadge';
 import {
   Search,
   Plus,
@@ -178,6 +181,21 @@ export function ProductsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
 
+  // Sinkronkan riwayat mutasi stok dari database backend saat tab mutasi aktif
+  useEffect(() => {
+    let isMounted = true;
+    if (activeTab === 'movements') {
+      getStockMovementsApi().then((data) => {
+        if (isMounted && Array.isArray(data) && data.length > 0) {
+          setMovements(data);
+        }
+      }).catch(() => {});
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [activeTab]);
+
   // ==========================================
   // STATE MODAL RESTOK & KELOLA STOK
   // ==========================================
@@ -299,12 +317,13 @@ export function ProductsPage() {
   // ==========================================
   // HANDLER SUBMIT RESTOK & ATUR STOK (CRUD STOK)
   // ==========================================
-  const handleStockSubmit = (e) => {
+  const handleStockSubmit = async (e) => {
     e.preventDefault();
     if (!stockProduct) return;
 
     const val = parseInt(stockAmount, 10);
-    if (isNaN(val) || val <= 0) return;
+    // Pada mode opname fisik, angka 0 diperbolehkan jika stok fisik memang habis
+    if (isNaN(val) || (stockMode === 'ADJUST' ? val < 0 : val <= 0)) return;
 
     let newStock = stockProduct.stock;
     let quantityDelta = 0;
@@ -328,7 +347,7 @@ export function ProductsPage() {
       typeName = 'Penyesuaian Fisik (Opname)';
     }
 
-    // Update produk di state
+    // Update produk di state lokal terlebih dahulu (optimistic UI)
     setProducts((prev) =>
       prev.map((item) =>
         item.id === stockProduct.id
@@ -351,12 +370,37 @@ export function ProductsPage() {
     };
     setMovements((prev) => [newLog, ...prev]);
 
-    // Kirim mutasi stok ke backend secara asinkron
-    recordStockMovementApi(stockProduct.id, {
-      type: type === 'IN' ? 'RESTOCK' : 'ADJUSTMENT',
-      quantityChange: quantityDelta,
-      note: stockNote || typeName,
-    });
+    // Kirim langsung ke endpoint resmi restock atau adjust backend
+    try {
+      if (stockMode === 'IN') {
+        await restockProductApi({
+          productId: stockProduct.id,
+          quantity: val,
+          purchasePrice: stockProduct.costPrice || undefined,
+          note: stockNote || 'Restok masuk distributor',
+        });
+      } else {
+        await adjustStockApi({
+          productId: stockProduct.id,
+          actualStock: newStock,
+          reason: stockNote || (stockMode === 'OUT' ? 'Pemusnahan stok rusak/kedaluwarsa' : 'Penyesuaian stok opname fisik'),
+        });
+      }
+
+      // Sinkronkan ulang produk dari database PostgreSQL
+      const refreshedProducts = await getProductsApi();
+      if (Array.isArray(refreshedProducts) && refreshedProducts.length > 0) {
+        setProducts(refreshedProducts);
+      }
+
+      // Sinkronkan riwayat mutasi dari database PostgreSQL
+      const refreshedMovements = await getStockMovementsApi();
+      if (Array.isArray(refreshedMovements) && refreshedMovements.length > 0) {
+        setMovements(refreshedMovements);
+      }
+    } catch (err) {
+      console.info('Gagal sinkronisasi stok ke backend, fallback data lokal aktif:', err.message);
+    }
 
     setStockProduct(null);
     setStockAmount('10');
@@ -640,16 +684,22 @@ export function ProductsPage() {
       />
 
       {/* Header Halaman */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-700">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Katalog Produk & Stok</h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Kelola persediaan frozen food, mutasi stok (masuk/keluar/koreksi), dan upload foto rapi
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+              Katalog Produk & Persediaan Stok
+            </h1>
+            <Badge variant="info">Inventaris Toko</Badge>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Kelola master data produk makanan beku, pantau batas stok minimum freezer, dan lakukan penyesuaian mutasi fisik
           </p>
         </div>
 
-        {/* Tombol Tambah Produk */}
-        <div className="flex items-center gap-2 flex-wrap">
+        {/* Tombol Aksi Header & Status Pengguna Aktif */}
+        <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+          <ActiveRoleBadge />
           <Button
             size="sm"
             icon={<Plus className="w-4 h-4" />}
@@ -794,11 +844,15 @@ export function ProductsPage() {
                   {/* Bagian Kiri: Thumbnail & Metadata Produk */}
                   <div className="flex items-center gap-3.5 min-w-0">
                     <img
-                      src={p.image}
+                      src={p.image || p.imageUrl || '/logo-azizah.png'}
                       alt={p.name}
                       className="w-16 h-16 rounded-xl object-cover bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs"
                       loading="lazy"
                       decoding="async"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = '/logo-azizah.png';
+                      }}
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1101,7 +1155,7 @@ export function ProductsPage() {
                     : 'Total Stok Fisik Hasil Opname'
               }
               type="number"
-              min="1"
+              min={stockMode === 'ADJUST' ? '0' : '1'}
               value={stockAmount}
               onChange={(e) => setStockAmount(e.target.value)}
               helperText={
@@ -1427,11 +1481,15 @@ export function ProductsPage() {
 
             <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
               <img
-                src={deletingProduct.image}
+                src={deletingProduct.image || deletingProduct.imageUrl || '/logo-azizah.png'}
                 alt={deletingProduct.name}
                 className="w-14 h-14 rounded-xl object-cover bg-white border border-slate-200 shrink-0"
                 loading="lazy"
                 decoding="async"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/logo-azizah.png';
+                }}
               />
               <div className="text-xs">
                 <div className="font-bold text-slate-900">{deletingProduct.name}</div>

@@ -4,10 +4,12 @@ import { Header } from './Header';
 import { Footer } from './Footer';
 import { Sidebar } from './Sidebar';
 import { DashboardTopBar } from './DashboardTopBar';
+import { DashboardGreeting } from './DashboardGreeting';
 import { BottomNav } from './BottomNav';
 import { StaffManagementModal } from './StaffManagementModal';
 import { SettingsModal } from './SettingsModal';
 import { UserGuideModal } from './UserGuideModal';
+import { AiChatModal } from '../ai/AiChatModal';
 import { InteractiveGrid } from '../ui/interactive-grid';
 import { ThemeToggle } from '../ui/theme-toggle';
 import { useAuth } from '../../context/useAuth';
@@ -80,6 +82,7 @@ export function AppShell({ children }) {
 
           {/* Area Konten Halaman Operasional */}
           <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 mb-16 lg:mb-6">
+            <DashboardGreeting />
             {children}
           </main>
 
@@ -101,6 +104,9 @@ export function AppShell({ children }) {
             isOwner={isOwner}
           />
         )}
+
+        {/* Widget Asisten AI Cerdas: Khusus Role Owner saja */}
+        {isOwner && <AiChatModal />}
       </div>
     );
   }

@@ -5,17 +5,18 @@ const Joi = require('joi');
  */
 const createTransactionSchema = Joi.object({
   invoiceNo: Joi.string().trim().max(30).optional().allow('', null),
+  totalAmount: Joi.number().optional(),
   paymentMethod: Joi.string()
     .valid('CASH', 'TRANSFER', 'QRIS')
     .default('CASH')
     .messages({
       'any.only': 'Metode pembayaran harus salah satu dari CASH, TRANSFER, atau QRIS',
     }),
-  amountPaid: Joi.number().integer().min(0).default(0).messages({
+  amountPaid: Joi.number().min(0).default(0).messages({
     'number.base': 'Jumlah bayar harus berupa angka',
     'number.min': 'Jumlah bayar tidak boleh bernilai negatif',
   }),
-  changeAmount: Joi.number().integer().min(0).default(0).messages({
+  changeAmount: Joi.number().min(0).default(0).messages({
     'number.base': 'Jumlah kembalian harus berupa angka',
     'number.min': 'Jumlah kembalian tidak boleh bernilai negatif',
   }),
@@ -37,7 +38,7 @@ const createTransactionSchema = Joi.object({
           'number.min': 'Jumlah item minimal 1',
           'any.required': 'Jumlah item wajib diisi',
         }),
-      })
+      }).unknown(true)
     )
     .required()
     .messages({
@@ -45,14 +46,14 @@ const createTransactionSchema = Joi.object({
       'array.min': 'Transaksi minimal harus memiliki 1 item barang',
       'any.required': 'Daftar item belanja wajib disertakan',
     }),
-});
+}).unknown(true);
 
 /**
  * Validasi pembatalan transaksi (Void)
  */
 const voidTransactionSchema = Joi.object({
   reason: Joi.string().trim().max(255).allow('', null).optional(),
-});
+}).unknown(true);
 
 module.exports = {
   createTransactionSchema,

@@ -230,6 +230,8 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     logoutApi();
+    clearStoredAuth();
+    localStorage.removeItem(ROLE_STORAGE_KEY);
     setCurrentUser(null);
     setCurrentRole('public');
   };

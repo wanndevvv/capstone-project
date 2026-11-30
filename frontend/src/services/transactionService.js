@@ -23,12 +23,12 @@ export function normalizeTransactionFromBackend(item) {
 
   const normalizedItems = Array.isArray(item.items)
     ? item.items.map((i) => ({
-        id: i.productId || i.id,
-        name: i.productName || i.name,
-        qty: Number(i.quantity || i.qty || 1),
-        price: Number(i.unitPrice || i.price || 0),
-        subtotal: Number(i.subtotal || (i.unitPrice || i.price || 0) * (i.quantity || i.qty || 1)),
-      }))
+      id: i.productId || i.id,
+      name: i.productName || i.name,
+      qty: Number(i.quantity || i.qty || 1),
+      price: Number(i.unitPrice || i.price || 0),
+      subtotal: Number(i.subtotal || (i.unitPrice || i.price || 0) * (i.quantity || i.qty || 1)),
+    }))
     : [];
 
   const itemsCount = normalizedItems.reduce((acc, curr) => acc + curr.qty, 0);
@@ -75,14 +75,14 @@ export function formatTransactionForBackend(trx) {
     note: trx.note || 'Transaksi POS Kasir Frozen Food Azizah',
     items: Array.isArray(trx.items)
       ? trx.items.map((item) => ({
-          productId: item.productId || (item.id && item.id.length > 20 ? item.id : undefined),
-          id: item.productId || item.id,
-          name: item.name || item.productName,
-          productName: item.name || item.productName,
-          unitPrice: Math.round(Number(item.price || item.unitPrice || 0)),
-          quantity: Math.round(Number(item.qty || item.quantity || 1)),
-          subtotal: Math.round(Number(item.subtotal || ((item.price || item.unitPrice || 0) * (item.qty || item.quantity || 1)))),
-        }))
+        productId: item.productId || (item.id && item.id.length > 20 ? item.id : undefined),
+        id: item.productId || item.id,
+        name: item.name || item.productName,
+        productName: item.name || item.productName,
+        unitPrice: Math.round(Number(item.price || item.unitPrice || 0)),
+        quantity: Math.round(Number(item.qty || item.quantity || 1)),
+        subtotal: Math.round(Number(item.subtotal || ((item.price || item.unitPrice || 0) * (item.qty || item.quantity || 1)))),
+      }))
       : [],
   };
 }
@@ -156,6 +156,26 @@ export async function getTransactionsApi() {
 }
 
 /**
+ * Mengambil detail satu transaksi berdasarkan ID / UUID dari backend.
+ * Mengirim request ke GET /api/v1/transactions/:id.
+ *
+ * @param {string} id - UUID transaksi atau nomor invoice.
+ * @returns {Promise<object|null>}
+ */
+export async function getTransactionByIdApi(id) {
+  if (!id) return null;
+  try {
+    const response = await apiClient.get(`/transactions/${encodeURIComponent(id)}`);
+    if (response.data && response.data.success && response.data.data) {
+      return normalizeTransactionFromBackend(response.data.data);
+    }
+  } catch (err) {
+    console.info('Gagal mengambil rincian transaksi dari backend:', err.message);
+  }
+  return null;
+}
+
+/**
  * Mengambil ringkasan statistik penjualan harian dari backend atau komputasi lokal.
  * @returns {Promise<object>}
  */
@@ -191,37 +211,105 @@ export async function getDailySalesStatsApi() {
 }
 
 /**
- * Menghapus data transaksi di REST API backend Express & PostgreSQL (/api/v1/transactions/:id)
- * dan menyinkronkan data di penyimpanan lokal persisten (localStorage).
+ * Membatalkan (Void) transaksi kasir secara aman di backend Express & PostgreSQL (/api/v1/transactions/:id/void)
+ * serta mengembalikan stok produk yang sebelumnya terjual ke inventaris toko.
+ * Transaksi TIDAK DIHAPUS dari sistem agar tidak terjadi anomali riwayat dan audit keuangan.
+ *
  * @param {string} id - UUID transaksi atau nomor invoice unik.
- * @returns {Promise<boolean>} Status keberhasilan penghapusan di backend.
+ * @param {string} [reason] - Alasan pembatalan transaksi.
+ * @param {object} [targetTrx] - Data objek transaksi lengkap.
+ * @returns {Promise<boolean>} Status keberhasilan pembatalan transaksi.
  */
-export async function deleteTransactionApi(id) {
+export async function voidTransactionApi(id, reason = 'Pembatalan transaksi kasir', targetTrx = null) {
   if (!id) return false;
 
-  let isDeletedFromBackend = false;
+  let isVoidedInBackend = false;
   try {
-    const response = await apiClient.delete(`/transactions/${encodeURIComponent(id)}`);
+    const response = await apiClient.post(`/transactions/${encodeURIComponent(id)}/void`, {
+      reason: reason.trim(),
+    });
     if (response.data && response.data.success) {
-      isDeletedFromBackend = true;
+      isVoidedInBackend = true;
     }
-  } catch (err) {
-    console.info('Pemberitahuan: Transaksi dihapus dari penyimpanan lokal (backend info:', err.message, ')');
+  } catch {
+    // Fallback: endpoint DELETE /transactions/:id juga menjalankan safe void di backend
+    try {
+      const delRes = await apiClient.delete(`/transactions/${encodeURIComponent(id)}`);
+      if (delRes.data && delRes.data.success) {
+        isVoidedInBackend = true;
+      }
+    } catch (err) {
+      console.info('Gagal memanggil void endpoint backend, membatalkan di penyimpanan lokal:', err.message);
+    }
   }
 
-  // Sinkronkan penghapusan ke penyimpanan lokal
+  // 1. Perbarui status transaksi di penyimpanan persisten lokal menjadi BATAL (VOID)
+  let affectedItems = targetTrx?.items || [];
   try {
     const raw = localStorage.getItem(TRANSACTIONS_STORAGE_KEY);
     if (raw) {
       const existing = JSON.parse(raw);
-      const filtered = existing.filter(
-        (t) => t.id !== id && t.invoiceNo !== id && t.backendId !== id
-      );
-      localStorage.setItem(TRANSACTIONS_STORAGE_KEY, JSON.stringify(filtered));
+      const updated = existing.map((t) => {
+        if (t.id === id || t.invoiceNo === id || t.backendId === id) {
+          if (!affectedItems || affectedItems.length === 0) {
+            affectedItems = t.items || [];
+          }
+          return {
+            ...t,
+            status: 'BATAL (VOID)',
+            voidReason: reason,
+            voidedAt: new Date().toISOString(),
+          };
+        }
+        return t;
+      });
+      localStorage.setItem(TRANSACTIONS_STORAGE_KEY, JSON.stringify(updated));
     }
   } catch (err) {
-    console.error('Gagal memperbarui storage lokal setelah transaksi dihapus:', err);
+    console.error('Gagal memperbarui status transaksi void di storage lokal:', err);
   }
 
-  return isDeletedFromBackend;
+  // 2. KEMBALIKAN SELURUH STOK PRODUK KE INVENTARIS TOKO
+  if (Array.isArray(affectedItems) && affectedItems.length > 0) {
+    try {
+      const prodsRaw = localStorage.getItem('frozen_food_azizah_products');
+      if (prodsRaw) {
+        const prodList = JSON.parse(prodsRaw);
+        if (Array.isArray(prodList)) {
+          const updatedProds = prodList.map((prod) => {
+            const soldItem = affectedItems.find(
+              (item) => (item.productId || item.id) === prod.id || item.name === prod.name
+            );
+            if (soldItem) {
+              const qtyToRestore = Number(soldItem.qty || soldItem.quantity) || 1;
+              const newStock = (Number(prod.stock) || 0) + qtyToRestore;
+              return {
+                ...prod,
+                stock: newStock,
+                isAvailable: newStock > 0,
+              };
+            }
+            return prod;
+          });
+          localStorage.setItem('frozen_food_azizah_products', JSON.stringify(updatedProds));
+          window.dispatchEvent(new Event('products_updated'));
+        }
+      }
+    } catch (err) {
+      console.error('Gagal mengembalikan stok produk saat transaksi dibatalkan:', err);
+    }
+  }
+
+  return isVoidedInBackend;
+}
+
+/**
+ * Menghapus/Membatalkan data transaksi secara aman (Safe Void).
+ * Mengarahkan ke voidTransactionApi agar integritas database dan stok selalu terjaga.
+ * @param {string} id - UUID transaksi atau nomor invoice unik.
+ * @param {object} [targetTrx] - Objek transaksi lengkap.
+ * @returns {Promise<boolean>}
+ */
+export async function deleteTransactionApi(id, targetTrx = null) {
+  return voidTransactionApi(id, 'Pembatalan transaksi kasir (Safe Void)', targetTrx);
 }

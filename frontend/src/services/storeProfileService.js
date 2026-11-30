@@ -34,12 +34,19 @@ export function normalizeStoreProfile(item) {
 
 /**
  * Mengambil profil toko dari backend atau penyimpanan lokal.
+ * Mendukung endpoint publik /public/store (tanpa login) dan alias /profile.
  * @returns {Promise<object>}
  */
 export async function getStoreProfileApi() {
   try {
-    const response = await apiClient.get('/profile');
-    if (response.data && response.data.success && response.data.data) {
+    let response;
+    try {
+      response = await apiClient.get('/public/store');
+    } catch {
+      response = await apiClient.get('/profile');
+    }
+
+    if (response?.data && response.data.success && response.data.data) {
       const normalized = normalizeStoreProfile(response.data.data);
       try {
         localStorage.setItem(STORE_PROFILE_STORAGE_KEY, JSON.stringify(normalized));
@@ -84,8 +91,14 @@ export async function updateStoreProfileApi(updates) {
   let updatedProfile = null;
 
   try {
-    const response = await apiClient.put('/profile', payload);
-    if (response.data && response.data.success) {
+    let response;
+    try {
+      response = await apiClient.put('/public/store', payload);
+    } catch {
+      response = await apiClient.put('/profile', payload);
+    }
+
+    if (response?.data && response.data.success) {
       updatedProfile = normalizeStoreProfile(response.data.data);
     }
   } catch (err) {

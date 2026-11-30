@@ -14,6 +14,12 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    serviceKeyAuth:
+      type: apiKey
+      in: header
+      name: x-service-key
+      description: Kunci rahasia internal antar-service untuk pemanggilan data (Tool Calling) oleh Generative AI Service
+
 
 paths:
   /auth/login:
@@ -21,6 +27,7 @@ paths:
       summary: Login Pengguna (Owner / Staff)
       tags:
         - Autentikasi
+      security: []
       requestBody:
         required: true
         content:
@@ -55,6 +62,46 @@ paths:
           description: Berhasil mengambil data user aktif
         '401':
           description: Token tidak valid atau kadaluwarsa
+
+  /auth/change-password:
+    post:
+      summary: Ubah kata sandi mandiri pengguna (Owner / Staff)
+      description: Memungkinkan pengguna yang sedang login (seperti Ibu Ratna / Kasir) untuk memperbarui kata sandi akunnya sendiri dengan memverifikasi kata sandi lama terlebih dahulu.
+      tags:
+        - Autentikasi
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+                - newPassword
+              properties:
+                currentPassword:
+                  type: string
+                  example: "password123"
+                  description: Kata sandi saat ini yang sedang aktif
+                newPassword:
+                  type: string
+                  minLength: 6
+                  example: "passwordBaru123"
+                  description: Kata sandi baru (minimal 6 karakter)
+      responses:
+        '200':
+          description: Kata sandi berhasil diperbarui
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Kata sandi berhasil diperbarui"
+        '400':
+          description: Kata sandi saat ini salah atau data tidak valid
+        '401':
+          description: Belum terautentikasi (Token tidak valid atau kadaluwarsa)
 
   /products:
     get:
@@ -291,7 +338,7 @@ paths:
         - bearerAuth: []
       parameters:
         - name: id
-        - in: path
+          in: path
           required: true
           schema:
             type: string
@@ -369,6 +416,8 @@ paths:
       summary: Ambil detail kategori berdasarkan ID
       tags:
         - Kategori
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -682,6 +731,39 @@ paths:
         '404':
           description: Transaksi tidak ditemukan
 
+    delete:
+      summary: Hapus transaksi kasir (Safe Void - Harmonisasi Tombol Delete Frontend)
+      description: |
+        Menjalankan pembatalan aman (Safe Void) ketika tombol hapus pada UI riwayat kasir ditekan.
+        Secara cerdas mengembalikan seluruh kuantitas stok produk ke database, mencatat buku mutasi VOID_RETURN, mencatat audit log, dan mengubah status transaksi menjadi VOID tanpa merusak rekam jejak kasir.
+      tags:
+        - Transaksi
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: ID transaksi (UUID atau Nomor Invoice)
+      responses:
+        '200':
+          description: Transaksi berhasil dihapus/dibatalkan (VOID) dan stok dikembalikan
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Transaksi INV-20261119-0001 berhasil dibatalkan (VOID) dan stok produk telah dikembalikan"
+                data:
+                  id: "f83a5372-1c2b-4fa8-b0a1-7d921b34a6ef"
+                  invoiceNo: "INV-20261119-0001"
+                  status: "VOID"
+                  voidedAt: "2026-11-19T10:00:00.000Z"
+                  voidedBy: "e48ad890-3052-4a0b-8d59-679ad306db77"
+        '404':
+          description: Transaksi tidak ditemukan
+
   /transactions/{id}/void:
     post:
       summary: Batalkan transaksi (Void) oleh Owner - Pengganti Hapus Transaksi
@@ -912,11 +994,9 @@ paths:
           description: Akses ditolak (Khusus Owner)
 
   /users/{id}:
-    patch:
-      summary: Ubah data atau status aktif pegawai / Soft Delete (Khusus Owner)
-      description: |
-        Memperbarui nama, hak akses (role), atau status aktif pegawai.
-        Catatan Penghapusan Akun: Backend menggunakan Soft Delete via 'isActive: false' agar integritas histori transaksi penjualan kasir dan log audit tidak rusak karena relasi database.
+    put:
+      summary: Perbarui data lengkap pegawai (Khusus Owner)
+      description: Memperbarui nama, username, kata sandi, hak akses (role), atau status aktif pegawai.
       tags:
         - Manajemen Pegawai
       security:
@@ -939,6 +1019,74 @@ paths:
                 name:
                   type: string
                   example: "Siti Rahmawati S."
+                username:
+                  type: string
+                  example: "sitirahma"
+                password:
+                  type: string
+                  minLength: 6
+                  example: "kasirRahma123"
+                role:
+                  type: string
+                  enum: [OWNER, STAFF]
+                  example: "STAFF"
+                isActive:
+                  type: boolean
+                  example: true
+      responses:
+        '200':
+          description: Data pegawai berhasil diperbarui
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Data pegawai berhasil diperbarui"
+                data:
+                  id: "7b219e41-698f-4d32-aa1b-9f4c3a21051b"
+                  name: "Siti Rahmawati S."
+                  username: "sitirahma"
+                  role: "STAFF"
+                  isActive: true
+        '400':
+          description: Username sudah digunakan atau data tidak valid
+        '403':
+          description: Akses ditolak (Khusus Owner)
+        '404':
+          description: Pengguna tidak ditemukan
+
+    patch:
+      summary: Ubah sebagian data atau status aktif pegawai (Khusus Owner)
+      description: |
+        Memperbarui sebagian atribut pegawai seperti nama, username, password, hak akses (role), atau status aktif.
+      tags:
+        - Manajemen Pegawai
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID pengguna (UUID)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: "Siti Rahmawati S."
+                username:
+                  type: string
+                  example: "sitirahma"
+                password:
+                  type: string
+                  minLength: 6
+                  example: "kasirRahma123"
                 role:
                   type: string
                   enum: [OWNER, STAFF]
@@ -961,10 +1109,47 @@ paths:
                   username: "sitirahma"
                   role: "STAFF"
                   isActive: false
+        '400':
+          description: Username sudah digunakan atau data tidak valid
         '403':
           description: Akses ditolak (Khusus Owner)
         '404':
           description: Pengguna tidak ditemukan
+
+    delete:
+      summary: Hapus akun pegawai (Khusus Owner)
+      description: |
+        Menghapus akun pegawai dari sistem.
+        Perilaku keamanan:
+        1. Akun OWNER tidak dapat dihapus.
+        2. Pegawai yang memiliki riwayat transaksi kasir akan di-soft delete ('isActive: false') untuk melindungi integritas foreign key dan histori penjualan.
+        3. Pegawai yang belum pernah memproses transaksi akan dihapus permanen (hard delete).
+      tags:
+        - Manajemen Pegawai
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID pengguna (UUID)
+      responses:
+        '200':
+          description: Akun pegawai berhasil dihapus atau dinonaktifkan
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Akun pegawai berhasil dihapus"
+        '400':
+          description: Akun Owner tidak boleh dihapus
+        '403':
+          description: Akses ditolak (Khusus Owner)
+        '404':
+          description: Pegawai tidak ditemukan
 
   /users/{id}/reset-password:
     post:
@@ -1247,6 +1432,62 @@ paths:
         '401':
           description: Token tidak valid atau tidak disertakan
 
+  /products/{productId}/stock:
+    post:
+      summary: Atur / Mutasi stok langsung per produk (Sinkronisasi modal Atur Stok)
+      description: Endpoint alternatif yang digunakan oleh tombol 'Atur Stok' pada kartu produk di frontend untuk menambah stok masuk (RESTOCK) atau mencatat pemusnahan/koreksi opname (ADJUSTMENT).
+      tags:
+        - Stok
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID produk (UUID)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - quantityChange
+              properties:
+                type:
+                  type: string
+                  enum: [RESTOCK, ADJUSTMENT]
+                  default: RESTOCK
+                  description: Tipe mutasi pergerakan stok
+                quantityChange:
+                  type: integer
+                  example: 10
+                  description: Nilai perubahan stok (positif untuk penambahan, negatif untuk pengurangan)
+                note:
+                  type: string
+                  example: "Restok dari distributor Banjarmasin faktur #8812"
+                  description: Keterangan atau alasan mutasi stok
+      responses:
+        '200':
+          description: Stok produk berhasil diperbarui
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Stok produk berhasil diperbarui"
+                data:
+                  productId: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
+                  productName: "Nugget Ayam Crispy 500g"
+                  stockBefore: 20
+                  stockAfter: 30
+                  quantityChange: 10
+                  movementId: "8f71b9c2-5e4d-4cb0-a887-2f3b91c062de"
+        '404':
+          description: Produk tidak ditemukan
+
   # ----------------------------------------------------------------------------
   # Modul 2: Laporan Update (Grafik Tren Harian & Ekspor Laporan)
   # ----------------------------------------------------------------------------
@@ -1349,6 +1590,7 @@ paths:
       description: Mengambil data informasi toko (nama, deskripsi, alamat lengkap Lupak Dalam, jam operasional, kontak WhatsApp, dan link medsos) untuk halaman depan publik tanpa autentikasi login.
       tags:
         - Publik
+      security: []
       responses:
         '200':
           description: Berhasil mengambil profil gerai usaha
@@ -1365,12 +1607,65 @@ paths:
                   instagramUrl: "https://instagram.com/frozenfood_azizah"
                   logoUrl: "https://res.cloudinary.com/example/logo-azizah.webp"
 
+    put:
+      summary: Perbarui data profil gerai usaha (Khusus Owner)
+      description: Memperbarui informasi toko (nama, deskripsi, alamat, kontak WhatsApp, jam operasional, link medsos, dan logo) untuk halaman depan publik maupun pengaturan toko.
+      tags:
+        - Publik
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: "Frozen Food Azizah"
+                description:
+                  type: string
+                  example: "Pusat olahan makanan beku lezat, halal, dan higienis di Desa Lupak Dalam."
+                address:
+                  type: string
+                  example: "Jl. Keramat No.RT.05, Lupak Dalam, Kec. Kapuas Kuala, Kabupaten Kapuas, Kalimantan Tengah 73583"
+                whatsapp:
+                  type: string
+                  example: "6281234567890"
+                openingHours:
+                  type: string
+                  example: "Setiap Hari (08:00 - 21:00 WITA)"
+                instagramUrl:
+                  type: string
+                  example: "https://instagram.com/frozenfood_azizah"
+                logoUrl:
+                  type: string
+                  example: "https://res.cloudinary.com/example/logo-azizah.webp"
+      responses:
+        '200':
+          description: Profil gerai usaha berhasil diperbarui
+          content:
+            application/json:
+              example:
+                success: true
+                message: "Profil gerai usaha berhasil diperbarui"
+                data:
+                  name: "Frozen Food Azizah"
+                  whatsapp: "6281234567890"
+                  openingHours: "Setiap Hari (08:00 - 21:00 WITA)"
+        '400':
+          description: Data masukan tidak valid
+        '403':
+          description: Akses ditolak (Khusus Owner)
+
   /public/products:
     get:
       summary: Ambil katalog produk untuk etalase publik
       description: Mengambil daftar produk aktif dengan status ketersediaan (Tersedia atau Habis). Sesuai PRD, jumlah stok fisik riil tidak ditampilkan ke pengunjung publik demi privasi inventaris toko.
       tags:
         - Publik
+      security: []
       parameters:
         - name: search
           in: query
@@ -1408,6 +1703,7 @@ paths:
                   - id: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
                     name: "Nugget Ayam Crispy 500g"
                     price: 35000
+                    stock: 25
                     category:
                       id: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
                       name: "Nugget & Sosis"
@@ -1418,6 +1714,7 @@ paths:
                   - id: "c32fb8e2-9f63-4f1f-c8e7-4f9ef422f932"
                     name: "Sosis Sapi Premium 500g"
                     price: 45000
+                    stock: 0
                     category:
                       id: "a10ea6e0-7e41-4e0d-a6c5-2d7ce200e810"
                       name: "Nugget & Sosis"
@@ -1437,6 +1734,7 @@ paths:
       description: Mengambil daftar kategori makanan beku aktif untuk menu filter navigasi di halaman katalog publik tanpa login.
       tags:
         - Publik
+      security: []
       responses:
         '200':
           description: Berhasil mengambil daftar kategori publik
@@ -1454,4 +1752,349 @@ paths:
                   - id: "efef8543-daba-45f0-b65c-30591c7c5bdb"
                     name: "Kentang & Camilan"
                     productCount: 12
+
+  /ai/chat:
+    post:
+      summary: Chat dengan AI Business Assistant (Konsultan Toko Azizah)
+      description: Mengirim pesan ke AI Business Assistant untuk konsultasi operasional toko, penjualan, persediaan stok, dan rekomendasi bisnis berdasarkan data aktual toko.
+      tags:
+        - Kecerdasan Buatan (Generative AI)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - message
+              properties:
+                message:
+                  type: string
+                  description: Pesan atau pertanyaan dari pengguna untuk asisten AI.
+                  example: "Produk apa yang stoknya menipis dan perlu segera dipesan ke supplier?"
+                history:
+                  type: array
+                  description: Riwayat percakapan sebelumnya untuk menjaga konteks obrolan (multi-turn).
+                  items:
+                    type: object
+                    required:
+                      - role
+                      - content
+                    properties:
+                      role:
+                        type: string
+                        enum: [user, assistant]
+                        example: user
+                      content:
+                        type: string
+                        example: "Halo, saya ingin memeriksa stok toko hari ini."
+                model_key:
+                  type: string
+                  description: Kunci pemilihan model AI (opsional). Default ke model utama toko.
+                  example: gemini-main
+      responses:
+        '200':
+          description: Jawaban konsultasi dari AI berhasil diperoleh
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  answer: "Berdasarkan data persediaan toko saat ini, stok Sosis Kanzler 500g tersisa 2 bungkus (di bawah batas minimum 10 bungkus) dan Nugget Fiesta tersisa 12 bungkus. Kami sarankan untuk segera melakukan pemesanan ulang untuk Sosis Kanzler sebelum akhir pekan."
+                  model: "gemini-3.6-flash"
+                  model_key: "gemini-main"
+                  latency_ms: 1250
+                  tokens:
+                    inputTokens: 385
+                    outputTokens: 72
+        '400':
+          description: Validasi gagal (misal pesan kosong)
+          content:
+            application/json:
+              example:
+                success: false
+                message: "Pesan (message) wajib diisi"
+        '401':
+          description: Akses ditolak karena token autentikasi tidak valid atau belum login
+        '503':
+          description: Layanan AI sedang mengalami gangguan atau mencapai batas kuota Google Gemini
+
+  /ai/generate-caption:
+    post:
+      summary: Generator Draf Caption Promosi Medsos & Deskripsi Produk
+      description: Menghasilkan draf teks promosi menarik untuk WhatsApp Story atau media sosial toko berdasarkan produk dan penawaran tertentu.
+      tags:
+        - Kecerdasan Buatan (Generative AI)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - productId
+              properties:
+                productId:
+                  type: string
+                  format: uuid
+                  description: ID produk yang ingin dibuatkan materi promosi.
+                  example: "b21fa7e1-8f52-4f0e-b7d6-3e8df311e921"
+                tone:
+                  type: string
+                  description: Gaya bahasa promosi yang diinginkan.
+                  enum: [santai, profesional, antusias]
+                  default: antusias
+                  example: antusias
+                promoDetail:
+                  type: string
+                  description: Keterangan tambahan atau diskon khusus (opsional).
+                  example: "Beli 2 pack gratis 1 saus sambal, promo berlaku sampai hari Minggu!"
+      responses:
+        '200':
+          description: Draf caption promosi berhasil dibuat oleh AI
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  caption: "🔥 PROMO SPESIAL AKHIR PEKAN DI TOKO AZIZAH! 🔥\n\nBikin stok camilan di rumah makin lengkap dengan Nugget Ayam Crispy 500g! Renyah di luar, lembut di dalam. Beli 2 pack langsung dapat GRATIS 1 saus sambal! Promo terbatas sampai hari Minggu ya bund. Yuk amankan sebelum kehabisan! 🛒✨"
+                  hashtags:
+                    - "#FrozenFoodAzizah"
+                    - "#PromoWeekend"
+                    - "#NuggetCrispy"
+                    - "#KulinerKapuas"
+        '401':
+          description: Unauthorized
+
+        '404':
+          description: Produk tidak ditemukan
+
+  /ai/summarize-report:
+    post:
+      summary: Ringkasan Eksekutif Laporan Penjualan (Bahasa Sehari-hari)
+      description: Menganalisis data angka penjualan dalam rentang periode tertentu dan merangkumnya menjadi poin evaluasi bisnis bahasa manusia untuk pemilik toko.
+      tags:
+        - Kecerdasan Buatan (Generative AI)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - startDate
+                - endDate
+              properties:
+                startDate:
+                  type: string
+                  format: date
+                  description: Tanggal awal periode (YYYY-MM-DD).
+                  example: "2026-11-01"
+                endDate:
+                  type: string
+                  format: date
+                  description: Tanggal akhir periode (YYYY-MM-DD).
+                  example: "2026-11-15"
+      responses:
+        '200':
+          description: Ringkasan eksekutif penjualan berhasil disusun oleh AI
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  period: "2026-11-01 s/d 2026-11-15"
+                  executiveSummary: "Performa penjualan 2 minggu pertama bulan November menunjukkan tren positif dengan total omset Rp 9.850.000 (naik sekitar 12% dibandingkan periode yang sama bulan lalu). Hari Sabtu dan Minggu menyumbang 45% dari keseluruhan transaksi."
+                  keyHighlights:
+                    - "Produk penyumbang omset tertinggi: Nugget Fiesta 500g dan Sosis Kanzler."
+                    - "Metode pembayaran digital (QRIS & Transfer) mulai dominan mencapai 58% dari total transaksi kasir."
+                  actionRecommendations:
+                    - "Siapkan stok cadangan ekstra untuk kategori olahan ayam di hari Jumat sore guna mengantisipasi lonjakan akhir pekan."
+                    - "Pertimbangkan promo bundling untuk produk camilan kentang yang penjualannya agak melambat."
+        '401':
+          description: Unauthorized
+
+  /analytics/insights:
+    get:
+      summary: Ambil hasil analitik terbaru per produk (Data Science)
+      description: Mengembalikan hasil analitik dari tabel product_insights (ranking unit/revenue, kelas ABC, forecast 7 hari, saran restok, dan indikator kualitas data). Dapat diakses Owner (JWT) maupun Gen AI Service (x-service-key).
+      tags:
+        - Analitik (Data Science)
+      security:
+        - bearerAuth: []
+        - serviceKeyAuth: []
+      parameters:
+        - name: productId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Filter berdasarkan UUID produk tertentu
+        - name: abcClass
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [A, B, C]
+          description: Filter berdasarkan kelas ABC
+        - name: method
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter berdasarkan metode/model analitik (mis. moving_average_7d)
+        - name: dataSourceType
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [LIVE, SYNTHETIC]
+          description: Filter sumber data analitik
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 100
+      responses:
+        '200':
+          description: Berhasil mengambil daftar product_insights terbaru
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden (Khusus Owner / Internal Service)
+
+  /analytics/restock-suggestions:
+    get:
+      summary: Ambil daftar saran restok produk
+      description: Menggabungkan saran restok dari product_insights dengan stok terkini (stock & minStock) di tabel products, diurutkan berdasarkan urgensi (daysUntilStockout).
+      tags:
+        - Analitik (Data Science)
+      security:
+        - bearerAuth: []
+        - serviceKeyAuth: []
+      parameters:
+        - name: onlyUrgent
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: Jika true, hanya menampilkan produk di bawah minStock atau estimasi habis <= 7 hari
+      responses:
+        '200':
+          description: Berhasil mengambil daftar saran restok
+        '401':
+          description: Unauthorized
+
+  /analytics/trends:
+    get:
+      summary: Ambil pola hari dan jam ramai penjualan (WITA)
+      description: Mengagregasi transaksi COMPLETED berdasarkan hari dalam minggu dan jam lokal WITA (Asia/Makassar).
+      tags:
+        - Analitik (Data Science)
+      security:
+        - bearerAuth: []
+        - serviceKeyAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Batas awal tanggal dalam WITA (YYYY-MM-DD)
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Batas akhir tanggal dalam WITA (YYYY-MM-DD)
+      responses:
+        '200':
+          description: Berhasil mengambil tren hari & jam ramai WITA
+        '401':
+          description: Unauthorized
+
+  /analytics/insights/sync:
+    post:
+      summary: Sinkronisasi / Upsert hasil analitik DS ke tabel product_insights
+      description: Endpoint internal untuk menulis atau memperbarui hasil pipeline Data Science ke PostgreSQL (mendukung unique key productId + periodStart + periodEnd + method).
+      tags:
+        - Analitik (Data Science)
+      security:
+        - serviceKeyAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - insights
+              properties:
+                insights:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - productId
+                      - periodStart
+                      - periodEnd
+                    properties:
+                      productId:
+                        type: string
+                        format: uuid
+                      periodStart:
+                        type: string
+                        format: date
+                      periodEnd:
+                        type: string
+                        format: date
+                      unitsSold:
+                        type: integer
+                      revenue:
+                        type: integer
+                      rankByUnits:
+                        type: integer
+                      rankByRevenue:
+                        type: integer
+                      abcClass:
+                        type: string
+                      avgDailySales:
+                        type: number
+                      avgDailySales14d:
+                        type: number
+                      forecast7d:
+                        type: integer
+                      suggestedRestockQty:
+                        type: integer
+                      daysUntilStockout:
+                        type: integer
+                      dataPoints:
+                        type: integer
+                      dataSourceType:
+                        type: string
+                      confidenceLevel:
+                        type: string
+                      method:
+                        type: string
+      responses:
+        '200':
+          description: Sinkronisasi product_insights berhasil
+        '400':
+          description: Payload tidak valid
+        '401':
+          description: Unauthorized
+
+
 

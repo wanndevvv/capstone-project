@@ -106,6 +106,21 @@ export async function getMeApi() {
 }
 
 /**
+ * Memperbarui kata sandi mandiri pengguna yang sedang login (Owner / Kasir).
+ * Mengirim request ke PUT /api/v1/auth/change-password.
+ *
+ * @param {{ currentPassword?: string, newPassword: string }} payload
+ * @returns {Promise<object>}
+ */
+export async function changePasswordApi(payload) {
+  const response = await apiClient.put('/auth/change-password', payload);
+  if (response.data && response.data.success) {
+    return response.data;
+  }
+  throw new Error(response.data?.error?.message || 'Gagal memperbarui kata sandi');
+}
+
+/**
  * Mengakhiri sesi login pengguna.
  */
 export function logoutApi() {
