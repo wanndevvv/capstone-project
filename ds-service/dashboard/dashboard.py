@@ -526,7 +526,7 @@ with tab3:
     m_col4.metric("R² Score", f"{metrics_info['R2']:.3f}")
 
     st.markdown("---")
-    st.markdown("#### 🔮 Simulasi Kondisi SKU & Cek Status Restok Otomatis")
+    st.markdown("#### 🔮 Simulasi Kondisi SKU & Perencana Pengumuman Restok/Promo")
 
     product_catalog = (
         main_df[["product_id", "product_name", "category", "unit_price_idr"]]
@@ -546,43 +546,70 @@ with tab3:
         prod_hist = main_df[main_df["product_id"] == sel_prod_id].sort_values("sale_date").iloc[-1]
 
         sim_price = st.number_input(
-            "Harga Satuan Produk (Rp)",
+            "Harga Jual Toko (Rp)",
             min_value=5000,
             max_value=150000,
             value=int(prod_row["unit_price_idr"]),
             step=1000,
         )
+        sim_market_price = st.number_input(
+            "Harga Pasar Kompetitor Saat Ini (Rp)",
+            min_value=5000,
+            max_value=150000,
+            value=int(prod_row["unit_price_idr"]) + 1000,
+            step=1000,
+            help="Isi perkiraan harga produk sejenis di pasar/toko sekitar untuk evaluasi margin & keputusan promo.",
+        )
         sim_stock_now = st.number_input(
             "Stok Fisik Tersedia Saat Ini (Pcs)", min_value=0, max_value=300, value=10
         )
-        sim_rolling_7d = st.number_input(
-            "Rata-rata Penjualan 7 Hari Terakhir (Unit/Hari)",
-            min_value=0.0,
-            max_value=100.0,
-            value=float(prod_hist["rolling_mean_7d"]),
-            step=0.5,
-        )
 
     with sim_col2:
-        sim_is_weekend = st.selectbox(
-            "Apakah Hari Ini Akhir Pekan (Sabtu/Minggu)?",
-            [0, 1],
-            format_func=lambda x: "Ya (Weekend)" if x == 1 else "Bukan (Weekday)",
-        )
-        sim_is_payday = st.selectbox(
-            "Apakah Periode Gajian (Payday tgl 25 - 5)?",
-            [0, 1],
-            format_func=lambda x: "Ya (Payday)" if x == 1 else "Bukan",
-        )
-        sim_is_promo = st.selectbox(
-            "Apakah Sedang Ada Promo Toko?",
-            [0, 1],
-            format_func=lambda x: "Ya (Promo Aktif)" if x == 1 else "Tidak Ada Promo",
-        )
-        sim_day = st.slider("Tanggal Hari Ini (1 - 31)", min_value=1, max_value=31, value=15)
-        sim_month = st.slider("Bulan (1 - 12)", min_value=1, max_value=12, value=10)
+        sim_day = st.slider("Tanggal Simulasi (1 - 31)", min_value=1, max_value=31, value=15)
+        sim_month = st.slider("Bulan Simulasi (1 - 12)", min_value=1, max_value=12, value=11)
 
-    if st.button("🚀 Prediksi Penjualan & Cek Rekomendasi Restok", type="primary", use_container_width=True):
+        sim_is_weekend = st.selectbox(
+            "Hari Pelaksanaan Simulasi",
+            [0, 1],
+            format_func=lambda x: "Akhir Pekan (Sabtu - Minggu)"
+            if x == 1
+            else "Hari Kerja (Senin - Jumat)",
+        )
+
+        # Deteksi otomatis periode gajian (tgl 25 - 5) berdasarkan slider tanggal
+        sim_is_payday = 1 if (sim_day >= 25 or sim_day <= 5) else 0
+        payday_status_text = (
+            "Ya (Periode Gajian Tgl 25–5)"
+            if sim_is_payday == 1
+            else "Bukan Periode Gajian"
+        )
+        st.caption(f"Status Kalender Otomatis: **{payday_status_text}**")
+
+        promo_schedule = st.selectbox(
+            "Rencana Pengumuman Promo Bundle",
+            [
+                "Tidak Ada Promo (Harga Normal)",
+                "Promo Bundle Akhir Pekan (Jumat - Minggu)",
+                "Promo Bundle Gajian (Tgl 25 - 5)",
+                "Promo Cuci Gudang Bulanan (Akhir Bulan)",
+            ],
+        )
+        sim_is_promo = 0 if "Tidak Ada Promo" in promo_schedule else 1
+
+        with st.expander("⚙️ Parameter Lanjutan (Rata-rata Penjualan 7 Hari)"):
+            sim_rolling_7d = st.number_input(
+                "Rata-rata Penjualan 7 Hari Terakhir (Unit/Hari)",
+                min_value=0.0,
+                max_value=100.0,
+                value=float(prod_hist["rolling_mean_7d"]),
+                step=0.5,
+            )
+
+    if st.button(
+        "🚀 Prediksi Penjualan & Tampilkan Daftar Pengumuman",
+        type="primary",
+        use_container_width=True,
+    ):
         if ml_model is not None and model_meta is not None:
             day_num = 5 if sim_is_weekend == 1 else 2
             input_df = build_feature_vector(
@@ -607,28 +634,61 @@ with tab3:
             days_left = round(sim_stock_now / predicted_sales, 1)
             recommended_restock = max(0, int(math.ceil(forecast_7d) - sim_stock_now))
 
-            st.markdown("### 📋 Hasil Analisis Prediksi AI:")
+            # Evaluasi perbandingan harga jual toko vs harga pasar
+            price_diff = sim_market_price - sim_price
+            if price_diff > 0:
+                price_note = (
+                    f"Harga toko (**Rp {sim_price:,}**) lebih kompetitif **Rp {price_diff:,}** "
+                    f"dibanding harga pasar (**Rp {sim_market_price:,}**)."
+                ).replace(",", ".")
+            elif price_diff == 0:
+                price_note = (
+                    f"Harga toko (**Rp {sim_price:,}**) setara dengan harga pasar saat ini."
+                ).replace(",", ".")
+            else:
+                price_note = (
+                    f"Harga toko (**Rp {sim_price:,}**) lebih tinggi **Rp {abs(price_diff):,}** "
+                    f"dari harga pasar (**Rp {sim_market_price:,}**) — hindari kenaikan harga satuan lagi."
+                ).replace(",", ".")
+
+            # Pasangan bundling otomatis dengan item slow-moving (Kelas C)
+            slow_items = ["Bakso Ikan", "Otak-otak Ikan", "Tempura", "Kentang Goreng 1kg"]
+            bundle_partner = next(
+                (item for item in slow_items if item not in prod_row["product_name"]),
+                "Otak-otak Ikan",
+            )
+
+            st.markdown("### 📋 Hasil Analisis Prediksi & Daftar Pengumuman Owner:")
             res_c1, res_c2, res_c3 = st.columns(3)
-            res_c1.metric("Estimasi Penjualan Hari Ini", f"{predicted_sales:.2f} pcs ({rounded_pred} pcs)")
+            res_c1.metric(
+                "Estimasi Penjualan Hari Ini", f"{predicted_sales:.2f} pcs ({rounded_pred} pcs)"
+            )
             res_c2.metric("Proyeksi Kebutuhan 7 Hari", f"{forecast_7d:.1f} pcs")
             res_c3.metric("Perkiraan Stok Habis", f"{days_left:.1f} hari")
 
             if sim_stock_now < rounded_pred or days_left <= 1.5:
                 st.error(
-                    f"⚠️ **STATUS KRITIS (SEGERA RESTOK)!**\n\n"
-                    f"Stok fisik **{prod_row['product_name']}** saat ini (**{sim_stock_now} pcs**) diperkirakan habis dalam **{days_left} hari**.\n\n"
-                    f"👉 **Rekomendasi Belanja Mingguan:** Tambahkan stok minimal **+{recommended_restock} pcs** untuk mengamankan kebutuhan 7 hari ke depan!"
+                    f"⚠️ **STATUS MERAH — SEGERA RESTOK ({prod_row['product_name']})**\n\n"
+                    f"**Daftar Tindakan & Pengumuman Toko:**\n"
+                    f"- **Prioritas Belanja Stok:** Stok fisik (**{sim_stock_now} pcs**) diperkirakan habis dalam **{days_left} hari**. Segera pesan ulang minimal **+{recommended_restock} pcs** hari ini.\n"
+                    f"- **Evaluasi Harga Pasar:** {price_note} Segera kunci harga kulakan ke pemasok sebelum harga pasar naik.\n"
+                    f"- **Jadwal Promo Bundle ({promo_schedule}):** **TUNDA promosi** pada produk ini agar tidak kehabisan stok saat ramai; alihkan promo ke produk lain yang berstatus Hijau."
                 )
             elif days_left <= 3.5:
                 st.warning(
-                    f"🟡 **STATUS MENIPIS (SIAPKAN ORDER)!**\n\n"
-                    f"Stok fisik saat ini (**{sim_stock_now} pcs**) cukup untuk sekitar **{days_left} hari**. "
-                    f"Disarankan menyiapkan pesanan ulang sebanyak **+{recommended_restock} pcs**."
+                    f"🟡 **STATUS KUNING — SIAPKAN ORDER ({prod_row['product_name']})**\n\n"
+                    f"**Daftar Tindakan & Pengumuman Toko:**\n"
+                    f"- **Persiapan Restok:** Stok fisik (**{sim_stock_now} pcs**) cukup untuk **{days_left} hari**. Siapkan pesanan ulang sebanyak **+{recommended_restock} pcs** dalam 1–2 hari ke depan.\n"
+                    f"- **Evaluasi Harga Pasar:** {price_note}\n"
+                    f"- **Jadwal Promo Bundle ({promo_schedule}):** Umumkan **Paket Hemat Terbatas** pada tanggal **{sim_day}/{sim_month}** dengan memasangkan **{prod_row['product_name']} + {bundle_partner}** (tebus murah tanpa diskon satuan) untuk mempercepat perputaran stok *freezer*."
                 )
             else:
                 st.success(
-                    f"✅ **STOK DALAM KONDISI AMAN!**\n\n"
-                    f"Stok fisik saat ini (**{sim_stock_now} pcs**) mencukupi untuk sekitar **{days_left} hari** ke depan."
+                    f"✅ **STATUS HIJAU — STOK AMAN ({prod_row['product_name']})**\n\n"
+                    f"**Daftar Tindakan & Pengumuman Toko:**\n"
+                    f"- **Kondisi Inventaris:** Stok fisik (**{sim_stock_now} pcs**) aman mencukupi kebutuhan hingga **{days_left} hari** ke depan.\n"
+                    f"- **Evaluasi Harga Pasar:** {price_note}\n"
+                    f"- **Jadwal Promo Bundle ({promo_schedule}):** Sangat ideal untuk mengumumkan **Promo Bundle Utama** mulai tanggal **{sim_day}/{sim_month}** (*Beli {prod_row['product_name']} + Tebus Murah {bundle_partner}*) guna mendongkrak omzet dan mengosongkan stok *slow-moving* di *freezer*."
                 )
 
     if ml_model is not None and model_meta is not None:
