@@ -4,7 +4,7 @@ const prisma = require('../config/db');
 
 /**
  * Script Seeder Menu Resmi UMKM Frozen Food Azizah
- * Mentranskripsikan seluruh 59 item produk dari catatan papan menu UMKM
+ * Mentranskripsikan seluruh 65 item produk dari catatan papan menu UMKM
  * ke dalam 6 kategori utama dengan harga Rupiah akurat (dikalikan 1.000).
  */
 
