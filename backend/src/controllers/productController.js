@@ -244,17 +244,37 @@ const updateProduct = async (req, res, next) => {
       updateData.categoryId = await resolveCategoryId(catInput);
     }
 
-    const updatedProduct = await prisma.product.update({
-      where: { id },
-      data: updateData,
-      include: {
-        category: {
-          select: {
-            id: true,
-            name: true,
+    const updatedProduct = await prisma.$transaction(async (tx) => {
+      const updated = await tx.product.update({
+        where: { id },
+        data: updateData,
+        include: {
+          category: {
+            select: {
+              id: true,
+              name: true,
+            },
           },
         },
-      },
+      });
+
+      // Catat mutasi ADJUSTMENT jika stok diubah langsung melalui edit produk
+      if (updateData.stock !== undefined && updateData.stock !== existingProduct.stock) {
+        const diff = updateData.stock - existingProduct.stock;
+        await tx.stockMovement.create({
+          data: {
+            productId: id,
+            type: 'ADJUSTMENT',
+            quantityChange: diff,
+            stockBefore: existingProduct.stock,
+            stockAfter: updateData.stock,
+            note: 'Penyesuaian stok melalui edit produk',
+            createdBy: req.user?.id || null,
+          },
+        });
+      }
+
+      return updated;
     });
 
     return res.status(200).json({
