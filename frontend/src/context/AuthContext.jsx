@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AuthContext } from './auth-context-def';
 import { MOCK_ROLES } from '../data/mockData';
 import {
@@ -12,31 +12,6 @@ import { apiClient } from '../services/api';
 
 const ROLE_STORAGE_KEY = 'frozen_food_azizah_active_role';
 const STAFF_STORAGE_KEY = 'frozen_food_azizah_staff_list';
-
-const DEFAULT_STAFF_LIST = [
-  {
-    id: 'staff-01',
-    name: 'Ibu Ratna Wati',
-    username: 'ratna.wati',
-    email: 'ratna.wati@frozenazizah.id',
-    password: '••••••••',
-    role: 'owner',
-    badge: 'Owner',
-    status: 'ACTIVE',
-    createdAt: '2026-10-01T08:00:00.000Z',
-  },
-  {
-    id: 'staff-02',
-    name: 'Ahmad Hidayat',
-    username: 'ahmad.hidayat',
-    email: 'ahmad.hidayat@frozenazizah.id',
-    password: '••••••••',
-    role: 'staff',
-    badge: 'Kasir',
-    status: 'ACTIVE',
-    createdAt: '2026-10-15T09:30:00.000Z',
-  },
-];
 
 /**
  * Provider konteks otentikasi, sesi login, dan manajemen staf untuk Frozen Food Azizah.
@@ -55,6 +30,23 @@ export function AuthProvider({ children }) {
     return saved && MOCK_ROLES[saved.toUpperCase()] ? saved : 'public';
   });
 
+  // Daftar akun pegawai & kasir (diisi langsung dari database backend saat Owner login)
+  const [staffList, setStaffList] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STAFF_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // Bersihkan entri mock lama ('staff-01', 'staff-02') agar tidak duplikat dengan database
+        if (Array.isArray(parsed)) {
+          return parsed.filter((s) => s.id !== 'staff-01' && s.id !== 'staff-02');
+        }
+      }
+    } catch {
+      // Fallback
+    }
+    return [];
+  });
+
   // Sinkronkan dan verifikasi token aktif dengan backend saat aplikasi dimuat
   useEffect(() => {
     const stored = getStoredAuth();
@@ -65,8 +57,16 @@ export function AuthProvider({ children }) {
           setCurrentRole(user.role);
         })
         .catch((err) => {
-          // Jika backend offline atau token tidak valid
           console.warn('Verifikasi token backend:', err.message);
+          // Jika token kadaluwarsa / tidak valid (401/403), paksa logout agar login ulang dengan token baru
+          if (err.status === 401 || err.status === 403) {
+            clearStoredAuth();
+            localStorage.removeItem(ROLE_STORAGE_KEY);
+            setCurrentRole('public');
+            setCurrentUser(null);
+            return;
+          }
+          // Hanya fallback ke sesi tersimpan jika backend benar-benar offline (network error)
           if (stored.user?.role) {
             setCurrentUser(stored.user);
             setCurrentRole(stored.user.role);
@@ -79,27 +79,65 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // Daftar akun pegawai & kasir
-  const [staffList, setStaffList] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STAFF_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // Fallback
-    }
-    return DEFAULT_STAFF_LIST;
-  });
+  // Dengarkan event token kadaluwarsa dari interceptor Axios
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      logoutApi();
+      clearStoredAuth();
+      localStorage.removeItem(ROLE_STORAGE_KEY);
+      setCurrentUser(null);
+      setCurrentRole('public');
+      setStaffList([]);
+    };
 
-  // Sinkronkan daftar kasir & pengguna dari REST API backend database
+    window.addEventListener('auth:expired', handleAuthExpired);
+    return () => window.removeEventListener('auth:expired', handleAuthExpired);
+  }, []);
+
+  // Fungsi sinkronisasi daftar kasir & pengguna langsung dari REST API backend database
+  const refreshStaffList = useCallback(async () => {
+    const stored = getStoredAuth();
+    const activeRole = stored?.user?.role || currentRole;
+    if (!stored?.token || activeRole !== 'owner') {
+      return null;
+    }
+
+    try {
+      const res = await apiClient.get('/users');
+      if (res.data && res.data.success && Array.isArray(res.data.data)) {
+        const mapped = res.data.data.map((u) => {
+          const roleLower = (u.role || 'STAFF').toLowerCase();
+          const isOwnerRole = roleLower === 'owner';
+          return {
+            id: u.id,
+            name: u.name,
+            username: u.username,
+            email: `${u.username}@frozenazizah.id`,
+            role: roleLower,
+            badge: isOwnerRole ? 'Owner' : 'Kasir',
+            status: u.isActive ? 'ACTIVE' : 'INACTIVE',
+            createdAt: u.createdAt,
+          };
+        });
+        setStaffList(mapped);
+        return mapped;
+      }
+    } catch (err) {
+      console.info('Endpoint users backend offline / menggunakan data lokal:', err.message);
+    }
+    return null;
+  }, [currentRole]);
+
+  // Sinkronkan daftar akun pegawai setiap kali Owner masuk
   useEffect(() => {
     let isMounted = true;
-    async function fetchUsers() {
+    async function syncUsers() {
+      const stored = getStoredAuth();
+      const activeRole = stored?.user?.role || currentRole;
+      if (!stored?.token || activeRole !== 'owner') return;
       try {
         const res = await apiClient.get('/users');
-        if (isMounted && res.data && res.data.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        if (isMounted && res.data && res.data.success && Array.isArray(res.data.data)) {
           const mapped = res.data.data.map((u) => {
             const roleLower = (u.role || 'STAFF').toLowerCase();
             const isOwnerRole = roleLower === 'owner';
@@ -120,14 +158,22 @@ export function AuthProvider({ children }) {
         console.info('Endpoint users backend offline / menggunakan data lokal:', err.message);
       }
     }
-    fetchUsers();
+    syncUsers();
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [currentRole, currentUser?.id]);
 
   // State global untuk modal Kelola Kasir (hanya Owner)
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
+
+  // Segarkan daftar pegawai dari database setiap kali modal Kelola Kasir dibuka
+  const openStaffManagement = () => {
+    setIsStaffModalOpen(true);
+    if (currentRole === 'owner') {
+      refreshStaffList();
+    }
+  };
 
   // State global untuk modal Pengaturan (Owner & Kasir terpisah)
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
@@ -234,24 +280,12 @@ export function AuthProvider({ children }) {
     localStorage.removeItem(ROLE_STORAGE_KEY);
     setCurrentUser(null);
     setCurrentRole('public');
+    setStaffList([]);
   };
 
-  // Tambah akun kasir baru
+  // Tambah akun kasir baru (Menunggu respon resmi backend database sebelum memperbarui UI)
   const addStaff = async ({ name, username, email, password, role = 'staff' }) => {
     const cleanUsername = username ? username.trim().toLowerCase() : email.split('@')[0].toLowerCase();
-    const newStaff = {
-      id: `staff-${Date.now().toString().slice(-4)}`,
-      name: name.trim(),
-      username: cleanUsername,
-      email: email.trim(),
-      password: password || 'kasir123',
-      role,
-      badge: role === 'owner' ? 'Owner' : 'Kasir',
-      status: 'ACTIVE',
-      createdAt: new Date().toISOString(),
-    };
-
-    setStaffList((prev) => [...prev, newStaff]);
 
     try {
       const res = await apiClient.post('/users', {
@@ -260,47 +294,68 @@ export function AuthProvider({ children }) {
         password: password || 'kasir123',
         role: role.toUpperCase(),
       });
-      if (res.data?.success && res.data?.data?.id) {
-        setStaffList((prev) =>
-          prev.map((s) => (s.username === cleanUsername ? { ...s, id: res.data.data.id } : s))
-        );
-      }
-    } catch (err) {
-      console.info('Penyimpanan kasir backend offline / gagal:', err.message);
-    }
 
-    return newStaff;
+      if (res.data?.success && res.data?.data) {
+        const serverUser = res.data.data;
+        const roleLower = (serverUser.role || role).toLowerCase();
+        const createdStaff = {
+          id: serverUser.id,
+          name: serverUser.name || name.trim(),
+          username: serverUser.username || cleanUsername,
+          email: email.trim(),
+          role: roleLower,
+          badge: roleLower === 'owner' ? 'Owner' : 'Kasir',
+          status: serverUser.isActive ? 'ACTIVE' : 'INACTIVE',
+          createdAt: serverUser.createdAt || new Date().toISOString(),
+        };
+
+        setStaffList((prev) => [...prev, createdStaff]);
+        return createdStaff;
+      }
+
+      throw new Error(res.data?.error?.message || 'Gagal menambahkan pegawai di database server');
+    } catch (err) {
+      console.warn('Penyimpanan kasir backend gagal:', err.message);
+      throw err;
+    }
   };
 
-  // Ubah akun kasir (Username, Nama, dan Sandi Baru)
+  // Ubah akun kasir (Username, Nama, dan Sandi Baru - menunggu respon resmi backend)
   const updateStaff = async (id, updatedFields) => {
-    setStaffList((prev) =>
-      prev.map((staff) => {
-        if (staff.id === id) {
-          return {
-            ...staff,
-            ...updatedFields,
-            badge: (updatedFields.role || staff.role) === 'owner' ? 'Owner' : 'Kasir',
-          };
-        }
-        return staff;
-      })
-    );
-
     try {
-      await apiClient.patch(`/users/${id}`, {
-        name: updatedFields.name,
-        username: updatedFields.username,
-        password: updatedFields.password,
-        role: updatedFields.role ? updatedFields.role.toUpperCase() : undefined,
-      });
-      if (updatedFields.password && String(updatedFields.password).trim().length > 0) {
-        await apiClient.post(`/users/${id}/reset-password`, {
-          newPassword: updatedFields.password,
-        }).catch(() => {});
+      const isDbId = id && !String(id).startsWith('staff-');
+      if (isDbId) {
+        await apiClient.patch(`/users/${id}`, {
+          name: updatedFields.name,
+          username: updatedFields.username,
+          password: updatedFields.password,
+          role: updatedFields.role ? updatedFields.role.toUpperCase() : undefined,
+        });
+
+        if (updatedFields.password && String(updatedFields.password).trim().length > 0) {
+          await apiClient.post(`/users/${id}/reset-password`, {
+            newPassword: updatedFields.password,
+          });
+        }
       }
+
+      setStaffList((prev) =>
+        prev.map((staff) => {
+          if (staff.id === id) {
+            return {
+              ...staff,
+              ...updatedFields,
+              badge: (updatedFields.role || staff.role) === 'owner' ? 'Owner' : 'Kasir',
+            };
+          }
+          return staff;
+        })
+      );
+
+      return true;
     } catch (err) {
-      console.info('Update kasir backend offline / gagal:', err.message);
+      console.warn('Update kasir backend gagal:', err.message);
+      throw err;
     }
   };
 
@@ -308,47 +363,58 @@ export function AuthProvider({ children }) {
   const resetStaffPassword = async (id, newPassword) => {
     try {
       await apiClient.post(`/users/${id}/reset-password`, { newPassword });
+      return true;
     } catch (err) {
-      console.info('Reset password kasir backend offline / gagal:', err.message);
+      console.warn('Reset password kasir backend gagal:', err.message);
+      throw err;
     }
   };
 
-  // Toggle status aktif / nonaktif kasir
+  // Toggle status aktif / nonaktif kasir (Menunggu respon resmi backend)
   const toggleStaffStatus = async (id) => {
-    let nextStatus = 'ACTIVE';
+    const target = staffList.find((s) => s.id === id);
+    if (!target || target.role === 'owner') return;
 
-    setStaffList((prev) =>
-      prev.map((staff) => {
-        if (staff.id === id) {
-          if (staff.role === 'owner') return staff;
-          nextStatus = staff.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-          return { ...staff, status: nextStatus };
-        }
-        return staff;
-      })
-    );
+    const nextStatus = target.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    const isDbId = id && !String(id).startsWith('staff-');
 
     try {
-      await apiClient.patch(`/users/${id}`, {
-        isActive: nextStatus === 'ACTIVE',
-      });
+      if (isDbId) {
+        await apiClient.patch(`/users/${id}`, {
+          isActive: nextStatus === 'ACTIVE',
+        });
+      }
+
+      setStaffList((prev) =>
+        prev.map((staff) => (staff.id === id ? { ...staff, status: nextStatus } : staff))
+      );
+      return nextStatus;
     } catch (err) {
-      console.info('Toggle status kasir backend offline / gagal:', err.message);
+      console.warn('Toggle status kasir backend gagal:', err.message);
+      throw err;
     }
   };
 
-  // Hapus akun kasir
+  // Hapus akun kasir (Menunggu respon resmi backend)
   const deleteStaff = async (id) => {
-    setStaffList((prev) => prev.filter((s) => s.id !== id || s.role === 'owner'));
+    const target = staffList.find((s) => s.id === id);
+    if (!target || target.role === 'owner') return;
+
+    const isDbId = id && !String(id).startsWith('staff-');
 
     try {
-      await apiClient.delete(`/users/${id}`);
+      if (isDbId) {
+        await apiClient.delete(`/users/${id}`);
+      }
+
+      setStaffList((prev) => prev.filter((s) => s.id !== id));
+      return true;
     } catch (err) {
-      console.info('Hapus kasir backend offline / gagal:', err.message);
+      console.warn('Hapus kasir backend gagal:', err.message);
+      throw err;
     }
   };
 
-  const openStaffManagement = () => setIsStaffModalOpen(true);
   const closeStaffManagement = () => setIsStaffModalOpen(false);
 
   const openSettings = () => setIsSettingsModalOpen(true);
@@ -385,6 +451,7 @@ export function AuthProvider({ children }) {
     resetStaffPassword,
     toggleStaffStatus,
     deleteStaff,
+    refreshStaffList,
     openStaffManagement,
     closeStaffManagement,
     openSettings,

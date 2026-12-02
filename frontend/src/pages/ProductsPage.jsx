@@ -185,8 +185,8 @@ export function ProductsPage() {
   useEffect(() => {
     let isMounted = true;
     if (activeTab === 'movements') {
-      getStockMovementsApi().then((data) => {
-        if (isMounted && Array.isArray(data) && data.length > 0) {
+      getStockMovementsApi({ limit: 100 }).then((data) => {
+        if (isMounted && Array.isArray(data)) {
           setMovements(data);
         }
       }).catch(() => {});
@@ -203,6 +203,8 @@ export function ProductsPage() {
   const [stockMode, setStockMode] = useState('IN'); // 'IN' | 'OUT' | 'ADJUST'
   const [stockAmount, setStockAmount] = useState('10');
   const [stockNote, setStockNote] = useState('');
+  const [stockError, setStockError] = useState('');
+  const [isStockSubmitting, setIsStockSubmitting] = useState(false);
 
   // ==========================================
   // STATE MODAL TAMBAH PRODUK BARU
@@ -261,7 +263,9 @@ export function ProductsPage() {
   // Filter Produk berdasarkan kategori dan query pencarian
   const filteredProducts = products.filter((p) => {
     const matchCategory =
-      selectedCategory === 'all' || p.category === selectedCategory;
+      selectedCategory === 'all' ||
+      p.category === selectedCategory ||
+      p.categoryId === selectedCategory;
     const matchSearch =
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.sku.toLowerCase().includes(searchQuery.toLowerCase());
@@ -347,83 +351,116 @@ export function ProductsPage() {
       typeName = 'Penyesuaian Fisik (Opname)';
     }
 
-    // Update produk di state lokal terlebih dahulu (optimistic UI)
-    setProducts((prev) =>
-      prev.map((item) =>
-        item.id === stockProduct.id
-          ? { ...item, stock: newStock, isAvailable: newStock > 0 }
-          : item
-      )
-    );
+    setStockError('');
+    setIsStockSubmitting(true);
 
-    // Catat mutasi log
-    const newLog = {
-      id: `mov-${Date.now().toString().slice(-4)}`,
-      date: new Date().toISOString(),
-      type,
-      typeName,
-      productName: stockProduct.name,
-      sku: stockProduct.sku,
-      quantity: quantityDelta,
-      actor: `${activeUser?.name || 'Staf'} (${activeUser?.badge || 'Kasir'})`,
-      note: stockNote || (stockMode === 'OUT' ? 'Pemusnahan stok rusak/kedaluwarsa' : 'Penyesuaian stok'),
-    };
-    setMovements((prev) => [newLog, ...prev]);
-
-    // Kirim langsung ke endpoint resmi restock atau adjust backend
+    // Kirim langsung ke endpoint resmi restock atau adjust backend agar tercatat di tabel stock_movements
     try {
+      const cleanNote = stockNote && stockNote.trim().length >= 3 ? stockNote.trim() : '';
       if (stockMode === 'IN') {
         await restockProductApi({
           productId: stockProduct.id,
           quantity: val,
           purchasePrice: stockProduct.costPrice || undefined,
-          note: stockNote || 'Restok masuk distributor',
+          note: cleanNote || 'Restok masuk distributor',
         });
       } else {
         await adjustStockApi({
           productId: stockProduct.id,
           actualStock: newStock,
-          reason: stockNote || (stockMode === 'OUT' ? 'Pemusnahan stok rusak/kedaluwarsa' : 'Penyesuaian stok opname fisik'),
+          reason:
+            cleanNote ||
+            (stockMode === 'OUT'
+              ? 'Pemusnahan stok rusak/kedaluwarsa'
+              : 'Penyesuaian stok opname fisik'),
         });
       }
 
-      // Sinkronkan ulang produk dari database PostgreSQL
-      const refreshedProducts = await getProductsApi();
-      if (Array.isArray(refreshedProducts) && refreshedProducts.length > 0) {
-        setProducts(refreshedProducts);
-      }
+      // Update produk di state lokal setelah backend berhasil menyimpan
+      setProducts((prev) =>
+        prev.map((item) =>
+          item.id === stockProduct.id
+            ? { ...item, stock: newStock, isAvailable: newStock > 0 }
+            : item
+        )
+      );
 
       // Sinkronkan riwayat mutasi dari database PostgreSQL
-      const refreshedMovements = await getStockMovementsApi();
-      if (Array.isArray(refreshedMovements) && refreshedMovements.length > 0) {
+      const refreshedMovements = await getStockMovementsApi({ limit: 100 });
+      if (Array.isArray(refreshedMovements)) {
         setMovements(refreshedMovements);
       }
-    } catch (err) {
-      console.info('Gagal sinkronisasi stok ke backend, fallback data lokal aktif:', err.message);
-    }
 
-    setStockProduct(null);
-    setStockAmount('10');
-    setStockNote('');
+      setStockProduct(null);
+      setStockAmount('10');
+      setStockNote('');
+    } catch (err) {
+      // Jika ditolak backend (misal 401/403/400), tampilkan pesan error tanpa memalsukan log
+      if (err.status) {
+        setStockError(err.message || 'Gagal mencatat perubahan stok ke database.');
+        setIsStockSubmitting(false);
+        return;
+      }
+
+      // Fallback offline hanya jika server benar-benar tidak dapat dihubungi
+      setProducts((prev) =>
+        prev.map((item) =>
+          item.id === stockProduct.id
+            ? { ...item, stock: newStock, isAvailable: newStock > 0 }
+            : item
+        )
+      );
+      const newLog = {
+        id: `mov-${Date.now().toString().slice(-4)}`,
+        date: new Date().toISOString(),
+        type,
+        typeName,
+        productName: stockProduct.name,
+        sku: stockProduct.sku,
+        quantity: quantityDelta,
+        actor: `${activeUser?.name || 'Staf'} (${activeUser?.badge || 'Kasir'})`,
+        note: stockNote || (stockMode === 'OUT' ? 'Pemusnahan stok rusak/kedaluwarsa' : 'Penyesuaian stok'),
+      };
+      setMovements((prev) => [newLog, ...prev]);
+      setStockProduct(null);
+      setStockAmount('10');
+      setStockNote('');
+    } finally {
+      setIsStockSubmitting(false);
+    }
   };
 
   // ==========================================
   // HANDLER TAMBAH PRODUK BARU (CREATE)
   // ==========================================
+  const handleOpenAddProduct = () => {
+    const firstValidCatId = categories.find((c) => c.id !== 'all')?.id || '';
+    const isCurrentValid = categories.some(
+      (c) => c.id !== 'all' && (c.id === newProductForm.category || c.name === newProductForm.category)
+    );
+    if (!isCurrentValid && firstValidCatId) {
+      setNewProductForm((prev) => ({ ...prev, category: firstValidCatId }));
+    }
+    setIsAddProductOpen(true);
+  };
+
   const handleAddProductSubmit = async (e) => {
     e.preventDefault();
     if (!newProductForm.name || !newProductForm.price) return;
 
-    const matchedCat = categories.find(
-      (c) => c.id === newProductForm.category || c.name === newProductForm.category
-    );
+    const firstValidCat = categories.find((c) => c.id !== 'all');
+    const matchedCat =
+      categories.find(
+        (c) => c.id !== 'all' && (c.id === newProductForm.category || c.name === newProductForm.category)
+      ) || firstValidCat;
+    const resolvedCategoryId = matchedCat ? matchedCat.id : newProductForm.category;
     const initialStock = parseInt(newProductForm.stock, 10) || 0;
 
     const newProd = {
       name: newProductForm.name,
       sku: newProductForm.sku || `SKU-${Date.now().toString().slice(-4)}`,
-      categoryId: newProductForm.category,
-      category: newProductForm.category,
+      categoryId: resolvedCategoryId,
+      category: resolvedCategoryId,
       categoryName: matchedCat ? matchedCat.name : 'Frozen Food',
       price: Number(newProductForm.price) || 0,
       costPrice: Number(newProductForm.costPrice) || Math.round((Number(newProductForm.price) || 0) * 0.8),
@@ -438,13 +475,8 @@ export function ProductsPage() {
     // 1. Simpan ke database via REST API backend
     const saved = await createProductApi(newProd);
 
-    // 2. Perbarui state lokal dengan hasil dari database
-    setProducts((prev) => [saved, ...prev]);
-
-    // 3. Sinkronkan ulang daftar produk secara asinkron dari database
-    getProductsApi().then((data) => {
-      if (Array.isArray(data) && data.length > 0) setProducts(data);
-    });
+    // 2. Perbarui state lokal langsung dengan hasil resmi dari database (tanpa fetch ulang ganda)
+    setProducts((prev) => [saved, ...prev.filter((item) => item.id !== saved.id)]);
 
     if (initialStock > 0) {
       setMovements((prev) => [
@@ -529,8 +561,13 @@ export function ProductsPage() {
       prev.map((item) => (item.id === editingProduct.id ? updatedProduct : item))
     );
 
-    // Kirim pembaruan data produk ke database backend
-    await updateProductApi(editingProduct.id, updatedProduct);
+    // Kirim pembaruan data produk ke database backend dan perbarui state dengan hasil resmi
+    const savedUpdate = await updateProductApi(editingProduct.id, updatedProduct);
+    if (savedUpdate) {
+      setProducts((prev) =>
+        prev.map((item) => (item.id === editingProduct.id ? savedUpdate : item))
+      );
+    }
 
     // Jika terjadi perubahan nilai stok langsung saat edit produk, catat ke log
     if (newStockVal !== oldStockVal) {
@@ -703,7 +740,7 @@ export function ProductsPage() {
           <Button
             size="sm"
             icon={<Plus className="w-4 h-4" />}
-            onClick={() => setIsAddProductOpen(true)}
+            onClick={handleOpenAddProduct}
             className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-xs"
           >
             Tambah Produk Baru
@@ -1086,11 +1123,19 @@ export function ProductsPage() {
       {/* ========================================================= */}
       <Modal
         isOpen={Boolean(stockProduct)}
-        onClose={() => setStockProduct(null)}
+        onClose={() => {
+          setStockError('');
+          setStockProduct(null);
+        }}
         title="Kelola & Penyesuaian Stok"
       >
         {stockProduct && (
           <form onSubmit={handleStockSubmit} className="space-y-4">
+            {stockError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                {stockError}
+              </div>
+            )}
             <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs flex items-center justify-between">
               <div>
                 <div className="font-bold text-slate-900">{stockProduct.name}</div>
@@ -1183,18 +1228,27 @@ export function ProductsPage() {
             />
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <Button variant="secondary" onClick={() => setStockProduct(null)}>
+              <Button
+                variant="secondary"
+                type="button"
+                disabled={isStockSubmitting}
+                onClick={() => {
+                  setStockError('');
+                  setStockProduct(null);
+                }}
+              >
                 Batal
               </Button>
               <Button
                 type="submit"
+                disabled={isStockSubmitting}
                 className={
                   stockMode === 'OUT'
                     ? 'bg-rose-600 hover:bg-rose-700 text-white'
                     : 'bg-blue-600 hover:bg-blue-700 text-white'
                 }
               >
-                Simpan Penyesuaian Stok
+                {isStockSubmitting ? 'Menyimpan...' : 'Simpan Mutasi Stok'}
               </Button>
             </div>
           </form>

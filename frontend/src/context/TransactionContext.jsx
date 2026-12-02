@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { TransactionContext } from './transaction-context-def';
+import { useAuth } from './useAuth';
 import { MOCK_TRANSACTIONS } from '../data/mockData';
 import {
   getTransactionsApi,
@@ -15,6 +16,8 @@ const STORAGE_KEY = 'frozen_food_azizah_transactions';
  * otomatis dengan REST API backend Express (/api/v1/transactions).
  */
 export function TransactionProvider({ children }) {
+  const { isAuthenticated, currentRole, activeUser } = useAuth();
+
   const [transactions, setTransactions] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -34,32 +37,69 @@ export function TransactionProvider({ children }) {
     return [];
   });
 
-  // Sinkronisasi awal dengan backend saat aplikasi dimuat
+  // Fungsi sinkronisasi ulang riwayat transaksi langsung dari database PostgreSQL backend
+  const refreshTransactions = useCallback(async () => {
+    if (!isAuthenticated) {
+      setTransactions([]);
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Abaikan
+      }
+      return [];
+    }
+
+    try {
+      const data = await getTransactionsApi();
+      if (Array.isArray(data)) {
+        // Selalu timpa dengan data terbaru dari backend (termasuk jika 0 atau semua VOID)
+        setTransactions(data);
+        return data;
+      }
+    } catch (err) {
+      console.info('Sinkronisasi riwayat transaksi backend offline:', err.message);
+    }
+    return null;
+  }, [isAuthenticated]);
+
+  // Sinkronkan ulang saat status login / pengguna aktif / peran berubah (mencegah data berbeda antar browser)
   useEffect(() => {
     let isMounted = true;
-    async function syncWithBackend() {
+    async function syncTransactions() {
+      if (!isAuthenticated) {
+        await Promise.resolve();
+        if (isMounted) setTransactions([]);
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          // Abaikan
+        }
+        return;
+      }
+
       try {
         const data = await getTransactionsApi();
-        if (isMounted && Array.isArray(data) && data.length > 0) {
+        if (isMounted && Array.isArray(data)) {
           setTransactions(data);
         }
       } catch (err) {
         console.info('Sinkronisasi riwayat transaksi backend offline:', err.message);
       }
     }
-    syncWithBackend();
+    syncTransactions();
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isAuthenticated, currentRole, activeUser?.id]);
 
   useEffect(() => {
+    if (!isAuthenticated) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
     } catch {
       // Fallback jika quota storage penuh
     }
-  }, [transactions]);
+  }, [transactions, isAuthenticated]);
 
   /**
    * Menambahkan transaksi baru ke urutan paling atas dan menyinkronkan ke backend
@@ -68,9 +108,14 @@ export function TransactionProvider({ children }) {
     // Optimistic update: langsung tampilkan di UI kasir
     setTransactions((prev) => [newTrx, ...prev]);
 
-    // Kirim ke backend (tersimpan ke database jika server & DB aktif)
+    // Kirim ke backend dan perbarui UUID database jika tersimpan
     try {
-      await createTransactionApi(newTrx);
+      const savedTrx = await createTransactionApi(newTrx);
+      if (savedTrx && savedTrx.backendId) {
+        setTransactions((prev) =>
+          prev.map((t) => (t.id === newTrx.id || t.invoiceNo === newTrx.id ? savedTrx : t))
+        );
+      }
     } catch (err) {
       console.info('Transaksi tersimpan lokal (backend belum terhubung):', err.message);
     }
@@ -172,6 +217,7 @@ export function TransactionProvider({ children }) {
     deleteTransaction,
     voidTransaction,
     resetTransactions,
+    refreshTransactions,
   };
 
   return (

@@ -8,8 +8,10 @@ import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import { Modal } from '../components/ui/Modal';
 import { EmptyState } from '../components/ui/EmptyState';
-import { TestimonialsSection } from '../components/ui/testimonials-6';
+import { TestimonialsSection, TESTIMONIAL_STATS } from '../components/ui/testimonials-6';
+import { SushiConveyorMenu } from '../components/ui/sushi-conveyor-menu';
 import {
   MessageCircle,
   Search,
@@ -26,6 +28,9 @@ import {
   Eye,
   ChevronDown,
   ChevronUp,
+  Plus,
+  Minus,
+  Trash2,
 } from 'lucide-react';
 
 /**
@@ -44,6 +49,111 @@ export function CatalogPage() {
   const [isViewAll, setIsViewAll] = useState(false);
   const [categoriesList, setCategoriesList] = useState(CATEGORIES);
   const [storeProfile, setStoreProfile] = useState(STORE_PROFILE);
+
+  // State Keranjang Belanja Publik Multi-Item WhatsApp
+  const [publicCart, setPublicCart] = useState([]);
+  const [isPublicCartOpen, setIsPublicCartOpen] = useState(false);
+  const [customerName, setCustomerName] = useState('');
+  const [customerNote, setCustomerNote] = useState('');
+  const [deliveryCoords, setDeliveryCoords] = useState(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationError, setLocationError] = useState('');
+
+  const handlePinCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationError('Peramban Anda tidak mendukung fitur lokasi GPS.');
+      return;
+    }
+    setLocationError('');
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setDeliveryCoords({
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        });
+        setIsLocating(false);
+      },
+      () => {
+        setLocationError('Izin lokasi ditolak atau GPS tidak aktif. Anda tetap dapat mengetik alamat secara manual.');
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const addToPublicCart = (product) => {
+    if (product.stock <= 0) return;
+    setPublicCart((prev) => {
+      const existing = prev.find((item) => item.id === product.id);
+      if (existing) {
+        if (existing.qty >= product.stock) return prev;
+        return prev.map((item) =>
+          item.id === product.id ? { ...item, qty: item.qty + 1 } : item
+        );
+      }
+      return [...prev, { ...product, qty: 1 }];
+    });
+  };
+
+  const updatePublicCartQty = (id, delta) => {
+    setPublicCart((prev) =>
+      prev
+        .map((item) => {
+          if (item.id === id) {
+            const nextQty = item.qty + delta;
+            return nextQty > 0 ? { ...item, qty: Math.min(nextQty, item.stock || 99) } : null;
+          }
+          return item;
+        })
+        .filter(Boolean)
+    );
+  };
+
+  const removeFromPublicCart = (id) => {
+    setPublicCart((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const publicCartTotalItems = publicCart.reduce((sum, item) => sum + item.qty, 0);
+  const publicCartTotalAmount = publicCart.reduce((sum, item) => sum + item.price * item.qty, 0);
+
+  const buildMultiOrderWhatsappUrl = () => {
+    const rawWa = (storeProfile.phone || '6285251791031').replace(/\D/g, '');
+    const waNumber = rawWa.startsWith('0') ? `62${rawWa.slice(1)}` : rawWa || '6285251791031';
+    const itemLines = publicCart
+      .map(
+        (item, idx) =>
+          `${idx + 1}. ${item.name} (${item.qty}x) = ${formatRupiah(item.price * item.qty)}`
+      )
+      .join('\n');
+
+    const parts = [
+      `Halo ${storeProfile.name || 'Frozen Food Azizah'}, saya ingin memesan produk berikut:`,
+      '',
+      itemLines,
+      '',
+      `Estimasi Total (${publicCartTotalItems} item): ${formatRupiah(publicCartTotalAmount)}`,
+    ];
+
+    if (customerName.trim()) {
+      parts.push(`Nama Pemesan: ${customerName.trim()}`);
+    }
+    if (customerNote.trim()) {
+      parts.push(`Catatan/Alamat: ${customerNote.trim()}`);
+    }
+    if (deliveryCoords) {
+      parts.push(
+        `Titik Lokasi Antar (Google Maps): https://maps.google.com/?q=${deliveryCoords.lat},${deliveryCoords.lng}`
+      );
+    } else if (customerNote.trim()) {
+      parts.push(
+        `Cari Alamat di Maps: https://maps.google.com/?q=${encodeURIComponent(customerNote.trim())}`
+      );
+    }
+    parts.push('', 'Mohon konfirmasi ketersediaan stok ya. Terima kasih!');
+
+    return `https://wa.me/${waNumber}?text=${encodeURIComponent(parts.join('\n'))}`;
+  };
 
   const PRODUCTS_STORAGE_KEY = 'frozen_food_azizah_products';
 
@@ -70,13 +180,82 @@ export function CatalogPage() {
     return [];
   });
 
+  const [isLoadingProducts, setIsLoadingProducts] = useState(() => products.length === 0);
+
+  // Pilih maksimal 8 produk perwakilan dari seluruh kategori berbeda untuk Etalase Freezer Berjalan (#tentang)
+  const conveyorDishes = React.useMemo(() => {
+    if (!Array.isArray(products) || products.length === 0) return [];
+    const realCats = categoriesList.filter((c) => c.id !== 'all');
+    const picked = [];
+    const pickedIds = new Set();
+
+    // Ambil secara merata per kategori hingga terkumpul 8 produk
+    let round = 0;
+    while (picked.length < 8 && round < 5) {
+      let addedInRound = false;
+      for (const cat of realCats) {
+        if (picked.length >= 8) break;
+        const catMatches = products.filter(
+          (p) =>
+            !pickedIds.has(p.id) &&
+            (p.category === cat.id ||
+              p.categoryId === cat.id ||
+              (p.categoryName || '').toLowerCase() === (cat.name || '').toLowerCase())
+        );
+        if (catMatches.length > 0) {
+          const item = catMatches[0];
+          pickedIds.add(item.id);
+          picked.push(item);
+          addedInRound = true;
+        }
+      }
+      if (!addedInRound) break;
+      round += 1;
+    }
+
+    // Lengkapi jika masih kurang dari 8 produk
+    for (const p of products) {
+      if (picked.length >= 8) break;
+      if (!pickedIds.has(p.id)) {
+        pickedIds.add(p.id);
+        picked.push(p);
+      }
+    }
+
+    return picked.map((p, idx) => ({
+      id: p.id,
+      name: p.name,
+      price: formatRupiah(p.price),
+      rawPrice: p.price,
+      tier: (idx % 5) + 1,
+      description: p.description || 'Olahan makanan beku higienis & halal siap masak untuk keluarga.',
+      image: p.image || p.imageUrl || '/logo-azizah.png',
+      details: [
+        p.categoryName || 'Frozen Food',
+        p.unit || 'pack',
+        p.stock > 0 ? `Tersedia (${p.stock})` : 'Stok Habis',
+      ],
+    }));
+  }, [products, categoriesList]);
+
+  const handleConveyorOrderWa = (dish) => {
+    const rawWa = (storeProfile.phone || '6285251791031').replace(/\D/g, '');
+    const waNumber = rawWa.startsWith('0') ? `62${rawWa.slice(1)}` : rawWa || '6285251791031';
+    const msg = `Halo ${storeProfile.name || 'Frozen Food Azizah'}, saya tertarik memesan: ${dish.name} (${dish.price}). Apakah stoknya tersedia?`;
+    window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+  };
+
   useEffect(() => {
     // Ambil data produk murni dari REST API backend melalui endpoint katalog publik
-    getPublicProductsApi().then((data) => {
-      if (Array.isArray(data)) {
-        setProducts(data);
-      }
-    });
+    getPublicProductsApi()
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setProducts(data);
+        }
+      })
+      .finally(() => {
+        setIsLoadingProducts(false);
+      });
 
     // Ambil daftar kategori produk dari backend Express
     getPublicCategoriesApi().then((cats) => {
@@ -465,13 +644,21 @@ export function CatalogPage() {
             )}
           </motion.div>
 
-          {/* Grid Kartu Produk dengan Animasi Framer Motion */}
+          {/* Grid Kartu Produk (Render Instan Tanpa Delay Animasi Saat Filter Kategori) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {displayedProducts.length === 0 ? (
+            {isLoadingProducts && displayedProducts.length === 0 ? (
+              <div className="col-span-full py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                Memuat daftar produk toko...
+              </div>
+            ) : displayedProducts.length === 0 ? (
               <div className="col-span-full py-6">
                 <EmptyState
-                  title="Produk Tidak Ditemukan"
-                  description={`Tidak ada produk yang cocok dengan kata kunci "${searchQuery}". Silakan coba kata kunci lain atau pilih semua kategori.`}
+                  title={searchQuery.trim() ? 'Produk Tidak Ditemukan' : 'Belum Ada Menu di Kategori Ini'}
+                  description={
+                    searchQuery.trim()
+                      ? `Tidak ada produk yang cocok dengan kata kunci "${searchQuery}". Silakan coba kata kunci lain atau pilih semua kategori.`
+                      : 'Menu untuk kategori ini sedang diperbarui. Silakan pilih "Semua Kategori" untuk melihat menu tersedia lainnya.'
+                  }
                   action={
                     <Button
                       variant="outline"
@@ -489,7 +676,7 @@ export function CatalogPage() {
                 />
               </div>
             ) : (
-              displayedProducts.map((product, index) => {
+              displayedProducts.map((product) => {
                 const status = getStockStatus(product.stock, product.minStock);
                 const isOutOfStock = product.stock <= 0;
 
@@ -502,11 +689,10 @@ export function CatalogPage() {
                 return (
                   <motion.div
                     key={product.id}
-                    initial={{ opacity: 0, y: 24 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: '-40px' }}
-                    transition={{ duration: 0.4, delay: (index % 4) * 0.08 }}
-                    whileHover={{ y: -6 }}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.16 }}
+                    whileHover={{ y: -4 }}
                     className="flex"
                   >
                     <Card className="flex flex-col justify-between w-full group hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-lg transition-all duration-300 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 rounded-3xl overflow-hidden">
@@ -563,23 +749,70 @@ export function CatalogPage() {
                             </span>
                           </div>
 
-                          <a
-                            href={orderUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={
-                              isOutOfStock ? 'pointer-events-none opacity-40' : ''
-                            }
-                          >
-                            <Button
-                              size="sm"
-                              disabled={isOutOfStock}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs"
-                              icon={<MessageCircle className="w-4 h-4" />}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {(() => {
+                              const cartItem = publicCart.find((c) => c.id === product.id);
+                              if (cartItem) {
+                                return (
+                                  <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => updatePublicCartQty(product.id, -1)}
+                                      className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition-colors"
+                                      aria-label="Kurangi jumlah"
+                                    >
+                                      <Minus className="w-3 h-3" />
+                                    </button>
+                                    <span className="w-5 text-center text-xs font-bold text-slate-900 dark:text-white">
+                                      {cartItem.qty}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => updatePublicCartQty(product.id, 1)}
+                                      disabled={cartItem.qty >= product.stock}
+                                      className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-40 transition-colors"
+                                      aria-label="Tambah jumlah"
+                                    >
+                                      <Plus className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                );
+                              }
+
+                              return (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={isOutOfStock}
+                                  onClick={() => addToPublicCart(product)}
+                                  className="rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700"
+                                  icon={<Plus className="w-3.5 h-3.5" />}
+                                >
+                                  Pilih
+                                </Button>
+                              );
+                            })()}
+
+                            <a
+                              href={orderUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={
+                                isOutOfStock ? 'pointer-events-none opacity-40' : ''
+                              }
+                              title="Pesan langsung 1 produk ini via WhatsApp"
                             >
-                              Pesan
-                            </Button>
-                          </a>
+                              <Button
+                                size="sm"
+                                disabled={isOutOfStock}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs px-2.5"
+                                icon={<MessageCircle className="w-4 h-4" />}
+                              >
+                                Pesan
+                              </Button>
+                            </a>
+                          </div>
                         </div>
                       </div>
                     </Card>
@@ -730,7 +963,7 @@ export function CatalogPage() {
             transition={{ duration: 0.6 }}
             className="bg-white dark:bg-slate-900/95 rounded-3xl p-6 sm:p-10 border border-slate-200/90 dark:border-slate-700 shadow-xs"
           >
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start lg:items-stretch">
               {/* Kolom Kiri: Profil & Komitmen Mutu UMKM */}
               <motion.div
                 initial={{ opacity: 0, x: -24 }}
@@ -798,27 +1031,26 @@ export function CatalogPage() {
                   ))}
                 </div>
 
-                {/* Banner Gerai Fisik Toko Azizah (Video Fasad Toko Asli) */}
-                <div className="pt-2">
-                  <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-xs aspect-21/9 bg-slate-900 group">
-                    <video
-                      src="/toko_azizah_hero.mp4"
-                      autoPlay
-                      loop
-                      muted
-                      playsInline
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                {/* Etalase Freezer Berjalan (8 Produk Database Lintas Kategori, Tanpa Legend Harga) */}
+                {conveyorDishes.length > 0 && (
+                  <div className="pt-2">
+                    <SushiConveyorMenu
+                      items={conveyorDishes}
+                      eyebrow="Etalase Freezer Berjalan"
+                      heading="Pilih menu dari belt freezer"
+                      caption="Sentuh atau geser belt untuk melihat menu pilihan toko"
+                      autoplay
+                      onAdd={handleConveyorOrderWa}
+                      labels={{
+                        add: 'Pesan via WhatsApp',
+                        close: 'Tutup',
+                        previous: 'Menu sebelumnya',
+                        next: 'Menu berikutnya',
+                        pause: 'Jeda belt',
+                      }}
                     />
-                    <div className="absolute bottom-2 left-2 right-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs text-left flex items-center justify-between">
-                      <div className="text-xs font-bold text-slate-900 dark:text-white">
-                        Gerai Fisik Toko Azizah
-                      </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
-                        Jl. Keramat RT.05, Lupak Dalam
-                      </div>
-                    </div>
                   </div>
-                </div>
+                )}
               </motion.div>
 
               {/* Kolom Kanan: Testimoni Pelanggan Setia dengan Infinite Slider (testimonials-6) */}
@@ -827,7 +1059,7 @@ export function CatalogPage() {
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: 0.2 }}
-                className="lg:col-span-6 space-y-4"
+                className="lg:col-span-6 flex flex-col gap-4 lg:h-full"
               >
                 <div className="flex items-center justify-between">
                   <div>
@@ -840,11 +1072,11 @@ export function CatalogPage() {
                   </div>
                   <div className="text-right">
                     <div className="text-sm font-black text-amber-500 flex items-center gap-1 justify-end">
-                      <span>★ 5.0</span>
+                      <span>★ {TESTIMONIAL_STATS.averageRating}</span>
                       <span className="text-xs text-slate-400 font-normal">/ 5.0</span>
                     </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                      Ulasan Pelanggan Puas
+                      {TESTIMONIAL_STATS.totalReviews} Ulasan Pelanggan Puas
                     </div>
                   </div>
                 </div>
@@ -853,9 +1085,9 @@ export function CatalogPage() {
                   Pengalaman nyata dari para ibu rumah tangga, pengusaha katering, dan warga sekitar Kapuas Kuala yang mempercayakan hidangan beku sehari-hari kepada Toko Frozen Food Azizah.
                 </p>
 
-                {/* Slider Vertikal Testimoni */}
-                <div className="pt-2">
-                  <TestimonialsSection />
+                {/* Slider Vertikal Testimoni mengisi penuh sisa tinggi kolom desktop tanpa space kosong */}
+                <div className="relative pt-2 lg:flex-1 lg:min-h-0">
+                  <TestimonialsSection className="lg:absolute lg:inset-x-0 lg:top-2 lg:bottom-0 lg:h-auto" />
                 </div>
               </motion.div>
             </div>
@@ -1133,6 +1365,209 @@ export function CatalogPage() {
           </div>
         </section>
       </div>
+
+      {/* BAR KERANJANG PUBLIK MULTI-ITEM WHATSAPP (MUNCUL SAAT ADA PRODUK DIPILIH) */}
+      {publicCart.length > 0 && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md">
+          <button
+            type="button"
+            onClick={() => setIsPublicCartOpen(true)}
+            className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white shadow-xl border border-slate-700/60 dark:border-emerald-500/40 transition-transform active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-2.5 text-left">
+              <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <ShoppingBag className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-xs font-bold">
+                  Daftar Pesanan ({publicCartTotalItems} item)
+                </div>
+                <div className="text-[11px] text-slate-300 dark:text-emerald-100">
+                  Estimasi: {formatRupiah(publicCartTotalAmount)}
+                </div>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 dark:bg-white dark:text-emerald-700 text-white text-xs font-bold shrink-0">
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>Kirim WA</span>
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* MODAL DAFTAR PESANAN MULTI-ITEM WHATSAPP */}
+      <Modal
+        isOpen={isPublicCartOpen}
+        onClose={() => setIsPublicCartOpen(false)}
+        title="Daftar Pesanan WhatsApp"
+      >
+        <div className="space-y-4 text-xs">
+          {publicCart.length === 0 ? (
+            <div className="py-8 text-center text-slate-500">
+              Belum ada produk dipilih. Klik tombol <strong>+ Pilih</strong> pada produk di katalog.
+            </div>
+          ) : (
+            <>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto pr-1">
+                {publicCart.map((item) => (
+                  <div key={item.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-slate-900 dark:text-white truncate">
+                        {item.name}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {formatRupiah(item.price)} × {item.qty} ={' '}
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                          {formatRupiah(item.price * item.qty)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => updatePublicCartQty(item.id, -1)}
+                        className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="w-5 text-center font-bold">{item.qty}</span>
+                      <button
+                        type="button"
+                        onClick={() => updatePublicCartQty(item.id, 1)}
+                        disabled={item.qty >= item.stock}
+                        className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center disabled:opacity-40"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeFromPublicCart(item.id)}
+                        className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 flex items-center justify-center"
+                        title="Hapus dari daftar"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <Input
+                  label="Nama Pemesan (Opsional)"
+                  placeholder="Contoh: Ibu Siti"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                />
+                <Input
+                  label="Catatan / Alamat Pengiriman (Opsional)"
+                  placeholder="Contoh: Antar ke Jl. Keramat RT 05"
+                  value={customerNote}
+                  onChange={(e) => setCustomerNote(e.target.value)}
+                />
+
+                {/* Fitur Titik Lokasi Pengiriman Google Maps (Opsional) */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Titik Lokasi Antar (Opsional)
+                    </span>
+                    {deliveryCoords ? (
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryCoords(null)}
+                        className="text-[11px] font-semibold text-rose-600 hover:underline"
+                      >
+                        Hapus Titik
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {deliveryCoords ? (
+                    <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-bold text-emerald-900 dark:text-emerald-200">
+                            Titik Lokasi Tersemat
+                          </div>
+                          <div className="text-[10px] text-emerald-700 dark:text-emerald-300 font-mono truncate">
+                            {deliveryCoords.lat}, {deliveryCoords.lng}
+                          </div>
+                        </div>
+                      </div>
+                      <a
+                        href={`https://maps.google.com/?q=${deliveryCoords.lat},${deliveryCoords.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 shrink-0"
+                      >
+                        <span>Lihat Maps</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      isFullWidth
+                      disabled={isLocating}
+                      onClick={handlePinCurrentLocation}
+                      icon={<Navigation className="w-3.5 h-3.5 text-blue-600" />}
+                      className="rounded-xl text-xs font-semibold border-slate-200 dark:border-slate-700"
+                    >
+                      {isLocating ? 'Mengambil Titik Lokasi...' : 'Sematkan Titik Lokasi Saat Ini (Maps)'}
+                    </Button>
+                  )}
+
+                  {locationError && (
+                    <p className="text-[11px] text-rose-600 dark:text-rose-400">{locationError}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                <span className="font-semibold text-slate-600 dark:text-slate-300">
+                  Estimasi Total ({publicCartTotalItems} item)
+                </span>
+                <span className="text-sm font-black text-slate-900 dark:text-white">
+                  {formatRupiah(publicCartTotalAmount)}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setPublicCart([])}
+                  className="rounded-xl text-rose-600 border-rose-200 hover:bg-rose-50"
+                >
+                  Kosongkan
+                </Button>
+                <a
+                  href={buildMultiOrderWhatsappUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1"
+                >
+                  <Button
+                    type="button"
+                    size="sm"
+                    isFullWidth
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+                    icon={<MessageCircle className="w-4 h-4" />}
+                  >
+                    Kirim Daftar Pesanan ke WhatsApp
+                  </Button>
+                </a>
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }
