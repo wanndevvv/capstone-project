@@ -15,8 +15,8 @@ export const STORE_PROFILE = {
   province: 'Kalimantan Tengah',
   postalCode: '73583',
   operatingHours: 'Setiap Hari, 08:00 - 21:00 WIB',
-  googleMapsUrl: 'https://maps.google.com/?q=Lupak+Dalam+Kapuas+Kuala+Kabupaten+Kapuas+Kalimantan+Tengah',
-  googleMapsEmbedUrl: 'https://maps.google.com/maps?q=Lupak%20Dalam%2C%20Kec.%20Kapuas%20Kuala%2C%20Kabupaten%20Kapuas%2C%20Kalimantan%20Tengah%2073583&t=&z=15&ie=UTF8&iwloc=&output=embed',
+  googleMapsUrl: 'https://maps.app.goo.gl/SPcLL2cT6kustWxK9',
+  googleMapsEmbedUrl: 'https://maps.app.goo.gl/SPcLL2cT6kustWxK9',
   qrisInfo: 'QRIS & Transfer Bank BRI atas nama Ratna Wati',
   bankAccount: {
     bank: 'Bank BRI',

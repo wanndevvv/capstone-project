@@ -16,18 +16,22 @@ import {
   Lock,
   Mail,
   User,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 
 /**
  * Modal Terpadu Manajemen Pegawai & Kasir Toko.
  * Fitur:
- * - Tambah akun kasir baru
+ * - Tambah akun kasir baru (menunggu respon backend database)
  * - Ubah username, nama, dan kata sandi kasir
  * - Toggle status akun (Aktif / Nonaktif)
  * - Hapus akun kasir dengan proteksi keamanan untuk owner
+ * - Menampilkan seluruh akun Owner & Kasir langsung dari database PostgreSQL
  */
 export function StaffManagementModal() {
   const {
+    activeUser,
     staffList,
     isStaffModalOpen,
     closeStaffManagement,
@@ -41,6 +45,8 @@ export function StaffManagementModal() {
   const [editingStaff, setEditingStaff] = useState(null);
   const [staffToDelete, setStaffToDelete] = useState(null);
   const [successMessage, setSuccessMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [passwordChangedStaff, setPasswordChangedStaff] = useState(null);
 
   // Form tambah kasir baru
@@ -59,31 +65,51 @@ export function StaffManagementModal() {
     newPassword: '',
   });
 
+  const handleCloseModal = () => {
+    setErrorMessage('');
+    closeStaffManagement();
+  };
+
   const showNotification = (msg) => {
     setSuccessMessage(msg);
     setTimeout(() => setSuccessMessage(''), 3500);
   };
 
-  // Handler Submit Tambah Kasir
-  const handleAddSubmit = (e) => {
+  // Handler Submit Tambah Kasir (Menunggu verifikasi backend database)
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
     if (!addForm.name.trim() || !addForm.email.trim()) return;
 
-    addStaff({
-      name: addForm.name,
-      username: addForm.username || addForm.email.split('@')[0],
-      email: addForm.email,
-      password: addForm.password || 'kasir123',
-      role: 'staff',
-    });
+    setErrorMessage('');
+    setIsSubmitting(true);
 
-    setAddForm({ name: '', username: '', email: '', password: '' });
-    setIsAddMode(false);
-    showNotification(`Akun kasir baru "${addForm.name}" berhasil ditambahkan.`);
+    try {
+      await addStaff({
+        name: addForm.name,
+        username: addForm.username || addForm.email.split('@')[0],
+        email: addForm.email,
+        password: addForm.password || 'kasir123',
+        role: 'staff',
+      });
+
+      setAddForm({ name: '', username: '', email: '', password: '' });
+      setIsAddMode(false);
+      showNotification(`Akun kasir baru "${addForm.name}" berhasil disimpan ke database.`);
+    } catch (err) {
+      const backendMsg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        err.message ||
+        'Gagal menyimpan akun kasir ke database. Pastikan koneksi database aktif.';
+      setErrorMessage(backendMsg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Handler Buka Form Edit Kasir
   const handleOpenEdit = (staff) => {
+    setErrorMessage('');
     setEditingStaff(staff);
     setEditForm({
       name: staff.name,
@@ -93,10 +119,13 @@ export function StaffManagementModal() {
     });
   };
 
-  // Handler Submit Edit Kasir
-  const handleEditSubmit = (e) => {
+  // Handler Submit Edit Kasir (Menunggu verifikasi backend database)
+  const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editingStaff) return;
+
+    setErrorMessage('');
+    setIsSubmitting(true);
 
     const updates = {
       name: editForm.name.trim(),
@@ -109,35 +138,77 @@ export function StaffManagementModal() {
       updates.password = editForm.newPassword.trim();
     }
 
-    updateStaff(editingStaff.id, updates);
-    if (isPasswordChanged) {
-      setPasswordChangedStaff({
-        name: editForm.name.trim(),
-        username: editForm.username.trim(),
-      });
-    } else {
-      showNotification(`Perubahan akun "${editForm.name}" berhasil disimpan.`);
+    try {
+      await updateStaff(editingStaff.id, updates);
+      if (isPasswordChanged) {
+        setPasswordChangedStaff({
+          name: editForm.name.trim(),
+          username: editForm.username.trim(),
+        });
+      } else {
+        showNotification(`Perubahan akun "${editForm.name}" berhasil disimpan ke database.`);
+      }
+      setEditingStaff(null);
+    } catch (err) {
+      const backendMsg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        err.message ||
+        'Gagal memperbarui akun di database.';
+      setErrorMessage(backendMsg);
+    } finally {
+      setIsSubmitting(false);
     }
-    setEditingStaff(null);
+  };
+
+  // Handler Toggle Status Kasir
+  const handleToggleStaffStatus = async (staff) => {
+    setErrorMessage('');
+    try {
+      await toggleStaffStatus(staff.id);
+      showNotification(`Status akun kasir "${staff.name}" berhasil diperbarui.`);
+    } catch (err) {
+      const backendMsg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        err.message ||
+        'Gagal mengubah status akun kasir di database.';
+      setErrorMessage(backendMsg);
+    }
   };
 
   // Handler Buka Dialog Konfirmasi Hapus Kasir (Card UI Modern, Tanpa Alert)
   const handleDelete = (staff) => {
     if (staff.role === 'owner') return;
+    setErrorMessage('');
     setStaffToDelete(staff);
   };
 
-  const handleConfirmDeleteStaff = () => {
+  const handleConfirmDeleteStaff = async () => {
     if (!staffToDelete) return;
-    deleteStaff(staffToDelete.id);
-    showNotification(`Akun kasir "${staffToDelete.name}" telah berhasil dihapus dari sistem.`);
-    setStaffToDelete(null);
+    setErrorMessage('');
+    setIsSubmitting(true);
+
+    try {
+      await deleteStaff(staffToDelete.id);
+      showNotification(`Akun kasir "${staffToDelete.name}" telah berhasil dihapus dari sistem.`);
+      setStaffToDelete(null);
+    } catch (err) {
+      const backendMsg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        err.message ||
+        'Gagal menghapus akun kasir di database.';
+      setErrorMessage(backendMsg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <Modal
       isOpen={isStaffModalOpen}
-      onClose={closeStaffManagement}
+      onClose={handleCloseModal}
       title="Kelola Akun Pegawai & Kasir Toko"
       className="sm:max-w-2xl"
     >
@@ -147,6 +218,14 @@ export function StaffManagementModal() {
           <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{successMessage}</span>
+          </div>
+        )}
+
+        {/* Notifikasi Error (jika database offline / validasi backend ditolak) */}
+        {errorMessage && (
+          <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
+            <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+            <span>{errorMessage}</span>
           </div>
         )}
 
@@ -216,6 +295,7 @@ export function StaffManagementModal() {
                 type="button"
                 size="sm"
                 variant="outline"
+                disabled={isSubmitting}
                 onClick={() => setIsAddMode(false)}
                 className="rounded-xl text-xs"
               >
@@ -224,10 +304,11 @@ export function StaffManagementModal() {
               <Button
                 type="submit"
                 size="sm"
-                icon={<UserPlus className="w-3.5 h-3.5" />}
+                disabled={isSubmitting}
+                icon={isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
                 className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold"
               >
-                Simpan Akun Kasir
+                {isSubmitting ? 'Menyimpan...' : 'Simpan Akun Kasir'}
               </Button>
             </div>
           </form>
@@ -300,6 +381,7 @@ export function StaffManagementModal() {
                 type="button"
                 size="sm"
                 variant="outline"
+                disabled={isSubmitting}
                 onClick={() => setEditingStaff(null)}
                 className="rounded-xl text-xs"
               >
@@ -308,67 +390,85 @@ export function StaffManagementModal() {
               <Button
                 type="submit"
                 size="sm"
+                disabled={isSubmitting}
                 className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold"
               >
-                Simpan Perubahan
+                {isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan'}
               </Button>
             </div>
           </form>
         )}
 
-        {/* BAGIAN 1: AKUN PEMILIK UTAMA (OWNER) */}
+        {/* BAGIAN 1: DAFTAR AKUN PEMILIK TOKO (OWNER) */}
         {(() => {
-          const ownerAccount = staffList.find((s) => s.role === 'owner');
-          if (!ownerAccount) return null;
+          const ownerAccounts = staffList.filter((s) => s.role === 'owner');
+          if (ownerAccounts.length === 0) return null;
 
           return (
-            <div className="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/50 shadow-2xs space-y-2">
+            <div className="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/50 shadow-2xs space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-blue-800 dark:text-blue-300 uppercase tracking-wider">
-                  Akun Pemilik Toko (Owner Utama)
+                  Akun Pemilik Toko (Owner • {ownerAccounts.length} Akun)
                 </span>
                 <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">
                   Dilindungi • Tidak Dapat Dihapus
                 </span>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                    <ShieldCheck className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-bold text-slate-900 dark:text-white truncate">
-                        {ownerAccount.name}
-                      </span>
-                      <Badge variant="info" className="text-[10px] px-1.5 py-0.5">
-                        Owner
-                      </Badge>
-                      <Badge variant="success" className="text-[10px] px-1.5 py-0.5">
-                        Aktif Permanen
-                      </Badge>
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5 truncate">
-                      <span>Username: <strong className="text-slate-700 dark:text-slate-300">{ownerAccount.username}</strong></span>
-                      <span>•</span>
-                      <span className="truncate">Email: {ownerAccount.email}</span>
-                    </div>
-                  </div>
-                </div>
+              <div className="space-y-2.5">
+                {ownerAccounts.map((ownerAccount) => {
+                  const isCurrentOwner =
+                    activeUser?.id === ownerAccount.id ||
+                    (activeUser?.username && activeUser.username === ownerAccount.username);
 
-                <div className="flex items-center gap-1.5 self-end sm:self-auto shrink-0">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleOpenEdit(ownerAccount)}
-                    icon={<Edit2 className="w-3 h-3 text-slate-600 dark:text-slate-400" />}
-                    className="rounded-xl text-[11px] h-8 px-2.5 font-medium bg-white dark:bg-slate-900"
-                    title="Ubah sandi atau username Owner"
-                  >
-                    Ubah Sandi / Profil
-                  </Button>
-                </div>
+                  return (
+                    <div
+                      key={ownerAccount.id || ownerAccount.username}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs pt-2 first:pt-0 border-t first:border-t-0 border-blue-100/80 dark:border-blue-900/40"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                          <ShieldCheck className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-slate-900 dark:text-white truncate">
+                              {ownerAccount.name}
+                            </span>
+                            <Badge variant="info" className="text-[10px] px-1.5 py-0.5">
+                              Owner
+                            </Badge>
+                            {isCurrentOwner && (
+                              <Badge variant="success" className="text-[10px] px-1.5 py-0.5">
+                                Akun Aktif
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5 truncate">
+                            <span>
+                              Username: <strong className="text-slate-700 dark:text-slate-300">{ownerAccount.username}</strong>
+                            </span>
+                            <span>•</span>
+                            <span className="truncate">Email: {ownerAccount.email}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 self-end sm:self-auto shrink-0">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleOpenEdit(ownerAccount)}
+                          icon={<Edit2 className="w-3 h-3 text-slate-600 dark:text-slate-400" />}
+                          className="rounded-xl text-[11px] h-8 px-2.5 font-medium bg-white dark:bg-slate-900"
+                          title="Ubah sandi atau username Owner"
+                        >
+                          Ubah Sandi / Profil
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           );
@@ -462,7 +562,7 @@ export function StaffManagementModal() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => toggleStaffStatus(staff.id)}
+                            onClick={() => handleToggleStaffStatus(staff)}
                             icon={
                               isActive ? (
                                 <UserX className="w-3 h-3 text-amber-600" />
@@ -496,7 +596,7 @@ export function StaffManagementModal() {
 
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
           <span>*Perubahan username dan sandi kasir langsung aktif dan tersimpan persisten.</span>
-          <Button size="sm" variant="outline" onClick={closeStaffManagement} className="rounded-xl text-xs">
+          <Button size="sm" variant="outline" onClick={handleCloseModal} className="rounded-xl text-xs">
             Tutup
           </Button>
         </div>
@@ -521,14 +621,20 @@ export function StaffManagementModal() {
             </div>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <Button variant="secondary" onClick={() => setStaffToDelete(null)} className="rounded-xl text-xs">
+              <Button
+                variant="secondary"
+                disabled={isSubmitting}
+                onClick={() => setStaffToDelete(null)}
+                className="rounded-xl text-xs"
+              >
                 Batal
               </Button>
               <Button
+                disabled={isSubmitting}
                 onClick={handleConfirmDeleteStaff}
                 className="bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl text-xs"
               >
-                Ya, Hapus Akun Kasir
+                {isSubmitting ? 'Menghapus...' : 'Ya, Hapus Akun Kasir'}
               </Button>
             </div>
           </div>

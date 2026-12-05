@@ -123,7 +123,8 @@ export async function createTransactionApi(transactionData) {
 }
 
 /**
- * Mengambil daftar riwayat transaksi dari backend atau cache lokal.
+ * Mengambil daftar riwayat transaksi langsung dari backend PostgreSQL (/api/v1/transactions),
+ * dengan fallback ke cache lokal HANYA saat jaringan/server backend benar-benar offline.
  * @returns {Promise<Array<object>>}
  */
 export async function getTransactionsApi() {
@@ -139,6 +140,10 @@ export async function getTransactionsApi() {
       return normalized;
     }
   } catch (err) {
+    // Jika gagal karena belum login / sesi ditolak (401/403), jangan pakai cache lama lintas sesi
+    if (err.status === 401 || err.status === 403) {
+      return [];
+    }
     console.info('Mengambil riwayat transaksi dari penyimpanan lokal:', err.message);
   }
 

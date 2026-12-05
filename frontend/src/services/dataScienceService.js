@@ -8,6 +8,7 @@
  */
 
 import { getDailyReportsApi } from './reportService';
+import { getCustomYears } from '../utils/customYears';
 
 // Nama hari baku dalam Bahasa Indonesia
 const INDO_DAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
@@ -130,10 +131,22 @@ function formatYearlyTrend(dailyRecords) {
   const startYear = 2024;
   const endYear = Math.max(currentYear + 2, 2028);
 
-  const years = [];
+  const yearSet = new Set();
   for (let yr = startYear; yr <= endYear; yr++) {
-    years.push(yr);
+    yearSet.add(yr);
   }
+
+  // Gabungkan tahun dari rekaman transaksi database & tahun kustom yang ditambahkan Owner
+  if (Array.isArray(dailyRecords)) {
+    for (const record of dailyRecords) {
+      if (!record.date) continue;
+      const yNum = parseInt(record.date.split('-')[0], 10);
+      if (!isNaN(yNum)) yearSet.add(yNum);
+    }
+  }
+  getCustomYears().forEach((yr) => yearSet.add(yr));
+
+  const years = Array.from(yearSet).sort((a, b) => a - b);
 
   const yearlyData = years.map((yr) => ({
     day: String(yr),

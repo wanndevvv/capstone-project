@@ -55,7 +55,19 @@ apiClient.interceptors.response.use(
     // Logging terstruktur untuk mempermudah audit dan debugging
     console.warn(`[API Error] ${error.config?.method?.toUpperCase()} ${error.config?.url}:`, errorMessage);
 
-    return Promise.reject(new Error(errorMessage));
+    const status = error.response?.status;
+    const reqUrl = String(error.config?.url || '');
+    const isAuthAttempt = reqUrl.includes('/auth/login') || reqUrl.includes('/auth/change-password');
+
+    // Jika token JWT kadaluwarsa/tidak sah saat mengakses endpoint terproteksi, picu logout otomatis
+    if (status === 401 && !isAuthAttempt && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('auth:expired', { detail: errorMessage }));
+    }
+
+    const enhancedError = new Error(errorMessage);
+    enhancedError.status = status;
+    enhancedError.response = error.response;
+    return Promise.reject(enhancedError);
   }
 );
 

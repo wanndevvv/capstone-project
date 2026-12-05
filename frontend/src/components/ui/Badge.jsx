@@ -31,7 +31,7 @@ export function Badge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border transition-colors ${variantStyles[variant] || variantStyles.neutral} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 transition-colors ${variantStyles[variant] || variantStyles.neutral} ${className}`}
     >
       {showDot && (
         <span

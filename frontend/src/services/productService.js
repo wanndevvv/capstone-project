@@ -109,13 +109,21 @@ export async function getProductsApi() {
  * @returns {Promise<Array<object>>}
  */
 export async function getCategoriesApi() {
+  const ensureAllCategory = (list) => {
+    const clean = Array.isArray(list) ? list : [];
+    const hasAll = clean.some((c) => c.id === 'all');
+    return hasAll ? clean : [{ id: 'all', name: 'Semua Kategori' }, ...clean];
+  };
+
   try {
     const response = await apiClient.get('/categories');
     if (response.data && response.data.success && Array.isArray(response.data.data)) {
-      const cats = response.data.data.map((c) => ({
-        id: c.id,
-        name: c.name,
-      }));
+      const cats = ensureAllCategory(
+        response.data.data.map((c) => ({
+          id: c.id,
+          name: c.name,
+        }))
+      );
       try {
         localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(cats));
       } catch {
@@ -131,13 +139,13 @@ export async function getCategoriesApi() {
     const saved = localStorage.getItem(CATEGORIES_STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) return ensureAllCategory(parsed);
     }
   } catch {
     // Abaikan
   }
 
-  return CATEGORIES;
+  return ensureAllCategory(CATEGORIES);
 }
 
 /**
@@ -305,21 +313,20 @@ export async function deleteProductApi(id) {
  * @returns {Promise<object>} Data hasil restok dari backend.
  */
 export async function restockProductApi({ productId, quantity, purchasePrice, note }) {
-  try {
-    const payload = {
-      productId,
-      quantity: Number(quantity),
-      purchasePrice: purchasePrice ? Number(purchasePrice) : undefined,
-      note: note && note.trim() ? note.trim() : undefined,
-    };
-    const response = await apiClient.post('/stock/restock', payload);
-    if (response.data && response.data.success) {
-      return response.data.data;
-    }
-  } catch (err) {
-    console.info('Gagal memanggil endpoint /stock/restock backend:', err.message);
+  const payload = {
+    productId,
+    quantity: Math.round(Number(quantity)),
+    purchasePrice:
+      purchasePrice !== undefined && purchasePrice !== null && !isNaN(Number(purchasePrice))
+        ? Math.max(0, Math.round(Number(purchasePrice)))
+        : undefined,
+    note: note && note.trim() ? note.trim() : undefined,
+  };
+  const response = await apiClient.post('/stock/restock', payload);
+  if (response.data && response.data.success) {
+    return response.data.data;
   }
-  return null;
+  throw new Error(response.data?.error?.message || 'Gagal mencatat restok ke database');
 }
 
 /**
@@ -333,20 +340,19 @@ export async function restockProductApi({ productId, quantity, purchasePrice, no
  * @returns {Promise<object>} Data hasil koreksi stok dari backend.
  */
 export async function adjustStockApi({ productId, actualStock, reason }) {
-  try {
-    const payload = {
-      productId,
-      actualStock: Number(actualStock),
-      reason: reason && reason.trim() ? reason.trim() : 'Penyesuaian stok opname fisik',
-    };
-    const response = await apiClient.post('/stock/adjust', payload);
-    if (response.data && response.data.success) {
-      return response.data.data;
-    }
-  } catch (err) {
-    console.info('Gagal memanggil endpoint /stock/adjust backend:', err.message);
+  const cleanReason = reason && reason.trim().length >= 3
+    ? reason.trim()
+    : 'Penyesuaian stok opname fisik';
+  const payload = {
+    productId,
+    actualStock: Math.max(0, Math.round(Number(actualStock))),
+    reason: cleanReason,
+  };
+  const response = await apiClient.post('/stock/adjust', payload);
+  if (response.data && response.data.success) {
+    return response.data.data;
   }
-  return null;
+  throw new Error(response.data?.error?.message || 'Gagal mencatat penyesuaian stok ke database');
 }
 
 /**

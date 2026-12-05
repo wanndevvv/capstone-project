@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useTransactions } from '../context/useTransactions';
 import { useAuth } from '../context/useAuth';
 import { formatRupiah, formatTanggal } from '../utils/formatters';
@@ -11,6 +11,7 @@ import { Modal } from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
 import { ReceiptModal } from '../components/layout/ReceiptModal';
 import { ActiveRoleBadge } from '../components/ui/ActiveRoleBadge';
+import { getCustomYears, addCustomYear, removeCustomYear } from '../utils/customYears';
 import {
   Receipt,
   Calendar,
@@ -23,6 +24,8 @@ import {
   RotateCcw,
   User,
   FileSpreadsheet,
+  Plus,
+  X,
 } from 'lucide-react';
 
 const MONTH_NAMES = [
@@ -47,12 +50,12 @@ const MONTH_NAMES = [
  * @param {Array} transactions - Daftar transaksi.
  * @returns {Array<number>}
  */
-function getAvailableYears(transactions) {
+function getAvailableYears(transactions, customYears = []) {
   const currentYear = new Date().getFullYear();
   const startYear = 2024; // Tahun awal rintisan toko Frozen Food Azizah
   const endYear = Math.max(currentYear + 5, 2030); // Opsi tahun jangka panjang
 
-  const years = new Set();
+  const years = new Set(customYears);
   for (let y = startYear; y <= endYear; y++) {
     years.add(y);
   }
@@ -77,8 +80,13 @@ function getAvailableYears(transactions) {
  * - Export: Unduh laporan rekapitulasi Excel tabel berwarna (.xls) per periode bulan & tahun
  */
 export function HistoryPage() {
-  const { transactions, voidTransaction } = useTransactions();
+  const { transactions, voidTransaction, refreshTransactions } = useTransactions();
   const { activeUser: _activeUser } = useAuth();
+
+  // Pastikan data riwayat selalu disinkronkan dengan database saat halaman dibuka
+  useEffect(() => {
+    refreshTransactions?.();
+  }, [refreshTransactions]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [methodFilter, setMethodFilter] = useState('ALL');
@@ -98,8 +106,43 @@ export function HistoryPage() {
   // State untuk Modal Sukses Feedback Pembatalan Transaksi
   const [voidSuccessData, setVoidSuccessData] = useState(null);
 
-  // Daftar tahun yang tersedia dari data riwayat transaksi
-  const availableYears = useMemo(() => getAvailableYears(transactions), [transactions]);
+  // State Tahun Kustom CRM (Owner dapat menambah tahun manual tanpa ubah kode)
+  const [customYears, setCustomYears] = useState(getCustomYears);
+  const [isAddingYear, setIsAddingYear] = useState(false);
+  const [newYearInput, setNewYearInput] = useState('');
+
+  useEffect(() => {
+    const syncYears = () => setCustomYears(getCustomYears());
+    window.addEventListener('custom_years_updated', syncYears);
+    return () => window.removeEventListener('custom_years_updated', syncYears);
+  }, []);
+
+  const handleAddCustomYear = (e) => {
+    e.preventDefault();
+    try {
+      const updated = addCustomYear(newYearInput);
+      setCustomYears(updated);
+      setYearFilter(String(parseInt(newYearInput, 10)));
+      setNewYearInput('');
+      setIsAddingYear(false);
+    } catch {
+      // Abaikan input tidak valid
+    }
+  };
+
+  const handleRemoveCustomYear = (yr) => {
+    const updated = removeCustomYear(yr);
+    setCustomYears(updated);
+    if (String(yearFilter) === String(yr)) {
+      setYearFilter('ALL');
+    }
+  };
+
+  // Daftar tahun yang tersedia dari data riwayat transaksi & tahun kustom
+  const availableYears = useMemo(
+    () => getAvailableYears(transactions, customYears),
+    [transactions, customYears]
+  );
 
   // Filter transaksi berdasarkan pencarian, metode bayar, bulan, dan tahun
   const filteredTransactions = transactions.filter((trx) => {
@@ -341,7 +384,7 @@ export function HistoryPage() {
               </select>
             </div>
 
-            {/* Filter Tahun */}
+            {/* Filter Tahun + Penambahan Tahun Manual (CRM) */}
             <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs shadow-2xs">
               <select
                 value={yearFilter}
@@ -356,6 +399,60 @@ export function HistoryPage() {
                   </option>
                 ))}
               </select>
+
+              {isAddingYear ? (
+                <form onSubmit={handleAddCustomYear} className="flex items-center gap-1 pl-1 border-l border-slate-200 dark:border-slate-700">
+                  <input
+                    type="number"
+                    min="2000"
+                    max="2100"
+                    placeholder="2035"
+                    value={newYearInput}
+                    onChange={(e) => setNewYearInput(e.target.value)}
+                    className="w-16 px-1.5 py-0.5 text-xs rounded border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none"
+                    autoFocus
+                  />
+                  <button
+                    type="submit"
+                    className="px-2 py-0.5 rounded bg-blue-600 text-white text-[11px] font-semibold hover:bg-blue-700"
+                  >
+                    Tambah
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddingYear(false);
+                      setNewYearInput('');
+                    }}
+                    className="px-1.5 py-0.5 text-[11px] text-slate-500 hover:text-slate-700"
+                  >
+                    Batal
+                  </button>
+                </form>
+              ) : (
+                <div className="flex items-center gap-1 pl-1.5 border-l border-slate-200 dark:border-slate-700">
+                  {yearFilter !== 'ALL' && customYears.includes(Number(yearFilter)) && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCustomYear(yearFilter)}
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      title={`Hapus tahun kustom ${yearFilter}`}
+                    >
+                      <X className="w-3 h-3" />
+                      <span>Hapus</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingYear(true)}
+                    className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-blue-600 hover:text-blue-700"
+                    title="Tambah tahun kustom secara manual"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Tahun</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Filter Metode Pembayaran */}

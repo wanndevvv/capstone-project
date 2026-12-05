@@ -34,6 +34,7 @@ export function AppShell({ children }) {
     closeSettings,
     isGuideOpen,
     closeGuide,
+    isStaffModalOpen,
   } = useAuth();
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -41,6 +42,8 @@ export function AppShell({ children }) {
   const isCatalog = location.pathname === '/' || location.pathname === '/katalog';
   const isLoginPage = location.pathname === '/masuk';
   const isDashboardRoute = isAuthenticated && !isCatalog && !isLoginPage;
+  const isAnyModalOpen = isSettingsModalOpen || isGuideOpen || isStaffModalOpen;
+  const showAiAssistant = isOwner && !isAnyModalOpen && location.pathname !== '/riwayat';
 
   // Otomatis tutup sidebar mobile saat berpindah rute
   useEffect(() => {
@@ -105,8 +108,8 @@ export function AppShell({ children }) {
           />
         )}
 
-        {/* Widget Asisten AI Cerdas: Khusus Role Owner saja */}
-        {isOwner && <AiChatModal />}
+        {/* Widget Asisten AI Cerdas: Khusus Owner di halaman Stok, Laporan, & Kasir (sembunyikan saat modal terbuka atau di Riwayat) */}
+        {showAiAssistant && <AiChatModal />}
       </div>
     );
   }

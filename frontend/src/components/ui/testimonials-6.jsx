@@ -11,16 +11,16 @@ const TESTIMONIALS = [
   {
     quote:
       'Anak-anak suka sekali nugget Kanzler dan dimsum ayamnya. Praktis banget buat sarapan dan bekal sekolah tiap pagi!',
-    image: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&auto=format&fit=crop&q=80',
+    image: '',
     name: 'Ibu Siti Rahmah',
     role: 'Ibu Rumah Tangga',
     company: 'Lupak Dalam RT.05',
-    rating: 5,
+    rating: 4,
   },
   {
     quote:
       'Pasokan sosis dan bakso untuk usaha katering saya selalu segar. Kualitas rantai beku -18°C benar-benar terjaga terpercaya.',
-    image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80',
+    image: '',
     name: 'Pak Hendra Wijaya',
     role: 'Pengusaha Katering',
     company: 'Kapuas Kuala',
@@ -56,16 +56,26 @@ const TESTIMONIALS = [
   {
     quote:
       'Toko andalan warga sekitar. Harganya jujur, barangnya selalu baru dan bersih, gak pernah kecewa belanja di Toko Azizah.',
-    image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
+    image: '',
     name: 'Hj. Masniah',
     role: 'Tokoh Masyarakat',
     company: 'Jl. Keramat RT.05',
-    rating: 5,
+    rating: 4,
   },
 ];
 
 const firstColumn = TESTIMONIALS.slice(0, 3);
 const secondColumn = TESTIMONIALS.slice(3, 6);
+
+const totalRating = TESTIMONIALS.reduce((sum, item) => sum + (item.rating ?? 5), 0);
+
+/**
+ * Statistik rating rata-rata dan jumlah ulasan yang dihitung langsung dari data testimoni real.
+ */
+export const TESTIMONIAL_STATS = {
+  averageRating: TESTIMONIALS.length > 0 ? (totalRating / TESTIMONIALS.length).toFixed(1) : '0.0',
+  totalReviews: TESTIMONIALS.length,
+};
 
 /**
  * Kartu testimoni individual dengan avatar, kutipan, dan identitas pemberi ulasan.
@@ -112,24 +122,28 @@ export function TestimonialsCard({ testimonial, className, ...props }) {
  * Dirancang untuk muat di kolom samping Tentang Kami atau berdiri sendiri.
  */
 export function TestimonialsSection({ className }) {
+  // Gandakan item per kolom agar tinggi tiap blok slider selalu melebihi tinggi kolom desktop tanpa celah kosong.
+  const firstColumnLoop = [...firstColumn, ...firstColumn];
+  const secondColumnLoop = [...secondColumn, ...secondColumn];
+
   return (
     <div
       className={cn(
-        'relative flex h-[480px] sm:h-[540px] gap-3 sm:gap-4 overflow-hidden',
+        'relative flex h-[480px] sm:h-[540px] lg:h-full gap-3 sm:gap-4 overflow-hidden',
         className
       )}
       style={{
         maskImage:
-          'linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)',
+          'linear-gradient(to bottom, transparent, black 8%, black 92%, transparent)',
         WebkitMaskImage:
-          'linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)',
+          'linear-gradient(to bottom, transparent, black 8%, black 92%, transparent)',
       }}
     >
       <div className="flex-1 h-full">
-        <InfiniteSlider direction="vertical" speed={28} speedOnHover={14}>
-          {firstColumn.map((testimonial) => (
+        <InfiniteSlider direction="vertical" speed={52} speedOnHover={26}>
+          {firstColumnLoop.map((testimonial, index) => (
             <TestimonialsCard
-              key={testimonial.name}
+              key={`${testimonial.name}-${index}`}
               testimonial={testimonial}
             />
           ))}
@@ -137,10 +151,10 @@ export function TestimonialsSection({ className }) {
       </div>
 
       <div className="flex-1 h-full hidden sm:block">
-        <InfiniteSlider direction="vertical" speed={36} speedOnHover={18} reverse>
-          {secondColumn.map((testimonial) => (
+        <InfiniteSlider direction="vertical" speed={64} speedOnHover={32} reverse>
+          {secondColumnLoop.map((testimonial, index) => (
             <TestimonialsCard
-              key={testimonial.name}
+              key={`${testimonial.name}-${index}`}
               testimonial={testimonial}
             />
           ))}

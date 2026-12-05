@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { CATEGORIES } from '../data/mockData';
 import { getProductsApi, getCategoriesApi } from '../services/productService';
 import { formatRupiah, getStockStatus } from '../utils/formatters';
@@ -23,10 +23,16 @@ import {
   Receipt,
   AlertCircle,
   Printer,
+  ArrowUp,
+  ArrowDown,
+  PauseCircle,
+  PlayCircle,
+  X,
 } from 'lucide-react';
 
 const PRODUCTS_STORAGE_KEY = 'frozen_food_azizah_products';
 const CART_STORAGE_KEY = 'frozen_food_azizah_pos_cart';
+const HELD_CARTS_STORAGE_KEY = 'frozen_food_azizah_held_carts';
 
 function generateTransactionId() {
   return `TRX-${Date.now().toString().slice(-8)}`;
@@ -34,6 +40,19 @@ function generateTransactionId() {
 
 function getCurrentTimestamp() {
   return new Date().toISOString();
+}
+
+function createHoldEntry(items, labelIndex) {
+  const totalItemsCount = items.reduce((sum, item) => sum + item.qty, 0);
+  const totalAmt = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  return {
+    id: `hold-${Date.now()}`,
+    label: `Antrean #${labelIndex}`,
+    createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+    items,
+    totalItems: totalItemsCount,
+    totalAmount: totalAmt,
+  };
 }
 
 /**
@@ -87,6 +106,17 @@ export function CashierPage() {
     return [];
   });
 
+  const searchSectionRef = useRef(null);
+  const cartSectionRef = useRef(null);
+
+  const scrollToCart = () => {
+    cartSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const scrollToSearch = () => {
+    searchSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   const [categoriesList, setCategoriesList] = useState(CATEGORIES);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -137,6 +167,54 @@ export function CashierPage() {
   }, []);
   // Keranjang POS selalu diawali KOSONG (murni kosong sampai kasir/owner mengklik produk)
   const [cart, setCart] = useState([]);
+
+  // Antrean pesanan sementara (Hold Cart) — murni sisi frontend & tersimpan di localStorage
+  const [heldCarts, setHeldCarts] = useState(() => {
+    try {
+      const saved = localStorage.getItem(HELD_CARTS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Abaikan
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(HELD_CARTS_STORAGE_KEY, JSON.stringify(heldCarts));
+    } catch {
+      // Abaikan
+    }
+  }, [heldCarts]);
+
+  const holdCurrentCart = () => {
+    if (cart.length === 0) return;
+    const newHeld = createHoldEntry(cart, heldCarts.length + 1);
+    setHeldCarts((prev) => [newHeld, ...prev]);
+    setCart([]);
+    setCashGiven('');
+  };
+
+  const resumeHeldCart = (heldId) => {
+    const target = heldCarts.find((h) => h.id === heldId);
+    if (!target) return;
+
+    // Jika keranjang aktif masih berisi barang, tahan otomatis agar tidak hilang
+    let updatedHeld = heldCarts.filter((h) => h.id !== heldId);
+    if (cart.length > 0) {
+      updatedHeld = [createHoldEntry(cart, updatedHeld.length + 1), ...updatedHeld];
+    }
+    setHeldCarts(updatedHeld);
+    setCart(target.items);
+    setCashGiven('');
+  };
+
+  const discardHeldCart = (heldId) => {
+    setHeldCarts((prev) => prev.filter((h) => h.id !== heldId));
+  };
 
   // Bersihkan sisa penyimpanan keranjang lama saat halaman kasir dimuat
   useEffect(() => {
@@ -330,11 +408,11 @@ export function CashierPage() {
       {/* Header Kasir Desktop */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
               Terminal Kasir & Penjualan POS
             </h1>
-            <Badge variant="info">Operasional Toko</Badge>
+            <Badge variant="neutral">Operasional Toko</Badge>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Pencatatan pesanan kasir, kalkulasi belanja instan, pembayaran tunai/QRIS, dan cetak struk nota
@@ -350,7 +428,7 @@ export function CashierPage() {
         {/* Kolom Kiri: Katalog Produk (8 Kolom di Layar Lebar) */}
         <div className="md:col-span-7 lg:col-span-8 space-y-5">
           {/* Bar Kontrol Pencarian & Filter */}
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div ref={searchSectionRef} className="flex flex-col sm:flex-row gap-3 scroll-mt-6">
             <div className="flex-1">
               <Input
                 placeholder="Cari nama makanan beku, nugget, sosis, bakso, atau SKU..."
@@ -452,11 +530,11 @@ export function CashierPage() {
           </div>
         </div>
 
-        {/* Kolom Kanan: Panel Kasir & Keranjang (Sticky Tetap Terlihat Saat Halaman Discroll di Layar Laptop/Desktop) */}
-        <div className="md:col-span-5 lg:col-span-4">
-          <div className="md:sticky md:top-4 lg:top-6 space-y-4">
-            <Card className="p-4 sm:p-5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm space-y-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+        {/* Kolom Kanan: Panel Kasir & Keranjang (Sticky di Bawah Header saat Discroll di Layar Laptop/Desktop) */}
+        <div ref={cartSectionRef} className="md:col-span-5 lg:col-span-4 scroll-mt-24">
+          <div className="md:sticky md:top-24 lg:top-28 space-y-4">
+            <Card className="p-4 sm:p-5 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm space-y-4 md:max-h-[calc(100vh-8rem)] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700 gap-2">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
                   <ShoppingBag className="w-5 h-5" />
@@ -467,16 +545,87 @@ export function CashierPage() {
                 </div>
               </div>
 
-              {cart.length > 0 && (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={clearCart}
-                  className="text-xs text-rose-600 hover:text-rose-700 font-medium"
+                  onClick={scrollToSearch}
+                  className="md:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                  title="Kembali ke kolom cari produk"
                 >
-                  Kosongkan
+                  <ArrowUp className="w-3 h-3" />
+                  <span>Cari Produk</span>
                 </button>
-              )}
+
+                {cart.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={holdCurrentCart}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 text-[11px] font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
+                      title="Tahan pesanan sementara untuk melayani pembeli berikutnya"
+                    >
+                      <PauseCircle className="w-3.5 h-3.5" />
+                      <span>Tahan</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearCart}
+                      className="text-xs text-rose-600 hover:text-rose-700 font-medium"
+                    >
+                      Kosongkan
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
+
+            {/* Antrean Pesanan Sementara (Hold Cart) */}
+            {heldCarts.length > 0 && (
+              <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                  <span>Antrean Ditahan ({heldCarts.length})</span>
+                  <span className="text-[10px] font-medium text-amber-700 dark:text-amber-400">
+                    Klik Lanjutkan untuk bayar
+                  </span>
+                </div>
+                <div className="space-y-1.5 max-h-32 overflow-y-auto pr-0.5">
+                  {heldCarts.map((held) => (
+                    <div
+                      key={held.id}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-200/60 dark:border-slate-700 text-[11px]"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-800 dark:text-slate-100 truncate">
+                          {held.label} · {held.createdAt}
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          {held.totalItems} item · {formatRupiah(held.totalAmount)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => resumeHeldCart(held.id)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[10px]"
+                          title="Lanjutkan pesanan ini"
+                        >
+                          <PlayCircle className="w-3 h-3" />
+                          <span>Lanjutkan</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => discardHeldCart(held.id)}
+                          className="p-1 rounded-md text-slate-400 hover:text-rose-600"
+                          title="Hapus antrean ditahan"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Daftar Produk di Keranjang */}
             <div className="divide-y divide-slate-100 dark:divide-slate-700 max-h-56 overflow-y-auto pr-1">
@@ -728,6 +877,35 @@ export function CashierPage() {
           </Card>
         </div>
       )}
+
+      {/* Tombol Pintasan Cepat Khusus Layar Mobile / Tablet (Berada di atas tombol AI agar tidak bertumpuk) */}
+      <div className="md:hidden fixed bottom-36 right-4 z-40 flex flex-col items-end gap-2">
+        <button
+          type="button"
+          onClick={scrollToSearch}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/95 dark:bg-slate-800/95 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-xs font-semibold shadow-md backdrop-blur-xs transition-transform active:scale-95"
+          title="Kembali ke atas ke kolom pencarian produk"
+        >
+          <ArrowUp className="w-3.5 h-3.5" />
+          <span>Cari Produk</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={scrollToCart}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white text-xs font-bold shadow-lg transition-transform active:scale-95"
+          title="Lompat langsung ke panel keranjang & pembayaran"
+        >
+          <ShoppingBag className="w-4 h-4" />
+          <span>Keranjang ({totalItems})</span>
+          {totalAmount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-[11px]">
+              {formatRupiah(totalAmount)}
+            </span>
+          )}
+          <ArrowDown className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
       {/* Modal Cetak Struk Fisik & WhatsApp */}
       <ReceiptModal

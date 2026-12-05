@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { MOCK_REVENUE_SUMMARY } from '../data/mockData';
 import { formatRupiah } from '../utils/formatters';
 import { exportToExcelTable } from '../utils/excelExport';
 import { Card } from '../components/ui/Card';
@@ -14,20 +13,21 @@ import {
   Calendar,
   Users,
   Award,
-  RefreshCw,
   CheckCircle2,
   FileSpreadsheet,
   Filter,
   RotateCcw,
   CreditCard,
   ExternalLink,
-  Download,
+  Plus,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useTransactions } from '../context/useTransactions';
 import { fetchSalesTrendData } from '../services/dataScienceService';
 import { fetchAiTopProducts } from '../services/aiRecommendationService';
-import { getReportsSummaryApi, exportReportsApi } from '../services/reportService';
+import { getReportsSummaryApi } from '../services/reportService';
+import { getCustomYears, addCustomYear, removeCustomYear } from '../utils/customYears';
 
 function isDateInRange(dateStr, periodFilter) {
   if (periodFilter === 'all') return true;
@@ -73,7 +73,12 @@ function isDateInRange(dateStr, periodFilter) {
  */
 export function ReportsPage() {
   const { staffList, openStaffManagement } = useAuth();
-  const { transactions } = useTransactions();
+  const { transactions, refreshTransactions } = useTransactions();
+
+  // Sinkronkan transaksi terbaru langsung dari database saat halaman Laporan dibuka
+  useEffect(() => {
+    refreshTransactions?.();
+  }, [refreshTransactions]);
 
   // =========================================================
   // STATE FILTER REKAPITULASI PENDAPATAN
@@ -86,6 +91,10 @@ export function ReportsPage() {
   // STATE TREN PENJUALAN TOKO (LANGSUNG DARI DATABASE KASIR)
   // =========================================================
   const [trendPeriod, setTrendPeriod] = useState('day'); // 'day' | 'month' | 'year'
+  const [yearVersion, setYearVersion] = useState(0);
+  const [customYears, setCustomYears] = useState(getCustomYears);
+  const [isAddingTrendYear, setIsAddingTrendYear] = useState(false);
+  const [newTrendYearInput, setNewTrendYearInput] = useState('');
   const [trendData, setTrendData] = useState({
     loading: false,
     source: '',
@@ -106,6 +115,35 @@ export function ReportsPage() {
       return !status.includes('BATAL') && !status.includes('VOID') && !status.includes('CANCEL');
     });
   }, [transactions]);
+
+  // Dengarkan pembaruan tahun kustom dari Riwayat Transaksi / CRM
+  useEffect(() => {
+    const syncYears = () => {
+      setCustomYears(getCustomYears());
+      setYearVersion((v) => v + 1);
+    };
+    window.addEventListener('custom_years_updated', syncYears);
+    return () => window.removeEventListener('custom_years_updated', syncYears);
+  }, []);
+
+  const handleAddTrendYear = (e) => {
+    e.preventDefault();
+    try {
+      const updated = addCustomYear(newTrendYearInput);
+      setCustomYears(updated);
+      setNewTrendYearInput('');
+      setIsAddingTrendYear(false);
+      setYearVersion((v) => v + 1);
+    } catch {
+      // Abaikan input tidak valid
+    }
+  };
+
+  const handleRemoveTrendYear = (yr) => {
+    const updated = removeCustomYear(yr);
+    setCustomYears(updated);
+    setYearVersion((v) => v + 1);
+  };
 
   // Ambil data tren penjualan dari database backend atau transaksi lokal
   useEffect(() => {
@@ -133,7 +171,7 @@ export function ReportsPage() {
     return () => {
       isMounted = false;
     };
-  }, [trendPeriod, activeTransactions]);
+  }, [trendPeriod, activeTransactions, yearVersion]);
 
   // =========================================================
   // STATE PRODUK TERLARIS (LANGSUNG DARI DATABASE KASIR)
@@ -198,7 +236,7 @@ export function ReportsPage() {
     return () => {
       isMounted = false;
     };
-  }, [periodFilter, cashierFilter, staffList]);
+  }, [periodFilter, cashierFilter, staffList, transactions]);
 
   // Ambil data produk terlaris dari database backend atau transaksi lokal
   useEffect(() => {
@@ -259,7 +297,7 @@ export function ReportsPage() {
   // Kalkulasi Angka Rekapitulasi dari Transaksi Terfilter
   const recapMetrics = useMemo(() => {
     // 1. Prioritaskan agregasi real-time dari backend Express jika tersedia
-    if (backendSummary && paymentFilter === 'ALL' && backendSummary.totalTransactions > 0) {
+    if (backendSummary && paymentFilter === 'ALL') {
       const totalRevenue = Number(backendSummary.totalRevenue) || 0;
       const totalOrders = Number(backendSummary.totalTransactions) || 0;
       const grossProfit = Math.round(totalRevenue * 0.263);
@@ -276,7 +314,7 @@ export function ReportsPage() {
         averageOrderValue,
         cashRevenue,
         qrisRevenue,
-        hasData: true,
+        hasData: totalOrders > 0,
       };
     }
 
@@ -309,25 +347,6 @@ export function ReportsPage() {
       };
     }
 
-    // 3. Fallback hanya jika toko baru pertama kali diakses dan belum memiliki riwayat sama sekali
-    if (
-      transactions.length === 0 &&
-      !backendSummary &&
-      periodFilter === 'all' &&
-      paymentFilter === 'ALL' &&
-      cashierFilter === 'ALL'
-    ) {
-      return {
-        totalRevenue: MOCK_REVENUE_SUMMARY.monthlyRevenue,
-        totalOrders: MOCK_REVENUE_SUMMARY.monthlyOrders,
-        grossProfit: MOCK_REVENUE_SUMMARY.monthlyGrossProfit,
-        averageOrderValue: 52400,
-        cashRevenue: Math.round(MOCK_REVENUE_SUMMARY.monthlyRevenue * 0.65),
-        qrisRevenue: Math.round(MOCK_REVENUE_SUMMARY.monthlyRevenue * 0.35),
-        hasData: true,
-      };
-    }
-
     // Filter tidak menemukan kecocokan atau seluruh transaksi telah dibatalkan (VOID)
     return {
       totalRevenue: 0,
@@ -338,7 +357,7 @@ export function ReportsPage() {
       qrisRevenue: 0,
       hasData: false,
     };
-  }, [filteredRecapTransactions, periodFilter, paymentFilter, cashierFilter, backendSummary, transactions.length]);
+  }, [filteredRecapTransactions, paymentFilter, backendSummary]);
 
   // Handler Reset Filter Rekap
   const handleResetFilters = () => {
@@ -348,42 +367,6 @@ export function ReportsPage() {
   };
 
   const isFilterActive = periodFilter !== 'all' || paymentFilter !== 'ALL' || cashierFilter !== 'ALL';
-
-  // Handler Sinkronkan Analisis
-  const handleRefreshAnalytics = () => {
-    setTrendData((prev) => ({ ...prev, loading: true }));
-    setTopProductsData((prev) => ({ ...prev, loading: true }));
-
-    fetchSalesTrendData(trendPeriod, activeTransactions).then((res) => {
-      setTrendData({
-        loading: false,
-        source: res.source,
-        modelName: res.modelName,
-        data: res.data || [],
-        peakPoint: res.peakPoint || { day: '-', amount: 0, volume: 0 },
-        averageAmount: res.averageAmount || 0,
-        totalRevenue: res.totalRevenue || 0,
-        totalVolume: res.totalVolume || 0,
-        periodLabel: res.periodLabel || 'Harian (7 Hari Terakhir)',
-      });
-    });
-
-    fetchAiTopProducts(activeTransactions).then((res) => {
-      setTopProductsData({
-        loading: false,
-        source: res.source,
-        engineName: res.engineName,
-        products: res.products || [],
-        modelSummary: res.modelSummary,
-      });
-    });
-
-    getReportsSummaryApi().then((res) => {
-      if (res && res.totalTransactions !== undefined) {
-        setBackendSummary(res);
-      }
-    }).catch(() => { });
-  };
 
   // Ekspor Tunggal Excel Berwarna (.xls) Sesuai Filter Aktif
   const handleExportReportExcel = () => {
@@ -471,7 +454,7 @@ export function ReportsPage() {
           </p>
         </div>
 
-        {/* Tombol Aksi Header: Status Akun Aktif, Kelola Kasir, Sinkronkan, Ekspor Excel, dan Streamlit */}
+        {/* Tombol Aksi Header: Status Akun Aktif, Dasbor Streamlit, Kelola Kasir, dan Ekspor Excel */}
         <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
           <ActiveRoleBadge />
 
@@ -499,17 +482,6 @@ export function ReportsPage() {
             Kelola Kasir ({staffList.length})
           </Button>
 
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleRefreshAnalytics}
-            icon={<RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${trendData.loading || topProductsData.loading ? 'animate-spin' : ''}`} />}
-            className="border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold rounded-xl text-xs"
-            title="Hitung ulang kalkulasi omset & sinkronkan data penjualan terbaru dari database toko."
-          >
-            Sinkronkan Analisis
-          </Button>
-
           {/* SATU TOMBOL EKSPOR RESMI (EXCEL TABEL BERWARNA) */}
           <Button
             size="sm"
@@ -519,43 +491,6 @@ export function ReportsPage() {
             title="Unduh laporan lengkap dalam format Excel tabel berwarna, kop resmi, dan ringkasan metrik"
           >
             Ekspor Excel (.xls)
-          </Button>
-
-          {/* EKSPOR DATA RAW CSV DARI DATABASE BACKEND */}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={async () => {
-              const now = new Date();
-              let startDate = undefined;
-              let endDate = undefined;
-              if (periodFilter === 'today') {
-                startDate = now.toISOString().slice(0, 10);
-                endDate = startDate;
-              } else if (periodFilter === 'yesterday') {
-                const y = new Date(now);
-                y.setDate(y.getDate() - 1);
-                startDate = y.toISOString().slice(0, 10);
-                endDate = startDate;
-              } else if (periodFilter === 'week') {
-                const w = new Date(now);
-                w.setDate(w.getDate() - 7);
-                startDate = w.toISOString().slice(0, 10);
-                endDate = now.toISOString().slice(0, 10);
-              } else if (periodFilter === 'month') {
-                const m = new Date(now);
-                m.setDate(m.getDate() - 30);
-                startDate = m.toISOString().slice(0, 10);
-                endDate = now.toISOString().slice(0, 10);
-              }
-              const ok = await exportReportsApi({ startDate, endDate });
-              if (!ok) handleExportReportExcel();
-            }}
-            icon={<Download className="w-4 h-4 text-slate-600 dark:text-slate-300" />}
-            className="text-xs font-semibold rounded-xl border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
-            title="Unduh rekapitulasi transaksi langsung dalam format CSV dari database backend"
-          >
-            CSV Database
           </Button>
         </div>
       </div>
@@ -824,6 +759,72 @@ export function ReportsPage() {
                 </button>
               </div>
             </div>
+
+            {/* Pengaturan Penambahan & Hapus Tahun Manual (CRM) khusus mode Tahun */}
+            {trendPeriod === 'year' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
+                    Kelola tahun kustom:
+                  </span>
+                  {customYears.map((yr) => (
+                    <span
+                      key={yr}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      <span>{yr}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTrendYear(yr)}
+                        className="text-slate-400 hover:text-rose-600"
+                        title={`Hapus tahun ${yr}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                {isAddingTrendYear ? (
+                  <form onSubmit={handleAddTrendYear} className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min="2000"
+                      max="2100"
+                      placeholder="Contoh: 2032"
+                      value={newTrendYearInput}
+                      onChange={(e) => setNewTrendYearInput(e.target.value)}
+                      className="w-24 px-2 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none"
+                      autoFocus
+                    />
+                    <button
+                      type="submit"
+                      className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold"
+                    >
+                      Simpan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAddingTrendYear(false);
+                        setNewTrendYearInput('');
+                      }}
+                      className="px-2 py-1 text-[11px] text-slate-500 hover:text-slate-700"
+                    >
+                      Batal
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingTrendYear(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 text-[11px] font-semibold"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Tambah Tahun</span>
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Note status sumber database transaksi */}
             <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
