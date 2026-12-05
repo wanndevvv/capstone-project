@@ -706,17 +706,22 @@ CREATE TABLE audit_logs (
 -- HASIL DATA SCIENCE
 CREATE TABLE product_insights (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  product_id UUID NOT NULL REFERENCES products(id),
+  product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   period_start DATE NOT NULL,
   period_end DATE NOT NULL,
   units_sold INTEGER,
   revenue INTEGER,
   rank_by_units INTEGER,
+  rank_by_revenue INTEGER,
   abc_class CHAR(1),
   avg_daily_sales NUMERIC(10,2),
+  avg_daily_sales_14d NUMERIC(10,2),
   forecast_7d INTEGER,
   suggested_restock_qty INTEGER,
   days_until_stockout INTEGER,
+  data_points INTEGER,
+  data_source_type VARCHAR(30),   -- mis. 'LIVE', 'SYNTHETIC'
+  confidence_level VARCHAR(30),   -- mis. 'HIGH', 'MEDIUM', 'LOW'
   method VARCHAR(50),             -- mis. 'moving_average_7d'
   generated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (product_id, period_start, period_end, method)
@@ -738,31 +743,64 @@ CREATE TABLE ai_request_logs (
 
 ### 11.5 View untuk Data Science dan Gen AI
 
-Role analitik dan AI **tidak membaca tabel mentah**, tetapi lewat view agar aman dan stabil.
+Role analitik dan AI **tidak membaca tabel mentah**, tetapi lewat view resmi bertimezone **WITA (`Asia/Makassar`)** (tersimpan di `backend/prisma/views_ds_wita.sql`) agar aman dan stabil.
 
 ```sql
--- Penjualan harian per produk (hanya transaksi COMPLETED)
+-- 1. Penjualan harian per produk (hanya transaksi COMPLETED, agregasi tanggal WITA)
 CREATE VIEW v_daily_product_sales AS
 SELECT
   DATE(t.created_at AT TIME ZONE 'Asia/Makassar') AS sale_date,
   ti.product_id,
   ti.product_name,
-  SUM(ti.quantity) AS units_sold,
-  SUM(ti.subtotal) AS revenue
+  SUM(ti.quantity)::INTEGER AS units_sold,
+  SUM(ti.subtotal)::INTEGER AS revenue
 FROM transactions t
 JOIN transaction_items ti ON ti.transaction_id = t.id
 WHERE t.status = 'COMPLETED'
 GROUP BY 1, 2, 3;
 
--- Ringkasan harian
+-- 2. Ringkasan transaksi harian (hanya transaksi COMPLETED, agregasi tanggal WITA)
 CREATE VIEW v_daily_summary AS
 SELECT
   DATE(created_at AT TIME ZONE 'Asia/Makassar') AS sale_date,
-  COUNT(*) AS total_transactions,
-  SUM(total_amount) AS total_revenue
+  COUNT(*)::INTEGER AS total_transactions,
+  SUM(total_amount)::INTEGER AS total_revenue
 FROM transactions
 WHERE status = 'COMPLETED'
 GROUP BY 1;
+
+-- 3. Detail item transaksi untuk analisis jam ramai & market basket (WITA)
+CREATE VIEW v_transaction_item_analytics AS
+SELECT
+  t.id AS transaction_id,
+  t.invoice_no,
+  t.created_at,
+  (t.created_at AT TIME ZONE 'Asia/Makassar') AS created_at_wita,
+  DATE(t.created_at AT TIME ZONE 'Asia/Makassar') AS sale_date,
+  EXTRACT(HOUR FROM (t.created_at AT TIME ZONE 'Asia/Makassar'))::INTEGER AS sale_hour_wita,
+  ti.product_id,
+  ti.product_name,
+  ti.unit_price,
+  ti.quantity,
+  ti.subtotal
+FROM transactions t
+JOIN transaction_items ti ON ti.transaction_id = t.id
+WHERE t.status = 'COMPLETED';
+
+-- 4. Snapshot stok produk terkini (untuk perhitungan days_until_stockout & restok)
+CREATE VIEW v_product_stock_snapshot AS
+SELECT
+  p.id AS product_id,
+  p.name AS product_name,
+  c.name AS category_name,
+  p.price,
+  p.stock AS current_stock,
+  p.min_stock,
+  p.unit,
+  p.is_active,
+  p.updated_at
+FROM products p
+LEFT JOIN categories c ON c.id = p.category_id;
 ```
 
 > Akun database khusus (`analytics_ro`) dibuat **read-only** dan hanya boleh `SELECT` pada view di atas, plus `INSERT/UPDATE` ke `product_insights`.
@@ -810,10 +848,10 @@ Base URL: `/api/v1`. Format: JSON. Auth: `Authorization: Bearer <token>` kecuali
 | DELETE | `/products/:id` | Owner | Hapus produk dari database | **Aktif & Teruji** |
 | GET | `/categories` | Publik / Staf | Ambil daftar kategori produk beserta jumlah produk | **Aktif & Teruji** |
 | POST | `/categories` | Owner | Tambah kategori baru ke database | **Aktif & Teruji** |
-| POST | `/stock/restock` | Owner, Staff | Restok produk | Tahap Lanjutan |
-| POST | `/stock/adjust` | Owner | Koreksi stok dengan alasan | Tahap Lanjutan |
-| GET | `/stock/movements` | Login | Riwayat pergerakan stok | Tahap Lanjutan |
-| GET | `/stock/low` | Login | Produk stok menipis | Tahap Lanjutan |
+| POST | `/stock/restock` | Owner, Staff | Restok produk | **Aktif & Teruji** |
+| POST | `/stock/adjust` | Owner | Koreksi stok dengan alasan | **Aktif & Teruji** |
+| GET | `/stock/movements` | Login | Riwayat pergerakan stok | **Aktif & Teruji** |
+| GET | `/stock/low` | Login | Produk stok menipis | **Aktif & Teruji** |
 
 ### 12.3 Transaksi dan Laporan
 
@@ -881,13 +919,13 @@ Base URL: `/api/v1`. Format: JSON. Auth: `Authorization: Bearer <token>` kecuali
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
-| GET | `/analytics/insights` | Owner | Hasil analitik terbaru per produk |
-| GET | `/analytics/restock-suggestions` | Owner | Saran restok |
-| GET | `/analytics/trends` | Owner | Pola jam/hari ramai |
-| POST | `/ai/report-summary` | Owner | Ringkasan laporan bahasa natural |
-| POST | `/ai/ask` | Owner | Tanya-jawab data penjualan |
-| POST | `/ai/product-description` | Owner | Draf deskripsi produk |
-| POST | `/ai/caption` | Owner | Draf caption promosi |
+| GET | `/analytics/insights` | Owner / Service Key (`x-service-key`) | Hasil analitik terbaru per produk (`product_insights`) |
+| GET | `/analytics/restock-suggestions` | Owner / Service Key (`x-service-key`) | Saran restok produk berdasarkan stok & estimasi habis |
+| GET | `/analytics/trends` | Owner / Service Key (`x-service-key`) | Pola hari & jam ramai penjualan (WITA) |
+| POST | `/analytics/insights/sync` | Owner / Service Key (`x-service-key`) | Sinkronisasi / UPSERT hasil analisis DS ke `product_insights` |
+| POST | `/ai/chat` | Owner | Tanya-jawab konsultan bisnis AI (via FastAPI + fallback DB) |
+| POST | `/ai/summarize-report` | Owner | Ringkasan eksekutif laporan penjualan bahasa natural |
+| POST | `/ai/generate-caption` | Owner, Staff | Draf caption promosi media sosial produk |
 
 ### 12.7 Standar umum API
 - Format respons seragam: `{ success, data, error, meta }`.

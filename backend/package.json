@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node src/scripts/smokeTest.js",
     "dev": "nodemon -e js,json,yaml,yml src/App.js",
     "postinstall": "prisma skills sync || exit 0",
     "db:push": "prisma db push",

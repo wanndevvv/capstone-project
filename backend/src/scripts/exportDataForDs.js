@@ -7,7 +7,7 @@ const prisma = require('../config/db');
  * Script Export Data Aktual Database Development untuk Tim Data Science (DS).
  * Menghasilkan:
  * 1. products_actual.json & products_mapping_reference.csv (daftar produk + UUID resmi)
- * 2. transactions_actual.json (header + items transaksi COMPLETED)
+ * 2. transactions_actual.json (header + items seluruh transaksi: COMPLETED & VOID)
  * 3. stock_movements_actual.json (riwayat mutasi stok)
  *
  * Jalankan dari folder backend/:
@@ -25,7 +25,6 @@ async function exportDataForDs() {
   });
 
   const transactions = await prisma.transaction.findMany({
-    where: { status: 'COMPLETED' },
     include: { items: true },
     orderBy: { createdAt: 'asc' },
   });
@@ -79,9 +78,12 @@ async function exportDataForDs() {
     'utf-8'
   );
 
+  const completedCount = transactions.filter((t) => t.status === 'COMPLETED').length;
+  const voidCount = transactions.filter((t) => t.status === 'VOID').length;
+
   console.log(`✅ Export selesai ke: ${outDir}`);
   console.log(`   - Produk        : ${formattedProducts.length} item`);
-  console.log(`   - Transaksi     : ${transactions.length} transaksi COMPLETED`);
+  console.log(`   - Transaksi     : ${transactions.length} transaksi (${completedCount} COMPLETED, ${voidCount} VOID)`);
   console.log(`   - Mutasi Stok   : ${stockMovements.length} record`);
 }
 
