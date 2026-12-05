@@ -250,6 +250,9 @@ const getSalesTrends = async (req, res, next) => {
  * POST /api/v1/analytics/insights/sync
  * Akses: OWNER atau Internal Service (x-service-key)
  */
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
 const syncProductInsights = async (req, res, next) => {
   try {
     const items = Array.isArray(req.body?.insights) ? req.body.insights : [];
@@ -264,50 +267,139 @@ const syncProductInsights = async (req, res, next) => {
       });
     }
 
-    let upsertedCount = 0;
+    const parsedItems = [];
+    const productIds = new Set();
 
-    for (const item of items) {
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (!item || typeof item !== 'object') {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Item insights[${i}] harus berupa objek`,
+          },
+        });
+      }
+
+      if (!item.productId || !UUID_REGEX.test(String(item.productId))) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Item insights[${i}].productId harus berupa UUID yang valid`,
+          },
+        });
+      }
+
+      if (!item.periodStart || !DATE_REGEX.test(String(item.periodStart))) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Item insights[${i}].periodStart wajib berformat YYYY-MM-DD`,
+          },
+        });
+      }
+
+      if (!item.periodEnd || !DATE_REGEX.test(String(item.periodEnd))) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Item insights[${i}].periodEnd wajib berformat YYYY-MM-DD`,
+          },
+        });
+      }
+
       const periodStart = new Date(`${item.periodStart}T00:00:00.000Z`);
       const periodEnd = new Date(`${item.periodEnd}T00:00:00.000Z`);
-      const method = item.method || 'moving_average_7d';
 
-      const payload = {
-        unitsSold: item.unitsSold ?? null,
-        revenue: item.revenue ?? null,
-        rankByUnits: item.rankByUnits ?? null,
-        rankByRevenue: item.rankByRevenue ?? null,
-        abcClass: item.abcClass ?? null,
-        avgDailySales: item.avgDailySales ?? null,
-        avgDailySales14d: item.avgDailySales14d ?? null,
-        forecast7d: item.forecast7d ?? null,
-        suggestedRestockQty: item.suggestedRestockQty ?? null,
-        daysUntilStockout: item.daysUntilStockout ?? null,
-        dataPoints: item.dataPoints ?? null,
-        dataSourceType: item.dataSourceType ?? null,
-        confidenceLevel: item.confidenceLevel ?? null,
-        generatedAt: new Date(),
-      };
+      if (Number.isNaN(periodStart.getTime()) || Number.isNaN(periodEnd.getTime())) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Item insights[${i}] memiliki tanggal periodStart atau periodEnd tidak valid`,
+          },
+        });
+      }
 
-      await prisma.productInsight.upsert({
-        where: {
-          productId_periodStart_periodEnd_method: {
+      if (periodStart > periodEnd) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Item insights[${i}].periodStart tidak boleh lebih besar dari periodEnd`,
+          },
+        });
+      }
+
+      productIds.add(item.productId);
+      parsedItems.push({ item, periodStart, periodEnd });
+    }
+
+    const existingProducts = await prisma.product.findMany({
+      where: { id: { in: Array.from(productIds) } },
+      select: { id: true },
+    });
+    const existingSet = new Set(existingProducts.map((p) => p.id));
+    const missingIds = Array.from(productIds).filter((id) => !existingSet.has(id));
+
+    if (missingIds.length > 0) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: `productId tidak ditemukan di master produk: ${missingIds.join(', ')}`,
+        },
+      });
+    }
+
+    let upsertedCount = 0;
+
+    await prisma.$transaction(async (tx) => {
+      for (const { item, periodStart, periodEnd } of parsedItems) {
+        const method = item.method || 'moving_average_7d';
+
+        const payload = {
+          unitsSold: item.unitsSold ?? null,
+          revenue: item.revenue ?? null,
+          rankByUnits: item.rankByUnits ?? null,
+          rankByRevenue: item.rankByRevenue ?? null,
+          abcClass: item.abcClass ?? null,
+          avgDailySales: item.avgDailySales ?? null,
+          avgDailySales14d: item.avgDailySales14d ?? null,
+          forecast7d: item.forecast7d ?? null,
+          suggestedRestockQty: item.suggestedRestockQty ?? null,
+          daysUntilStockout: item.daysUntilStockout ?? null,
+          dataPoints: item.dataPoints ?? null,
+          dataSourceType: item.dataSourceType ?? null,
+          confidenceLevel: item.confidenceLevel ?? null,
+          generatedAt: new Date(),
+        };
+
+        await tx.productInsight.upsert({
+          where: {
+            productId_periodStart_periodEnd_method: {
+              productId: item.productId,
+              periodStart,
+              periodEnd,
+              method,
+            },
+          },
+          update: payload,
+          create: {
             productId: item.productId,
             periodStart,
             periodEnd,
             method,
+            ...payload,
           },
-        },
-        update: payload,
-        create: {
-          productId: item.productId,
-          periodStart,
-          periodEnd,
-          method,
-          ...payload,
-        },
-      });
-      upsertedCount += 1;
-    }
+        });
+        upsertedCount += 1;
+      }
+    });
 
     return res.status(200).json({
       success: true,
