@@ -342,18 +342,12 @@ export function CatalogPage() {
 
   // Hitung daftar produk yang ditampilkan ke pelanggan (mode Unggulan hemat scroll vs View All)
   const displayedProducts = (() => {
-    // 1. Jika pelanggan sedang mengetik pencarian atau mode View All aktif, tampilkan seluruh hasil
-    if (searchQuery.trim() || isViewAll) {
+    // 1. Jika pelanggan sedang mengetik pencarian, memilih kategori spesifik, atau mode View All aktif, tampilkan seluruh hasil
+    if (searchQuery.trim() || isViewAll || selectedCategory !== 'all') {
       return filteredProducts;
     }
 
-    // 2. Jika pelanggan memilih salah satu kategori spesifik (bukan 'all')
-    if (selectedCategory !== 'all') {
-      // Tampilkan 3 menu unggulan teratas dari kategori tersebut
-      return filteredProducts.slice(0, 3);
-    }
-
-    // 3. Jika kategori 'Semua Kategori' (all): ambil 2 hingga 3 menu unggulan dari masing-masing kategori
+    // 2. Jika kategori 'Semua Kategori' (all): ambil 2 hingga 3 menu unggulan dari masing-masing kategori
     const realCategories = categoriesList.filter((c) => c.id !== 'all');
     const selectedIds = new Set();
     const featured = [];
