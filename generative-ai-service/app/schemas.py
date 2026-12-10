@@ -20,3 +20,5 @@ class ChatResponse(BaseModel):
     latency_ms: int
     input_tokens: Optional[int] = None
     output_tokens: Optional[int] = None
+    tools_used: list[str] = []
+    sql_failed: bool = False

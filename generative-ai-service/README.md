@@ -368,6 +368,169 @@ generative-ai-service/
                               # dijalankan.
 ```
 
+## cara jalanin project
+Saya cek struktur proyek dan instruksi run-nya dulu, supaya langkahnya sesuai stack yang dipakai.
+
+Requested chat rename
+Completed with input: {
+  "title": "Menjalankan project",
+  "automatic": true
+}
+
+Find files matching `{README*,readme*,package.json,pnpm-lock.yaml,yarn.lock,package-lock.json,dock...`
+
+Find files matching `**/{README*,package.json,pyproject.toml,requirements*.txt,.env.example,.env.s...`
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\package.json"
+}
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\frontend\\package.json"
+}
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\backend\\package.json"
+}
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\generative-ai-service\\README.md"
+}
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\generative-ai-service\\.env.example"
+}
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\backend\\.env.example"
+}
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\ds-service\\README.md"
+}
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\frontend\\README.md"
+}
+
+Find files matching `backend/prisma/**/*`
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\backend\\src\\App.js"
+}
+
+Search for `listen\(|VITE_|localhost|8000|3000|8501`
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\generative-ai-service\\requirements.txt"
+}
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\ds-service\\requirements.txt"
+}
+
+Ada tiga aplikasi yang bisa dijalankan: frontend React, backend Express/Prisma, dan layanan Python (AI serta Streamlit). Saya cek konfigurasi database dan proxy agar perintah lengkapnya akurat.
+
+Read , lines 1 to 40
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\backend\\prisma\\schema.prisma",
+  "view_range": [
+    1,
+    40
+  ]
+}
+
+Read 
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\frontend\\vite.config.js"
+}
+
+Read , lines 1 to 30
+Completed with input: {
+  "path": "C:\\Users\\alif\\capstone-project\\backend\\.env",
+  "view_range": [
+    1,
+    30
+  ]
+}
+
+Find files matching `generative-ai-service/.env`
+
+Find files matching `backend/.env`
+
+---
+
+## Cara cepat menjalankan aplikasi web
+
+Buka terminal **PowerShell** di root project:
+
+```powershell
+cd C:\Users\alif\capstone-project
+npm run dev
+```
+
+Perintah ini otomatis:
+
+- Copy `backend\.env.example` bila belum ada
+- Install dependency frontend/backend
+- Jalankan Prisma generate
+- Jalankan backend + frontend
+
+Buka:
+
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:3000`
+- Swagger: `http://localhost:3000/api-docs`
+
+Prasyarat:
+
+- Node.js dan npm
+- Python
+- Koneksi database PostgreSQL sudah disediakan di `backend\.env`
+
+## Menjalankan layanan Generative AI
+
+Terminal baru:
+
+```powershell
+cd C:\Users\alif\capstone-project\generative-ai-service
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
+```
+
+Isi `GEMINI_API_KEY` pada `generative-ai-service/.env`, lalu buka:
+
+- `http://127.0.0.1:8000/docs`
+- `http://127.0.0.1:8000/health`
+
+## Menjalankan dashboard Data Science
+
+Terminal baru:
+
+```powershell
+cd C:\Users\alif\capstone-project
+.\.venv\Scripts\python.exe -m pip install -r ds-service\requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run ds-service\dashboard\dashboard.py --server.port 8501
+```
+
+Buka `http://localhost:8501`.
+
+Detail konfigurasi proyek ada di `README.md` dan `ds-service/README.md`.
+
 ---
 
 > ### ⚠️ Caution
