@@ -14,6 +14,17 @@ class GeminiProvider(LLMProvider):
         self.temperature = temperature
         self.max_retries = max_retries
 
+    def _call(self, contents, config):
+        for attempt in range(self.max_retries):
+            try:
+                return self.client.models.generate_content(
+                    model=self.model, contents=contents, config=config
+                )
+            except errors.ServerError:
+                if attempt == self.max_retries - 1:
+                    raise
+                time.sleep((2 ** attempt) + random.random())
+
     def generate(self, messages, system_prompt, tools=None, tool_runner=None, max_tool_rounds=4):
         contents = [
             types.Content(
