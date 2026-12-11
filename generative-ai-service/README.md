@@ -253,7 +253,37 @@ python -m evaluation.judge .\evaluation\results\answers_20261111_140237.json
 
 ---
 
-## Cara Menjalankan Proyek
+## Cara cepat menjalankan aplikasi web
+
+Buka terminal **PowerShell** di root project:
+
+```powershell
+cd C:\Users\alif\capstone-project
+npm run dev
+```
+
+Perintah ini otomatis:
+
+- Copy `backend\.env.example` bila belum ada
+- Install dependency frontend/backend
+- Jalankan Prisma generate
+- Jalankan backend + frontend
+
+Buka:
+
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:3000`
+- Swagger: `http://localhost:3000/api-docs`
+
+Prasyarat:
+
+- Node.js dan npm
+- Python
+- Koneksi database PostgreSQL sudah disediakan di `backend\.env`
+
+---
+
+## Cara development genAI service
 
 Panduan berikut menjalankan **layanan AI FastAPI** secara lokal. Jalankan perintah dari PowerShell.
 
@@ -300,6 +330,17 @@ Hentikan server dengan `Ctrl+C` di terminal.
 
 ---
 
+## cara test function calling
+
+```
+cd generative AI service
+
+.\.venv\Scripts\python.exe -m pytest -q
+
+```
+
+---
+
 ## Panduan Penggunaan Singkat
 
 1. **Masukkan data produk** dan stok awal.
@@ -323,218 +364,52 @@ Hentikan server dengan `Ctrl+C` di terminal.
 
 ## Struktur file generative AI service
 
-
 ```text
-
 generative-ai-service/
-├── .env.example              # Contoh konfigurasi lokal. Salin menjadi .env dan isi API key;
-│                             
-├── requirements.txt          # Daftar dependency layanan dan evaluasi
-│                             
-├── README.md                 # Dokumentasi cara menjalankan API dan evaluasi model.
+├── .env.example              # Template konfigurasi lokal; salin menjadi .env dan isi API key.
+├── requirements.txt          # Dependency Python untuk API dan evaluasi.
+├── README.md                 # Panduan setup, penggunaan API, evaluasi, dan struktur service.
 ├── app/
-│   ├── main.py               # Membuat aplikasi FastAPI, memasang router API, dan menyediakan
-│   │                         # endpoint /health untuk mengecek status layanan.
-│   ├── config.py             # Membaca konfigurasi dari environment/.env, seperti API key,
-│   │                         # model utama dan alternatif, model default, serta batas riwayat.
-│   ├── schemas.py            # Skema request dan response Pydantic. Mendefinisikan validasi
-│   │                         # input chat dan bentuk data yang dikembalikan API.
+│   ├── main.py               # Membuat aplikasi FastAPI dan endpoint GET /health.
+│   ├── config.py             # Membaca environment dan mengatur model, database, serta batas SQL.
+│   ├── schemas.py            # Skema Pydantic untuk pesan, request chat, dan response chat.
 │   ├── api/
 │   │   ├── __init__.py       # Menandai folder api sebagai package Python.
-│   │   └── routes.py         # Endpoint POST /chat dan GET /models. Mengatur request,
-│   │                         # riwayat percakapan, pemilihan provider, dan response API.
+│   │   └── routes.py         # Endpoint POST /chat dan GET /models; memilih provider dan
+│   │                         # meneruskan hasil generasi ke response API.
 │   └── services/
 │       ├── __init__.py       # Menandai folder services sebagai package Python.
-│       ├── prompts.py        # System prompt yang menetapkan peran dan aturan asisten bisnis.
-│       └── llm/
+│       ├── prompts.py        # System prompt dan instruksi asisten bisnis.
+│       ├── llm/
 │           ├── __init__.py   # Menandai folder llm sebagai package Python.
-│           ├── registry.py   # Mendaftarkan konfigurasi model dan memilih provider melalui
-│           │                 # get_provider(). Tambahkan entri di sini untuk membandingkan
-│           │                 # konfigurasi model lain.
-│           ├── base.py       # Kontrak umum LLMProvider dan bentuk hasil LLMResult, agar
-│           │                 # endpoint tidak bergantung pada implementasi provider tertentu.
-│           └── gemini.py     # Provider Gemini: mengirim prompt dan riwayat, mencoba ulang
-│                             # saat gangguan server, serta mencatat latensi dan token.
+│           ├── registry.py   # Mendaftarkan konfigurasi model dan menyediakan get_provider().
+│           ├── base.py       # Kontrak LLMProvider, LLMResult, dan ToolLoopAbort.
+│           └── gemini.py     # Implementasi provider Gemini, termasuk tool calling dan retry.
+│       ├── sqltool/
+│       │   ├── __init__.py   # Menandai folder sqltool sebagai package Python.
+│       │   ├── executor.py   # Menjalankan query SELECT ke database dan membatasi hasilnya.
+│       │   ├── tool.py       # Mendefinisikan tool run_sql dan mengelola percobaan/perbaikan SQL.
+│       │   └── validator.py  # Memvalidasi SQL dan membatasi tabel serta operasi yang diizinkan.
+│       └── test/
+│           ├── test_gemini_provider.py # Tes provider Gemini tanpa memanggil API sungguhan.
+│           └── test_sql_validator.py   # Tes query SQL yang diizinkan dan ditolak.
 ├── data/
 │   └── eval/
-│       └── test_set.json     # Pertanyaan uji dan poin acuan untuk mengevaluasi jawaban model.
+│       └── sql_test_set.json # Kasus evaluasi Text-to-SQL beserta SQL dan hasil acuannya.
 └── evaluation/
     ├── __init__.py           # Menandai folder evaluation sebagai package Python.
-    ├── run_eval.py           # Menjalankan test set ke model terpilih dan menyimpan jawaban
-    │                         # beserta metriknya ke evaluation/results/.
-    ├── judge.py              # Menilai jawaban dengan model judge dan menghasilkan CSV detail
-    │                         # serta ringkasan skor.
-    └── results/              # Hasil evaluasi JSON dan CSV. File baru dibuat saat evaluasi
-                              # dijalankan.
+    ├── run_eval.py           # Menjalankan evaluasi generasi jawaban umum.
+    ├── judge.py              # Menilai hasil evaluasi jawaban menggunakan model judge.
+    ├── run_sql_eval.py       # Menjalankan kasus Text-to-SQL dan menyimpan hasil dalam JSON.
+    ├── score_sql.py          # Membandingkan hasil SQL model dengan hasil acuan dan memberi skor.
+    └── results/              # Output evaluasi JSON/CSV; file hasil dibuat oleh skrip evaluasi.
 ```
-
-## cara jalanin project
-Saya cek struktur proyek dan instruksi run-nya dulu, supaya langkahnya sesuai stack yang dipakai.
-
-Requested chat rename
-Completed with input: {
-  "title": "Menjalankan project",
-  "automatic": true
-}
-
-Find files matching `{README*,readme*,package.json,pnpm-lock.yaml,yarn.lock,package-lock.json,dock...`
-
-Find files matching `**/{README*,package.json,pyproject.toml,requirements*.txt,.env.example,.env.s...`
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\package.json"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\frontend\\package.json"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\backend\\package.json"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\generative-ai-service\\README.md"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\generative-ai-service\\.env.example"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\backend\\.env.example"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\ds-service\\README.md"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\frontend\\README.md"
-}
-
-Find files matching `backend/prisma/**/*`
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\backend\\src\\App.js"
-}
-
-Search for `listen\(|VITE_|localhost|8000|3000|8501`
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\generative-ai-service\\requirements.txt"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\ds-service\\requirements.txt"
-}
-
-Ada tiga aplikasi yang bisa dijalankan: frontend React, backend Express/Prisma, dan layanan Python (AI serta Streamlit). Saya cek konfigurasi database dan proxy agar perintah lengkapnya akurat.
-
-Read , lines 1 to 40
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\backend\\prisma\\schema.prisma",
-  "view_range": [
-    1,
-    40
-  ]
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\frontend\\vite.config.js"
-}
-
-Read , lines 1 to 30
-Completed with input: {
-  "path": "C:\\Users\\alif\\capstone-project\\backend\\.env",
-  "view_range": [
-    1,
-    30
-  ]
-}
-
-Find files matching `generative-ai-service/.env`
-
-Find files matching `backend/.env`
 
 ---
 
-## Cara cepat menjalankan aplikasi web
-
-Buka terminal **PowerShell** di root project:
-
-```powershell
-cd C:\Users\alif\capstone-project
-npm run dev
-```
-
-Perintah ini otomatis:
-
-- Copy `backend\.env.example` bila belum ada
-- Install dependency frontend/backend
-- Jalankan Prisma generate
-- Jalankan backend + frontend
-
-Buka:
-
-- Frontend: `http://localhost:5173`
-- Backend: `http://localhost:3000`
-- Swagger: `http://localhost:3000/api-docs`
-
-Prasyarat:
-
-- Node.js dan npm
-- Python
-- Koneksi database PostgreSQL sudah disediakan di `backend\.env`
-
-## Menjalankan layanan Generative AI
-
-Terminal baru:
-
-```powershell
-cd C:\Users\alif\capstone-project\generative-ai-service
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
-```
-
-Isi `GEMINI_API_KEY` pada `generative-ai-service/.env`, lalu buka:
-
-- `http://127.0.0.1:8000/docs`
-- `http://127.0.0.1:8000/health`
-
-## Menjalankan dashboard Data Science
-
-Terminal baru:
-
-```powershell
-cd C:\Users\alif\capstone-project
-.\.venv\Scripts\python.exe -m pip install -r ds-service\requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run ds-service\dashboard\dashboard.py --server.port 8501
-```
-
-Buka `http://localhost:8501`.
-
-Detail konfigurasi proyek ada di `README.md` dan `ds-service/README.md`.
-
----
-
-> ### ⚠️ Caution
+> [!NOTE]
 >
-> File ini bersifat dinamis. cek secara berkala untuk update 
+> File ini ditujukam untuk keperluan dokumentasi development chatbot, selain itu
+> File ini bersifat dinamis - cek secara berkala untuk update 
 
 ---
