@@ -9,8 +9,8 @@
 | Lokasi Gerai | Jl. Keramat No.RT.05, Lupak Dalam, Kec. Kapuas Kuala, Kabupaten Kapuas, Kalimantan Tengah 73583 |
 | Zona Waktu | WIB (UTC+7) |
 | Sumber | Hasil wawancara terkonfirmasi, 7 Oktober 2026 |
-| Versi | 1.5 (Integrasi REST API Produk & Kategori Riil Database PostgreSQL Neon, Kompresi WebP Canvas Klien, Modal Panduan Interaktif Kasir & Owner, Serta Sinkronisasi Hasil Riset & Simulator Prediksi DS Streamlit) |
-| Status | Disetujui & Selaras dengan Implementasi Aktual |
+| Versi | 2.0 (Finalisasi Backend PostgreSQL Neon, Integrasi Penuh REST API Frontend–Backend, Fitur Kasir Hold Cart & Katalog Multi-Item WA + Freezer Belt, Modul Gen AI, serta Rancangan & Publikasi Dasbor Data Science di Streamlit Cloud) |
+| Status | Disetujui & Selaras dengan Implementasi Aktual (PR #1–#42) |
 | Jenis produk | Aplikasi web responsif modern untuk Desktop, Tablet, dan HP (Android/iOS) |
 
 ---
@@ -44,13 +44,16 @@
 
 Aplikasi ini adalah sistem berbasis web yang membantu Frozen Food Azizah menjalankan penjualan harian dengan lebih rapi. Fungsinya mencakup:
 
-- **Kasir digital**: harga muncul otomatis, total dihitung otomatis, tidak perlu buku harga dan kalkulator.
-- **Manajemen produk dan stok**: pemilik dan pegawai bisa tambah atau ubah produk, harga, foto, dan stok sendiri terhubung langsung ke database PostgreSQL Neon dengan kompresi otomatis WebP.
-- **Riwayat dan laporan pendapatan**: pendapatan tercatat otomatis dari transaksi, bisa dilihat per periode dengan ekspor Excel (.xls) dan CSV.
+- **Kasir digital**: harga muncul otomatis, total dihitung otomatis, mendukung **Simpan Pesanan Sementara (Hold Cart)** untuk antrean kasir, tombol navigasi cepat keranjang/pencarian pada layar mobile, serta cetak struk thermal 58mm/80mm & salin teks WhatsApp.
+- **Manajemen produk dan stok**: pemilik dan pegawai bisa tambah atau ubah produk, harga, foto, dan stok sendiri terhubung langsung ke database PostgreSQL Neon dengan kompresi otomatis WebP, pencatatan otomatis `stock_movements` (restok, koreksi, penjualan, void), serta manajemen tahun kustom laporan.
+- **Riwayat dan laporan pendapatan**: pendapatan tercatat otomatis dari transaksi, dapat dibatalkan aman (*safe void* oleh Owner dengan pengembalian stok otomatis), bisa dilihat per periode (termasuk tahun kustom) dengan ekspor Excel (`.xls`) dan CSV.
 - **Panduan Pengguna Interaktif (User Guide UMKM)**: onboarding interaktif mandiri 4 langkah yang muncul otomatis sekali untuk pengguna baru serta tombol "Panduan Toko" di sidebar navigasi.
-- **Katalog publik & showcase interaktif**: etalase menu modern terinspirasi Belfoods, looping video showcase gerai toko, kartu kontak interaktif terintegrasi Google Maps, dan tombol pemesanan cepat via WhatsApp tanpa login.
-- **Fitur analitik Data Science & Simulator Restok (Problem 3)**: dasbor visualisasi Streamlit, wawasan pola belanja (*Weekend Boost* +29.88%, *Payday Effect* +13.32%, *Promo Impact* +32.55%), serta simulator prediksi kebutuhan restok berbasis model Machine Learning *Random Forest Regressor* (MAE: 2.14 unit, R²: 0.356).
-- **Fitur cerdas Gen AI (tahap lanjutan)**: ringkasan laporan dan asisten tanya-jawab dalam bahasa Indonesia.
+- **Katalog publik & showcase interaktif**: etalase menu modern terinspirasi Belfoods, **Etalase Freezer Berjalan** (`SushiConveyorMenu`) berisi 8 produk lintas kategori dengan pesan langsung ke WhatsApp, **Keranjang Publik Multi-Item WhatsApp** dengan tautan titik antar Google Maps, testimoni pelanggan dengan skor rating rata-rata dinamis, video hero gerai toko, serta kartu kontak interaktif Google Maps tanpa login.
+- **Fitur analitik Data Science & Dasbor Streamlit (`ds-fasttrack`)**:
+  - *Riset & Pemodelan (`notebooks/` di Google Colab)*: 3 pertanyaan bisnis SMART, pembersihan **2.208 transaksi** (omzet **Rp 307.377.000**; **11.917 unit**), kamus data, fitur deret waktu `shift(1)` tanpa *data leakage*, analisis klasifikasi ABC serta dampak promo/gajian/akhir pekan, dan evaluasi perbandingan **Linear Regression** vs **Random Forest Regressor** untuk prediksi restok.
+  - *Ekspor Data & Integrasi Tim (`data/`, `models/`, `output/`)*: dataset bersih (`main_data.csv`), artefak model terlatih (`rf_demand_model`), serta JSON terstruktur (`products.json`, `stocks.json`, `transactions.json`, `product_insights.json`) sebagai basis pengetahuan chatbot Gen AI.
+  - *Pengembangan & Publikasi Dasbor (`dashboard/dashboard.py`)*: dasbor publik Streamlit + Plotly di `azizah-frozen-food-dashboard.streamlit.app` yang menyajikan ringkasan KPI utama dan **3 tab analisis** (**Tren & ABC**, **Faktor Eksternal & Anomali**, dan **Simulasi Prediksi Restok ML**).
+- **Fitur cerdas Gen AI (terintegrasi)**: asisten tanya-jawab bisnis (`AiChatModal` via `/api/v1/ai/chat` & layanan FastAPI dengan fallback database), ringkasan eksekutif laporan (`/api/v1/ai/summarize-report`), dan generator caption promosi media sosial (`PromoCaptionModal` via `/api/v1/ai/generate-caption`).
 
 Produk diposisikan sebagai **prototipe/MVP capstone** yang opsional untuk diadopsi UMKM. Tim tidak menjanjikan implementasi penuh atau integrasi operasional.
 
@@ -208,6 +211,8 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-POS-08 | Tampilkan struk ringkas setelah transaksi (bisa dibagikan sebagai gambar/teks) | P1 |
 | FR-POS-09 | Keranjang dan data kasir tidak hilang saat halaman tidak sengaja ter-refresh (penyimpanan lokal persisten localStorage) | P0 |
 | FR-POS-10 | Catatan transaksi opsional (mis. nama pembeli kampung, tanpa data sensitif) | P2 |
+| FR-POS-11 | **Simpan Pesanan Sementara / Hold Cart (Antrean Kasir)**: menahan keranjang pembeli yang masih memilih barang agar kasir dapat melayani pembeli berikutnya, lalu melanjutkan (*resume*) keranjang tersebut tanpa kehilangan item | P1 |
+| FR-POS-12 | Tombol akses cepat gulir ke Keranjang & kembali ke Pencarian Produk khusus pada tampilan layar mobile/tablet | P1 |
 
 ### 7.3 Manajemen Produk dan Stok
 
@@ -253,13 +258,16 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-PUB-07 | Link katalog bisa dibagikan ke media sosial dengan preview (judul, gambar) | P1 |
 | FR-PUB-08 | Produk nonaktif tidak tampil di katalog | P0 |
 | FR-PUB-09 | Jumlah stok pasti tidak ditampilkan ke publik (hanya Tersedia/Habis, opsional "Sisa sedikit") | P1 |
-| FR-PUB-10 | Seksi Profil Usaha "Tentang Kami" (profil pemilik Ibu Ratna Wati, sejarah UMKM di Lupak Dalam RT 05, komitmen mutu, dan video fasad gerai fisik Toko Azizah asli) | P0 |
+| FR-PUB-10 | Seksi Profil Usaha "Tentang Kami" (profil pemilik Ibu Ratna Wati, sejarah UMKM di Lupak Dalam RT 05, dan 3 komitmen mutu toko) | P0 |
 | FR-PUB-11 | Hero section video toko UMKM looping edge-to-edge dengan navbar frosted glass transparan terapung di dalam hero | P0 |
-| FR-PUB-12 | Kolom kanan Seksi Tentang Kami memuat Testimoni Pelanggan Setia menggunakan Infinite Vertical Slider (`testimonials-6`) berbasis Radix UI Avatar | P0 |
+| FR-PUB-12 | Kolom kanan Seksi Tentang Kami memuat Testimoni Pelanggan Setia menggunakan Infinite Vertical Slider (`testimonials-6`) berbasis Radix UI Avatar dengan tinggi penuh responsif dan skor rating rata-rata dinamis dari data ulasan aktual | P0 |
 | FR-PUB-13 | Desain badge status stok alami non-AI (kapsul putih bersih, titik status kontras, bebas neon pastel artifisial) | P0 |
 | FR-PUB-14 | Halaman masuk (login) bersih tanpa navbar publik, dilengkapi logo resmi Toko Frozen Food Azizah dan tombol kembali ke beranda | P0 |
 | FR-PUB-15 | Hero section responsif adaptif mobile & tablet: video toko UMKM tampil utuh (`object-contain md:object-cover`) dengan ambient backdrop sehingga fasad toko tidak terpotong | P0 |
 | FR-PUB-16 | Panduan 3 Langkah Memesan dengan tata letak proporsional seimbang penuh (kiri, kanan, atas, bawah) tanpa ruang kosong canggung | P0 |
+| FR-PUB-17 | **Keranjang Publik Multi-Item WhatsApp & Peta Pengiriman**: pelanggan dapat memilih beberapa produk sekaligus, mengisi nama serta catatan/alamat pengiriman (dilengkapi tautan Google Maps titik antar otomatis), lalu mengirim daftar pesanan terformat ke WhatsApp toko | P1 |
+| FR-PUB-18 | **Etalase Freezer Berjalan (`SushiConveyorMenu`)**: komponen interaktif 8 produk perwakilan lintas kategori dari database dengan fitur putar/jeda, detail menu, dan tombol pesan langsung ke WhatsApp | P1 |
+| FR-PUB-19 | Sinkronisasi penuh seluruh halaman `/api/v1/public/products` (`limit=100` multi-halaman) dan tampilan seluruh produk kategori saat filter kategori spesifik dipilih tanpa pemotongan | P0 |
 
 ### 7.6 Fitur Analitik (Data Science, tahap lanjutan)
 
@@ -272,21 +280,22 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 | FR-DS-05 | Pola jam dan hari ramai | P2 |
 | FR-DS-06 | Deteksi anomali sederhana (mis. transaksi atau penurunan stok tidak wajar) | P2 |
 | FR-DS-07 | Tampilkan hasil di dashboard owner beserta tanggal pembaruan dan tingkat keyakinan | P2 |
-| FR-DS-08 | Tautan Dasbor Eksternal Streamlit terdedikasi di header halaman Laporan (`http://localhost:8501`) untuk membuka seluruh visualisasi analitik tim Data Science | P0 |
-| FR-DS-09 | Integrasi temuan analitik riset historis (2.208 transaksi) langsung pada kartu Tren Penjualan: *Weekend Boost (+29.88%)*, *Payday Effect (+13.32%)*, dan *Promo Impact (+32.55%)* | P0 |
-| FR-DS-10 | Simulator Prediksi Kebutuhan Restok Harian berbasis Machine Learning *Random Forest Regressor* (MAE: 2.14 unit, R²: 0.356) pada Tab Problem 3 Streamlit dengan notifikasi peringatan restok otomatis jika stok fisik di bawah estimasi | P0 |
+| FR-DS-08 | Tautan Dasbor Eksternal Streamlit di header halaman Laporan (`https://azizah-frozen-food-dashboard.streamlit.app` / lokal `http://localhost:8501`) yang menyajikan ringkasan KPI dan 3 tab analisis (**Tren & ABC**, **Faktor Eksternal & Anomali**, **Simulasi Prediksi Restok ML**) | P0 |
+| FR-DS-09 | Integrasi temuan analitik riset historis (**2.208 transaksi**, omzet **Rp 307.377.000**, **11.917 unit**) langsung pada kartu Tren Penjualan: *Weekend Boost (+29.88%)*, *Payday Effect (+13.32%)*, dan *Promo Impact (+32.55%)* | P0 |
+| FR-DS-10 | Simulator Prediksi Kebutuhan Restok Harian berbasis Machine Learning *Random Forest Regressor* (dibandingkan dengan *Linear Regression*, fitur `shift(1)` bebas *data leakage*, MAE: 2.14 unit, R²: 0.356) dengan notifikasi peringatan restok otomatis | P0 |
+| FR-DS-11 | Ekspor artefak JSON terstruktur (`products.json`, `stocks.json`, `transactions.json`, `product_insights.json`) serta dataset bersih `main_data.csv` dan model `rf_demand_model` untuk integrasi basis pengetahuan chatbot tim Gen AI dan backend | P1 |
 
 ### 7.7 Fitur Gen AI (tahap lanjutan)
 
 | ID | Kebutuhan | Prioritas |
 |---|---|:--:|
-| FR-AI-01 | Ringkasan laporan penjualan dalam bahasa Indonesia sederhana | P2 |
-| FR-AI-02 | Asisten tanya-jawab data ("produk apa yang paling laku minggu ini?") | P2 |
+| FR-AI-01 | Ringkasan laporan penjualan dalam bahasa Indonesia sederhana (`/api/v1/ai/summarize-report`) | P1 |
+| FR-AI-02 | Asisten tanya-jawab data bisnis interaktif (`AiChatModal` via `/api/v1/ai/chat` + layanan FastAPI `generative-ai-service` & fallback database) | P1 |
 | FR-AI-03 | Generator deskripsi produk dari nama dan kategori | P2 |
-| FR-AI-04 | Generator draf caption promosi untuk media sosial | P2 |
-| FR-AI-05 | Penjelasan hasil saran restok dalam bahasa natural | P2 |
-| FR-AI-06 | Setiap hasil AI diberi label "dibuat oleh AI" dan bisa diedit sebelum dipakai | P2 |
-| FR-AI-07 | Batas penggunaan harian dan pencatatan log permintaan AI | P2 |
+| FR-AI-04 | Generator draf caption promosi untuk media sosial (`PromoCaptionModal` via `/api/v1/ai/generate-caption`) | P1 |
+| FR-AI-05 | Penjelasan hasil saran restok dalam bahasa natural berbasis `product_insights.json` | P2 |
+| FR-AI-06 | Setiap hasil AI diberi label "dibuat oleh AI" dan bisa diedit sebelum dipakai | P1 |
+| FR-AI-07 | Batas penggunaan harian dan pencatatan log permintaan AI (`ai_request_logs`) | P1 |
 
 ### 7.8 Dukungan Mode Gelap & Personalisasi Tema (Dark Mode System)
 
@@ -380,20 +389,21 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = tahap lanjutan.
 
 > **Catatan:** pilihan PostgreSQL, Prisma, dan platform deploy adalah usulan. Tim boleh menyesuaikan selama konsisten dan disepakati bersama.
 
-### 10.3 Struktur repositori (monorepo usulan)
+### 10.3 Struktur repositori (aktual saat ini)
 
 ```
-frozen-food-azizah/
-├── apps/
-│   ├── web/              # React + Tailwind (Role 1A)
-│   ├── api/              # Express + Prisma (Role 1B, 3 untuk modul AI)
-│   └── analytics/        # Python, notebook, pipeline (Role 2)
+capstone-project/
+├── frontend/                   # React + Vite + Tailwind v4 (Role 1A)
+├── backend/                    # Node.js + Express + Prisma ORM + PostgreSQL Neon (Role 1B)
+├── ds-service/                 # Riset & Dasbor Streamlit DS (`notebooks/`, `data/`, `models/`, `output/`, `dashboard/dashboard.py`) (Role 2)
+├── data-science/               # Skrip & artefak pendukung analitik data science (Role 2)
+├── generative-ai-service/      # Layanan Python FastAPI LLM + Function Calling (Role 3)
 ├── docs/
-│   ├── PRD.md
-│   ├── api/openapi.yaml
-│   └── erd/
-├── .github/workflows/
-└── README.md
+│   ├── PRD_Frozen_Food_Azizah.md
+│   └── openapi.yaml
+├── postman/                    # Koleksi uji API Postman
+├── requirements.txt            # Dependensi Python terkunci untuk Streamlit Cloud
+└── package.json                # Konfigurasi skrip root proyek
 ```
 
 ---
@@ -834,42 +844,48 @@ Base URL: `/api/v1`. Format: JSON. Auth: `Authorization: Bearer <token>` kecuali
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
-| POST | `/auth/login` | Publik | Login, mengembalikan token |
-| POST | `/auth/logout` | Login | Logout |
-| GET | `/auth/me` | Login | Data pengguna aktif |
-| GET | `/users` | Owner | Daftar pengguna |
-| POST | `/users` | Owner | Tambah pegawai |
-| PATCH | `/users/:id` | Owner | Ubah/nonaktifkan pegawai |
-| POST | `/users/:id/reset-password` | Owner | Reset password |
+| POST | `/auth/login` | Publik | Login, mengembalikan token JWT dan profil user |
+| GET | `/auth/me` | Login | Data pengguna aktif berdasarkan JWT |
+| POST / PUT | `/auth/change-password` | Login | Ubah kata sandi mandiri (Owner / Kasir) |
+| GET | `/users` | Owner | Daftar pengguna & kasir |
+| POST | `/users` | Owner | Tambah pegawai / kasir |
+| PUT / PATCH | `/users/:id` | Owner | Ubah data atau aktif/nonaktifkan pegawai |
+| POST | `/users/:id/reset-password` | Owner | Reset kata sandi pegawai |
+| DELETE | `/users/:id` | Owner | Hapus akun pegawai |
 
 ### 12.2 Produk, Kategori, dan Stok
 
 | Method | Endpoint | Akses | Fungsi | Status Implementasi |
 |---|---|---|---|:---:|
-| GET | `/products` | Publik / Staf | Ambil katalog produk (filter `search`, `categoryId`, `isActive`) | **Aktif & Teruji** |
+| GET | `/products` | Publik / Staf | Ambil katalog produk lengkap (filter `search`, `categoryId`, `isActive`) | **Aktif & Teruji** |
 | GET | `/products/:id` | Publik / Staf | Detail produk berdasarkan ID (UUID) | **Aktif & Teruji** |
 | POST | `/products` | Owner | Tambah produk baru ke PostgreSQL Neon (dukung foto WebP) | **Aktif & Teruji** |
-| PUT | `/products/:id` | Owner | Perbarui data produk lengkap | **Aktif & Teruji** |
+| PUT | `/products/:id` | Owner | Perbarui data produk lengkap (termasuk catat `price_history` bila harga berubah) | **Aktif & Teruji** |
 | DELETE | `/products/:id` | Owner | Hapus produk dari database | **Aktif & Teruji** |
+| POST | `/products/:id/stock` | Owner, Staff | Penyesuaian / pembaruan stok langsung per produk & catat `stock_movements` | **Aktif & Teruji** |
 | GET | `/categories` | Publik / Staf | Ambil daftar kategori produk beserta jumlah produk | **Aktif & Teruji** |
+| GET | `/categories/:id` | Publik / Staf | Detail satu kategori produk | **Aktif & Teruji** |
 | POST | `/categories` | Owner | Tambah kategori baru ke database | **Aktif & Teruji** |
-| POST | `/stock/restock` | Owner, Staff | Restok produk | **Aktif & Teruji** |
-| POST | `/stock/adjust` | Owner | Koreksi stok dengan alasan | **Aktif & Teruji** |
-| GET | `/stock/movements` | Login | Riwayat pergerakan stok | **Aktif & Teruji** |
+| PUT | `/categories/:id` | Owner | Perbarui nama kategori | **Aktif & Teruji** |
+| DELETE | `/categories/:id` | Owner | Hapus kategori produk | **Aktif & Teruji** |
+| POST | `/stock/restock` | Owner, Staff | Restok produk & catat mutasi `RESTOCK` | **Aktif & Teruji** |
+| POST | `/stock/adjust` | Owner | Koreksi stok dengan alasan & catat mutasi `ADJUSTMENT` | **Aktif & Teruji** |
+| GET | `/stock/movements` | Login | Riwayat pergerakan stok (`stock_movements`) | **Aktif & Teruji** |
 | GET | `/stock/low` | Login | Produk stok menipis | **Aktif & Teruji** |
 
 ### 12.3 Transaksi dan Laporan
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
-| POST | `/transactions` | Login | Simpan transaksi (atomik) |
-| GET | `/transactions` | Login | Riwayat (staff: milik sendiri) |
+| POST | `/transactions` | Login | Simpan transaksi (atomik, potong stok & catat `SALE` di `stock_movements`) |
+| GET | `/transactions` | Login | Riwayat transaksi (staff: milik sendiri) |
 | GET | `/transactions/:id` | Login | Detail transaksi |
-| POST | `/transactions/:id/void` | Owner | Batalkan transaksi |
+| POST | `/transactions/:id/void` | Owner | Batalkan transaksi (kembalikan stok & catat `VOID_RETURN`) |
+| DELETE | `/transactions/:id` | Login | Safe void transaksi (memanggil `voidTransaction` dengan pengembalian stok) |
 | GET | `/reports/summary?from=&to=` | Owner | Ringkasan pendapatan |
 | GET | `/reports/daily?from=&to=` | Owner | Data harian untuk grafik |
 | GET | `/reports/top-products?from=&to=` | Owner | Produk terlaris |
-| GET | `/reports/export.csv` | Owner | Ekspor CSV (P2) |
+| GET | `/reports/export?from=&to=` | Owner | Ekspor laporan penjualan |
 
 **Contoh request `POST /transactions`**
 ```json
@@ -912,13 +928,15 @@ Base URL: `/api/v1`. Format: JSON. Auth: `Authorization: Bearer <token>` kecuali
 }
 ```
 
-### 12.4 Publik
+### 12.4 Publik dan Profil Toko
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
-| GET | `/public/store` | Publik | Profil usaha (nama, alamat Lupak Dalam Kapuas Kuala, jam operasional, link peta, rekening) |
-| GET | `/public/products` | Publik | Katalog (nama, foto, harga, status Tersedia/Habis) |
-| GET | `/public/categories` | Publik | Daftar kategori makanan beku (nugget, sosis, dimsum, bakso, kentang) |
+| GET | `/public/store` | Publik | Profil usaha (nama, alamat Lupak Dalam Kapuas Kuala, jam operasional, link peta, kontak) |
+| PUT | `/public/store` | Owner | Perbarui profil usaha toko |
+| GET / PUT | `/profile` | Publik / Owner | Alias kompatibilitas ambil & perbarui profil usaha toko |
+| GET | `/public/products` | Publik | Katalog publik dengan pagination `?page=&limit=` (`limit` maks 100; frontend mengambil seluruh halaman agar sinkron dengan dashboard) |
+| GET | `/public/categories` | Publik | Daftar kategori makanan beku beserta jumlah produk aktif |
 
 ### 12.6 Analitik dan AI
 
@@ -1223,25 +1241,30 @@ Aplikasi baru akan mulai menghasilkan data setelah dipakai. Di awal, data transa
 | DS-08 | Produk sering dibeli bersamaan | Analisis keranjang sederhana (support, confidence, lift) bila data cukup | Saran paket/bundling (P2) |
 | DS-09 | Deteksi anomali | Z-score atau IQR pada penjualan harian dan selisih stok | Peringatan untuk dicek pemilik |
 
-### 15.5 Alur pipeline
+### 15.5 Alur kerja & arsitektur rancangan Data Science (`ds-service`)
+
+Alur kerja tim Data Science disusun dalam empat tahap terstruktur:
+
+1. **Riset & Pemodelan (`notebooks/` di Google Colab)**:
+   - Merumuskan **3 pertanyaan bisnis SMART**, membersihkan **2.208 transaksi** (total omzet **Rp 307.377.000**; **11.917 unit**), menyusun kamus data, dan membuat fitur deret waktu **`shift(1)`** tanpa *data leakage*.
+   - Menganalisis klasifikasi **ABC** serta dampak faktor eksternal (promo, gajian, dan akhir pekan), hingga mengevaluasi perbandingan model **Linear Regression** vs **Random Forest Regressor** untuk prediksi restok.
+2. **Ekspor Data & Integrasi Tim (`data/`, `models/`, `output/`)**:
+   - Menyimpan dataset bersih (**`main_data.csv`**), artefak model terlatih (**`rf_demand_model`**), serta mengekspor file JSON terstruktur (**`products.json`**, **`stocks.json`**, **`transactions.json`**, dan **`product_insights.json`**) sebagai basis pengetahuan chatbot tim Gen AI dan sinkronisasi backend (`/api/v1/analytics/*`).
+3. **Pengembangan Dasbor (`dashboard/dashboard.py`)**:
+   - Membangun antarmuka interaktif berbasis **Streamlit** dan **Plotly** yang menyajikan ringkasan KPI utama serta **3 tab analisis**:
+     - **Tab 1 — Tren & ABC**: Grafik tren penjualan dan klasifikasi kontribusi produk Pareto ABC.
+     - **Tab 2 — Faktor Eksternal & Anomali**: Dampak akhir pekan (*Weekend Boost*), gajian (*Payday Effect*), promo (*Promo Impact*), dan deteksi anomali.
+     - **Tab 3 — Simulasi Prediksi Restok ML**: Simulator kebutuhan restok berbasis model *Random Forest Regressor*.
+4. **Version Control & Publikasi (`ds-fasttrack` → Streamlit Cloud)**:
+   - Mengelola kode secara terpisah di branch **`ds-fasttrack`** melalui Git/VS Code, mengunci dependensi pada **`requirements.txt`**, melakukan merge ke repositori utama (`main`), serta men-deploy aplikasi secara publik di **`azizah-frozen-food-dashboard.streamlit.app`** agar dapat diakses tim tanpa login.
 
 ```
-v_daily_product_sales ─► Ekstraksi (pandas) ─► Pembersihan & validasi
-        │                                              │
-        │                                              ▼
-        │                              Fitur: rata-rata bergerak, hari dalam minggu
-        │                                              │
-        │                                              ▼
-        │                       Perhitungan metrik + model baseline
-        │                                              │
-        ▼                                              ▼
- Evaluasi (MAE/MAPE, backtest)          Simpan ke product_insights
-                                                       │
-                                                       ▼
-                                      Backend /analytics/* ─► Dashboard owner
+Google Colab (notebooks/) ──► Pembersihan 2.208 transaksi & fitur shift(1)
+        │
+        ├──► data/main_data.csv & models/rf_demand_model
+        ├──► output/*.json (products, stocks, transactions, product_insights) ──► Gen AI & Backend
+        └──► dashboard/dashboard.py (Streamlit + Plotly, 3 Tab) ──► azizah-frozen-food-dashboard.streamlit.app
 ```
-
-Penjadwalan: dijalankan harian (mis. dini hari) lewat cron job atau GitHub Actions/scheduler platform. Opsi tambahan: tombol "Perbarui analisis" untuk owner.
 
 ### 15.6 Evaluasi
 - **Peramalan**: MAE dan MAPE dengan backtest (latih di data awal, uji di minggu berikutnya). Bandingkan dengan baseline naif (penjualan minggu lalu). Model hanya dipakai bila lebih baik dari baseline.
@@ -1506,8 +1529,8 @@ Kriteria penilaian:
 | **1. Fondasi** | Auth & Integrasi Database Riil | Auth JWT, REST API Produk & Kategori Neon PostgreSQL, Joi validation | Login, layout, CRUD produk terhubung REST API backend, kompresi WebP klien | EDA & data preprocessing `main_data.csv` | Rancang alat dan prompt dasar | **Selesai** |
 | **2. Inti operasional** | Kasir, stok, laporan | Transaksi atomik, mutasi stok, laporan | Kasir POS tablet 7:5, restok, riwayat, laporan multi-dimensi | Problem 1: Analisis Tren & Penjualan Harian | Modul ringkasan otomatis laporan | **Selesai** |
 | **3. Publik & panduan** | Katalog, onboarding, PWA | Endpoint publik & katalog | Katalog publik hero video, Modal Panduan Onboarding (`UserGuideModal`), PWA | Problem 2: Peramalan Permintaan Stok (Forecasting) | Template caption & deskripsi promo | **Selesai** |
-| **4. Cerdas & DS** | Analitik lanjutan & Simulator | Endpoint analitik terpadu | Sinkronisasi kartu laporan frontend dengan riset DS & simulator restok ML | Problem 3: Simulator Kebutuhan Restok Cerdas (Random Forest) & Dashboard Streamlit | Tanya-jawab asisten cerdas toko | **Dalam Integrasi** |
-| **5. Uji & serah terima**| UAT, finalisasi, dokumentasi | Pengujian end-to-end, hardening | Uji lintas perangkat (HP/tablet/PC), 0 error Oxlint | Dokumentasi model & metrik evaluasi | Evaluasi output & safety guardrail | **Menuju Final** |
+| **4. Cerdas & DS** | Analitik lanjutan, Gen AI & Streamlit Cloud | Endpoint `/analytics/*` & `/ai/*` (PR #25, #39, #41) | `AiChatModal`, `PromoCaptionModal`, sinkronisasi kartu DS & simulator restok (PR #31, #34) | Riset 2.208 transaksi (`notebooks/`), `rf_demand_model`, JSON `output/`, `dashboard/dashboard.py` & deploy `azizah-frozen-food-dashboard.streamlit.app` (`ds-fasttrack`) | Layanan FastAPI `generative-ai-service` & integrasi function calling JSON | **Selesai / Terintegrasi** |
+| **5. Uji & serah terima**| UAT, finalisasi, dokumentasi | Finalisasi backend & skema Prisma Neon (PR #41) | Sinkronisasi katalog publik penuh, Hold Cart, Multi-Item WA Cart + Maps, dan 0 error Oxlint | Dokumentasi metrik, model `rf_demand_model`, dan `requirements.txt` terkunci | Evaluasi output & safety guardrail | **Menuju Final** |
 
 Titik kendali (checkpoint):
 - **CP1** (Fase 1 Selesai): Login kasir/owner berjalan, database PostgreSQL Neon ter-seed dan tersambung penuh ke CRUD produk & kategori via REST API.
