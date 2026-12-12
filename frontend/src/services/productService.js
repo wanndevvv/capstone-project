@@ -443,8 +443,30 @@ export async function getLowStockProductsApi(limit = 10) {
  */
 export async function getPublicProductsApi() {
   try {
-    const response = await apiClient.get('/public/products');
-    if (response.data && response.data.success && Array.isArray(response.data.data)) {
+    // Minta limit maksimal per halaman dan gabungkan seluruh halaman agar jumlah produk publik sinkron dengan dashboard
+    const firstResponse = await apiClient.get('/public/products', {
+      params: { page: 1, limit: 100 },
+    });
+
+    if (firstResponse.data && firstResponse.data.success && Array.isArray(firstResponse.data.data)) {
+      let allItems = [...firstResponse.data.data];
+      const totalPages = Number(firstResponse.data.meta?.totalPages) || 1;
+
+      if (totalPages > 1) {
+        const remainingRequests = [];
+        for (let page = 2; page <= totalPages; page += 1) {
+          remainingRequests.push(
+            apiClient.get('/public/products', { params: { page, limit: 100 } })
+          );
+        }
+        const remainingResponses = await Promise.all(remainingRequests);
+        remainingResponses.forEach((res) => {
+          if (res.data?.success && Array.isArray(res.data.data)) {
+            allItems = allItems.concat(res.data.data);
+          }
+        });
+      }
+
       // Ambil cache produk lokal sebagai sumber data pelengkap stok jika diperlukan
       let localProducts = [];
       try {
@@ -454,7 +476,7 @@ export async function getPublicProductsApi() {
         localProducts = [];
       }
 
-      return response.data.data.map((item) => {
+      return allItems.map((item) => {
         const img = item.imageUrl || item.image || '/logo-azizah.png';
         const categoryId = item.category?.id || item.categoryId || 'all';
         const categoryName = item.category?.name || item.categoryName || 'Makanan Beku';
