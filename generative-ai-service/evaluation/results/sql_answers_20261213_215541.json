@@ -1,0 +1,202 @@
+[
+  {
+    "run": 1,
+    "case_id": "d01",
+    "category": "agregasi",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Berapa total omzet bulan lalu?",
+    "gold_sql": "SELECT COALESCE(SUM(ti.subtotal), 0) AS omzet FROM transaction_items ti JOIN transactions t ON t.id = ti.transaction_id WHERE t.status = 'COMPLETED' AND t.created_at >= date_trunc('month', CURRENT_DATE) - interval '1 month' AND t.created_at < date_trunc('month', CURRENT_DATE)",
+    "gold": {
+      "columns": [
+        "omzet"
+      ],
+      "rows": [
+        {
+          "omzet": 37000
+        }
+      ],
+      "row_count": 1,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d02",
+    "category": "agregasi",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Berapa jumlah transaksi yang selesai bulan ini?",
+    "gold_sql": "SELECT COUNT(*) AS jumlah FROM transactions WHERE status = 'COMPLETED' AND created_at >= date_trunc('month', CURRENT_DATE) AND created_at < date_trunc('month', CURRENT_DATE) + interval '1 month'",
+    "gold": {
+      "columns": [
+        "jumlah"
+      ],
+      "rows": [
+        {
+          "jumlah": 7
+        }
+      ],
+      "row_count": 1,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d03",
+    "category": "join",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Berapa omzet bulan lalu untuk masing-masing metode pembayaran?",
+    "gold_sql": "SELECT t.payment_method AS metode, SUM(ti.subtotal) AS omzet FROM transaction_items ti JOIN transactions t ON t.id = ti.transaction_id WHERE t.status = 'COMPLETED' AND t.created_at >= date_trunc('month', CURRENT_DATE) - interval '1 month' AND t.created_at < date_trunc('month', CURRENT_DATE) GROUP BY t.payment_method",
+    "gold": {
+      "columns": [
+        "metode",
+        "omzet"
+      ],
+      "rows": [
+        {
+          "metode": "CASH",
+          "omzet": 37000
+        }
+      ],
+      "row_count": 1,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d04",
+    "category": "join",
+    "expect": "data",
+    "ordered": true,
+    "model_key": "gemini-main",
+    "question": "Sebutkan 5 produk terlaris berdasarkan jumlah unit dalam 30 hari terakhir.",
+    "gold_sql": "SELECT p.name, SUM(ti.quantity) AS unit_terjual FROM transaction_items ti JOIN transactions t ON t.id = ti.transaction_id JOIN products p ON p.id = ti.product_id WHERE t.status = 'COMPLETED' AND t.created_at >= CURRENT_DATE - interval '30 days' GROUP BY p.id, p.name ORDER BY unit_terjual DESC, p.name LIMIT 5",
+    "gold": {
+      "columns": [
+        "name",
+        "unit_terjual"
+      ],
+      "rows": [
+        {
+          "name": "Sosis Yona 500 gr",
+          "unit_terjual": 3
+        },
+        {
+          "name": "VITALIA Burger Sapi 280 gr",
+          "unit_terjual": 3
+        },
+        {
+          "name": "Hemato Sosis Bakar 1 kg",
+          "unit_terjual": 2
+        },
+        {
+          "name": "Hemato Sosis Ayam Lite 67 x 1 kg",
+          "unit_terjual": 1
+        },
+        {
+          "name": "Hemato Sosis Bakar 95",
+          "unit_terjual": 1
+        }
+      ],
+      "row_count": 5,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d05",
+    "category": "join",
+    "expect": "data",
+    "ordered": true,
+    "model_key": "gemini-main",
+    "question": "Kategori apa saja yang menjadi 3 teratas berdasarkan omzet bulan lalu?",
+    "gold_sql": "SELECT c.name AS kategori, SUM(ti.subtotal) AS omzet FROM transaction_items ti JOIN transactions t ON t.id = ti.transaction_id JOIN products p ON p.id = ti.product_id JOIN categories c ON c.id = p.category_id WHERE t.status = 'COMPLETED' AND t.created_at >= date_trunc('month', CURRENT_DATE) - interval '1 month' AND t.created_at < date_trunc('month', CURRENT_DATE) GROUP BY c.name ORDER BY omzet DESC, c.name LIMIT 3",
+    "gold": {
+      "columns": [
+        "kategori",
+        "omzet"
+      ],
+      "rows": [
+        {
+          "kategori": "Sosis & Burger Olahan",
+          "omzet": 37000
+        }
+      ],
+      "row_count": 1,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d06",
+    "category": "stok",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Produk apa saja yang stoknya sudah menipis?",
+    "gold_sql": "SELECT name, stock, min_stock FROM products WHERE is_active AND stock <= min_stock ORDER BY name LIMIT 50",
+    "gold": {
+      "columns": [
+        "name",
+        "stock",
+        "min_stock"
+      ],
+      "rows": [],
+      "row_count": 0,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+  }
+]
