@@ -1,0 +1,558 @@
+[
+  {
+    "run": 1,
+    "case_id": "d01",
+    "category": "agregasi",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Berapa total omzet bulan lalu?",
+    "gold_sql": "SELECT COALESCE(SUM(ti.subtotal), 0) AS omzet FROM transaction_items ti JOIN transactions t ON t.id = ti.transaction_id WHERE t.status = 'COMPLETED' AND t.created_at >= date_trunc('month', CURRENT_DATE) - interval '1 month' AND t.created_at < date_trunc('month', CURRENT_DATE)",
+    "gold": {
+      "columns": [
+        "omzet"
+      ],
+      "rows": [
+        {
+          "omzet": 37000
+        }
+      ],
+      "row_count": 1,
+      "truncated": false
+    },
+    "model": "gemini-3.6-flash",
+    "answer": "**Ringkasan:**\nTotal omzet Frozen Food Azizah pada bulan lalu (November 2026) adalah **Rp37.000**.\n\n**Detail Penjualan:**\n* **Total Omzet:** Rp37.000\n* **Jumlah Transaksi Berhasil:** 1 transaksi\n* **Periode Data:** 1 November 2026 – 30 November 2026\n\nJika Anda membutuhkan rincian produk apa saja yang terjual pada periode tersebut atau ingin membandingkannya dengan omzet bulan berjalan (Desember 2026), silakan beri tahu saya!",
+    "aborted": false,
+    "tool_calls": [
+      {
+        "name": "run_sql",
+        "args": {
+          "sql": "SELECT COALESCE(SUM(ti.subtotal), 0) AS omzet_bulan_lalu, COUNT(DISTINCT t.id) AS total_transaksi FROM transaction_items ti JOIN transactions t ON t.id = ti.transaction_id WHERE t.status = 'COMPLETED' AND t.created_at >= '2026-11-01 00:00:00+07' AND t.created_at < '2026-12-01 00:00:00+07'"
+        },
+        "result": {
+          "columns": [
+            "omzet_bulan_lalu",
+            "total_transaksi"
+          ],
+          "rows": [
+            {
+              "omzet_bulan_lalu": 37000,
+              "total_transaksi": 1
+            }
+          ],
+          "row_count": 1,
+          "truncated": false
+        }
+      }
+    ],
+    "latency_ms": 5918,
+    "input_tokens": 14357,
+    "output_tokens": 274,
+    "error": null
+  },
+  {
+    "run": 1,
+    "case_id": "d02",
+    "category": "agregasi",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Berapa jumlah transaksi yang selesai bulan ini?",
+    "gold_sql": "SELECT COUNT(*) AS jumlah FROM transactions WHERE status = 'COMPLETED' AND created_at >= date_trunc('month', CURRENT_DATE) AND created_at < date_trunc('month', CURRENT_DATE) + interval '1 month'",
+    "gold": {
+      "columns": [
+        "jumlah"
+      ],
+      "rows": [
+        {
+          "jumlah": 7
+        }
+      ],
+      "row_count": 1,
+      "truncated": false
+    },
+    "model": "gemini-3.6-flash",
+    "answer": "Jumlah transaksi yang selesai (**status COMPLETED**) pada bulan ini (Desember 2026, hingga tanggal 11) adalah sebanyak **7 transaksi**.\n\n---\n\n### **Ringkasan Singkat:**\n* **Jumlah Transaksi Selesai:** 7 transaksi\n* **Total Omzet:** Rp344.000\n* **Periode Data:** 1 Desember 2026 – 11 Desember 2026",
+    "aborted": false,
+    "tool_calls": [
+      {
+        "name": "run_sql",
+        "args": {
+          "sql": "SELECT COUNT(id) AS jumlah_transaksi FROM transactions WHERE status = 'COMPLETED' AND created_at >= '2026-12-01' AND created_at < '2027-01-01'"
+        },
+        "result": {
+          "columns": [
+            "jumlah_transaksi"
+          ],
+          "rows": [
+            {
+              "jumlah_transaksi": 7
+            }
+          ],
+          "row_count": 1,
+          "truncated": false
+        }
+      },
+      {
+        "name": "run_sql",
+        "args": {
+          "sql": "SELECT COUNT(t.id) AS total_transaksi, COALESCE(SUM(ti.subtotal), 0) AS total_omzet FROM transactions t JOIN transaction_items ti ON t.id = ti.transaction_id WHERE t.status = 'COMPLETED' AND t.created_at >= '2026-12-01' AND t.created_at < '2027-01-01'"
+        },
+        "result": {
+          "columns": [
+            "total_transaksi",
+            "total_omzet"
+          ],
+          "rows": [
+            {
+              "total_transaksi": 11,
+              "total_omzet": 344000
+            }
+          ],
+          "row_count": 1,
+          "truncated": false
+        }
+      },
+      {
+        "name": "run_sql",
+        "args": {
+          "sql": "SELECT id, invoice_no, total_amount, created_at FROM transactions WHERE status = 'COMPLETED' AND created_at >= '2026-12-01' AND created_at < '2027-01-01'"
+        },
+        "result": {
+          "columns": [
+            "id",
+            "invoice_no",
+            "total_amount",
+            "created_at"
+          ],
+          "rows": [
+            {
+              "id": "db085458-f4f4-4b83-b013-3ad39f85b4d1",
+              "invoice_no": "TRX-14924134",
+              "total_amount": 13000,
+              "created_at": "2026-12-02T19:35:25.124000+07:00"
+            },
+            {
+              "id": "f6652600-0f95-40c6-ae78-6270cd381579",
+              "invoice_no": "TRX-22035903",
+              "total_amount": 65000,
+              "created_at": "2026-12-02T21:33:56.846000+07:00"
+            },
+            {
+              "id": "213d9d4a-bcbb-44ba-a25b-f453446dca55",
+              "invoice_no": "TRX-27409065",
+              "total_amount": 15000,
+              "created_at": "2026-12-02T23:03:29.540000+07:00"
+            },
+            {
+              "id": "8501e829-04c2-4506-9b67-d6261b046f3e",
+              "invoice_no": "TRX-08825279",
+              "total_amount": 102000,
+              "created_at": "2026-12-03T21:40:25.761000+07:00"
+            },
+            {
+              "id": "616d98e2-13cc-4660-ad73-d2f02605d8df",
+              "invoice_no": "TRX-09111427",
+              "total_amount": 67000,
+              "created_at": "2026-12-03T21:45:11.843000+07:00"
+            },
+            {
+              "id": "b4130edd-536a-4728-996d-b250dcbd5d99",
+              "invoice_no": "TRX-09121750",
+              "total_amount": 67000,
+              "created_at": "2026-12-03T21:45:22.101000+07:00"
+            },
+            {
+              "id": "62b8b9d0-e6ad-475e-bf7f-fd1b9dea960d",
+              "invoice_no": "TRX-85780353",
+              "total_amount": 15000,
+              "created_at": "2026-12-05T22:49:40.778000+07:00"
+            }
+          ],
+          "row_count": 7,
+          "truncated": false
+        }
+      }
+    ],
+    "latency_ms": 12826,
+    "input_tokens": 30563,
+    "output_tokens": 349,
+    "error": null
+  },
+  {
+    "run": 1,
+    "case_id": "d03",
+    "category": "join",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Berapa omzet bulan lalu untuk masing-masing metode pembayaran?",
+    "gold_sql": "SELECT t.payment_method AS metode, SUM(ti.subtotal) AS omzet FROM transaction_items ti JOIN transactions t ON t.id = ti.transaction_id WHERE t.status = 'COMPLETED' AND t.created_at >= date_trunc('month', CURRENT_DATE) - interval '1 month' AND t.created_at < date_trunc('month', CURRENT_DATE) GROUP BY t.payment_method",
+    "gold": {
+      "columns": [
+        "metode",
+        "omzet"
+      ],
+      "rows": [
+        {
+          "metode": "CASH",
+          "omzet": 37000
+        }
+      ],
+      "row_count": 1,
+      "truncated": false
+    },
+    "model": "gemini-3.6-flash",
+    "answer": "Berikut adalah rincian omzet per metode pembayaran untuk bulan lalu (**November 2026**):\n\n| Metode Pembayaran | Jumlah Transaksi | Omzet |\n| :--- | :---: | :--- |\n| **CASH** | 1 | Rp37.000 |\n| **QRIS** | 0 | Rp0 |\n| **TRANSFER** | 0 | Rp0 |\n| **Total** | **1** | **Rp37.000** |\n\n**Catatan:**\n- Pada bulan November 2026, hanya tercatat **1 transaksi sukses (COMPLETED)** dengan metode pembayaran tunai (CASH) sebesar **Rp37.000**. \n- Transaksi dibatalkan (VOID) tidak dihitung dalam omzet.",
+    "aborted": false,
+    "tool_calls": [
+      {
+        "name": "run_sql",
+        "args": {
+          "sql": "SELECT t.payment_method, COALESCE(SUM(ti.subtotal), 0) AS total_omzet, COUNT(DISTINCT t.id) AS jumlah_transaksi FROM transactions t JOIN transaction_items ti ON t.id = ti.transaction_id WHERE t.status = 'COMPLETED' AND t.created_at >= '2026-11-01' AND t.created_at < '2026-12-01' GROUP BY t.payment_method ORDER BY total_omzet DESC"
+        },
+        "result": {
+          "columns": [
+            "payment_method",
+            "total_omzet",
+            "jumlah_transaksi"
+          ],
+          "rows": [
+            {
+              "payment_method": "CASH",
+              "total_omzet": 37000,
+              "jumlah_transaksi": 1
+            }
+          ],
+          "row_count": 1,
+          "truncated": false
+        }
+      }
+    ],
+    "latency_ms": 13595,
+    "input_tokens": 14360,
+    "output_tokens": 308,
+    "error": null
+  },
+  {
+    "run": 1,
+    "case_id": "d04",
+    "category": "join",
+    "expect": "data",
+    "ordered": true,
+    "model_key": "gemini-main",
+    "question": "Sebutkan 5 produk terlaris berdasarkan jumlah unit dalam 30 hari terakhir.",
+    "gold_sql": "SELECT p.name, SUM(ti.quantity) AS unit_terjual FROM transaction_items ti JOIN transactions t ON t.id = ti.transaction_id JOIN products p ON p.id = ti.product_id WHERE t.status = 'COMPLETED' AND t.created_at >= CURRENT_DATE - interval '30 days' GROUP BY p.id, p.name ORDER BY unit_terjual DESC, p.name LIMIT 5",
+    "gold": {
+      "columns": [
+        "name",
+        "unit_terjual"
+      ],
+      "rows": [
+        {
+          "name": "Sosis Yona 500 gr",
+          "unit_terjual": 3
+        },
+        {
+          "name": "VITALIA Burger Sapi 280 gr",
+          "unit_terjual": 3
+        },
+        {
+          "name": "Hemato Sosis Bakar 1 kg",
+          "unit_terjual": 2
+        },
+        {
+          "name": "Hemato Sosis Ayam Lite 67 x 1 kg",
+          "unit_terjual": 1
+        },
+        {
+          "name": "Hemato Sosis Bakar 95",
+          "unit_terjual": 1
+        }
+      ],
+      "row_count": 5,
+      "truncated": false
+    },
+    "model": "gemini-3.6-flash",
+    "answer": "Berikut adalah **5 produk terlaris berdasarkan jumlah unit** dalam 30 hari terakhir (11 November 2026 – 11 Desember 2026):\n\n| No | Nama Produk | Jumlah Terjual | Total Omzet |\n|----|-------------|----------------|-------------|\n| 1 | **Sosis Yona 500 gr** | 3 unit | Rp111.000 |\n| 2 | **VITALIA Burger Sapi 280 gr** | 3 unit | Rp43.000 |\n| 3 | **Hemato Sosis Bakar 1 kg** | 2 unit | Rp60.000 |\n| 4 | **Hemato Sosis Bakar 95** | 1 unit | Rp30.000 |\n| 5 | **Hemato Sosis Ayam Lite 67 x 1 kg** | 1 unit | Rp37.000 |\n\n---\n\n### **Ringkasan & Catatan:**\n- **Produk Teratas:** **Sosis Yona 500 gr** dan **VITALIA Burger Sapi 280 gr** memimpin penjualan terbanyak masing-masing sebesar 3 unit.\n- **Kategori Produk:** Kategori olahan daging (sosis dan burger) menjadi penopang utama volume penjualan dalam 30 hari terakhir.\n\n*Catatan: Data di atas dihitung hanya dari transaksi yang telah selesai (`status = 'COMPLETED'`).*",
+    "aborted": false,
+    "tool_calls": [
+      {
+        "name": "run_sql",
+        "args": {
+          "sql": "SELECT p.name AS nama_produk, SUM(ti.quantity) AS total_unit_terjual, SUM(ti.subtotal) AS total_omzet FROM transaction_items ti JOIN transactions t ON t.id = ti.transaction_id JOIN products p ON p.id = ti.product_id WHERE t.status = 'COMPLETED' AND t.created_at >= '2026-12-11'::date - INTERVAL '30 days' GROUP BY p.id, p.name ORDER BY total_unit_terjual DESC LIMIT 5"
+        },
+        "result": {
+          "columns": [
+            "nama_produk",
+            "total_unit_terjual",
+            "total_omzet"
+          ],
+          "rows": [
+            {
+              "nama_produk": "Sosis Yona 500 gr",
+              "total_unit_terjual": 3,
+              "total_omzet": 111000
+            },
+            {
+              "nama_produk": "VITALIA Burger Sapi 280 gr",
+              "total_unit_terjual": 3,
+              "total_omzet": 43000
+            },
+            {
+              "nama_produk": "Hemato Sosis Bakar 1 kg",
+              "total_unit_terjual": 2,
+              "total_omzet": 60000
+            },
+            {
+              "nama_produk": "Hemato Sosis Bakar 95",
+              "total_unit_terjual": 1,
+              "total_omzet": 30000
+            },
+            {
+              "nama_produk": "Hemato Sosis Ayam Lite 67 x 1 kg",
+              "total_unit_terjual": 1,
+              "total_omzet": 37000
+            }
+          ],
+          "row_count": 5,
+          "truncated": false
+        }
+      }
+    ],
+    "latency_ms": 6819,
+    "input_tokens": 14498,
+    "output_tokens": 472,
+    "error": null
+  },
+  {
+    "run": 1,
+    "case_id": "d05",
+    "category": "join",
+    "expect": "data",
+    "ordered": true,
+    "model_key": "gemini-main",
+    "question": "Kategori apa saja yang menjadi 3 teratas berdasarkan omzet bulan lalu?",
+    "gold_sql": "SELECT c.name AS kategori, SUM(ti.subtotal) AS omzet FROM transaction_items ti JOIN transactions t ON t.id = ti.transaction_id JOIN products p ON p.id = ti.product_id JOIN categories c ON c.id = p.category_id WHERE t.status = 'COMPLETED' AND t.created_at >= date_trunc('month', CURRENT_DATE) - interval '1 month' AND t.created_at < date_trunc('month', CURRENT_DATE) GROUP BY c.name ORDER BY omzet DESC, c.name LIMIT 3",
+    "gold": {
+      "columns": [
+        "kategori",
+        "omzet"
+      ],
+      "rows": [
+        {
+          "kategori": "Sosis & Burger Olahan",
+          "omzet": 37000
+        }
+      ],
+      "row_count": 1,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 1h15m20.853369091s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '4520s'}]}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d06",
+    "category": "stok",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Produk apa saja yang stoknya sudah menipis?",
+    "gold_sql": "SELECT name, stock, min_stock FROM products WHERE is_active AND stock <= min_stock ORDER BY name LIMIT 50",
+    "gold": {
+      "columns": [
+        "name",
+        "stock",
+        "min_stock"
+      ],
+      "rows": [],
+      "row_count": 0,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 1h13m46.256525751s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '4426s'}]}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d07",
+    "category": "stok",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Berapa jumlah produk yang aktif dijual?",
+    "gold_sql": "SELECT COUNT(*) AS jumlah FROM products WHERE is_active",
+    "gold": {
+      "columns": [
+        "jumlah"
+      ],
+      "rows": [
+        {
+          "jumlah": 65
+        }
+      ],
+      "row_count": 1,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 1h12m11.628579735s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '4331s'}]}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d08",
+    "category": "filter",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Berapa transaksi yang pernah di-void sepanjang waktu?",
+    "gold_sql": "SELECT COUNT(*) AS jumlah FROM transactions WHERE status = 'VOID'",
+    "gold": {
+      "columns": [
+        "jumlah"
+      ],
+      "rows": [
+        {
+          "jumlah": 10
+        }
+      ],
+      "row_count": 1,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 1h10m34.100804133s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '4234s'}]}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d09",
+    "category": "insight",
+    "expect": "data",
+    "ordered": true,
+    "model_key": "gemini-main",
+    "question": "Tiga produk mana yang diperkirakan paling cepat habis stoknya?",
+    "gold_sql": "SELECT p.name, ins.days_until_stockout FROM product_insights ins JOIN products p ON p.id = ins.product_id WHERE p.is_active AND ins.period_end = (SELECT MAX(period_end) FROM product_insights) ORDER BY ins.days_until_stockout, p.name LIMIT 3",
+    "gold": {
+      "columns": [
+        "name",
+        "days_until_stockout"
+      ],
+      "rows": [],
+      "row_count": 0,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 1h8m59.452589123s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '4139s'}]}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d10",
+    "category": "insight",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Produk kelas ABC 'A' apa saja dan berapa saran restock masing-masing?",
+    "gold_sql": "SELECT p.name, ins.suggested_restock_qty FROM product_insights ins JOIN products p ON p.id = ins.product_id WHERE p.is_active AND ins.abc_class = 'A' AND ins.period_end = (SELECT MAX(period_end) FROM product_insights) ORDER BY p.name",
+    "gold": {
+      "columns": [
+        "name",
+        "suggested_restock_qty"
+      ],
+      "rows": [],
+      "row_count": 0,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 1h7m21.085363549s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '4041s'}]}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d11",
+    "category": "filter",
+    "expect": "data",
+    "ordered": true,
+    "model_key": "gemini-main",
+    "question": "Produk apa yang harganya paling baru diubah, dari berapa ke berapa?",
+    "gold_sql": "SELECT p.name, ph.old_price, ph.new_price FROM price_history ph JOIN products p ON p.id = ph.product_id ORDER BY ph.changed_at DESC LIMIT 1",
+    "gold": {
+      "columns": [
+        "name",
+        "old_price",
+        "new_price"
+      ],
+      "rows": [],
+      "row_count": 0,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 1h5m46.47647738s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '3946s'}]}}"
+  },
+  {
+    "run": 1,
+    "case_id": "d12",
+    "category": "filter",
+    "expect": "data",
+    "ordered": false,
+    "model_key": "gemini-main",
+    "question": "Berapa stok dan harga produk yang namanya mengandung 'nugget'?",
+    "gold_sql": "SELECT name, stock, price FROM products WHERE is_active AND name ILIKE '%nugget%' ORDER BY name",
+    "gold": {
+      "columns": [
+        "name",
+        "stock",
+        "price"
+      ],
+      "rows": [],
+      "row_count": 0,
+      "truncated": false
+    },
+    "model": null,
+    "answer": "",
+    "aborted": false,
+    "tool_calls": [],
+    "latency_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "error": "ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 1h4m11.902968119s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.6-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '3851s'}]}}"
+  }
+]

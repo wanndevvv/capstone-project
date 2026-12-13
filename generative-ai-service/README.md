@@ -253,7 +253,37 @@ python -m evaluation.judge .\evaluation\results\answers_20261111_140237.json
 
 ---
 
-## Cara Menjalankan Proyek
+## Cara cepat menjalankan aplikasi web
+
+Buka terminal **PowerShell** di root project:
+
+```powershell
+cd C:\Users\alif\capstone-project
+npm run dev
+```
+
+Perintah ini otomatis:
+
+- Copy `backend\.env.example` bila belum ada
+- Install dependency frontend/backend
+- Jalankan Prisma generate
+- Jalankan backend + frontend
+
+Buka:
+
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:3000`
+- Swagger: `http://localhost:3000/api-docs`
+
+Prasyarat:
+
+- Node.js dan npm
+- Python
+- Koneksi database PostgreSQL sudah disediakan di `backend\.env`
+
+---
+
+## Cara development genAI service
 
 Panduan berikut menjalankan **layanan AI FastAPI** secara lokal. Jalankan perintah dari PowerShell.
 
@@ -300,6 +330,17 @@ Hentikan server dengan `Ctrl+C` di terminal.
 
 ---
 
+## cara test function calling
+
+```
+cd generative AI service
+
+.\.venv\Scripts\python.exe -m pytest -q
+
+```
+
+---
+
 ## Panduan Penggunaan Singkat
 
 1. **Masukkan data produk** dan stok awal.
@@ -323,55 +364,52 @@ Hentikan server dengan `Ctrl+C` di terminal.
 
 ## Struktur file generative AI service
 
-
 ```text
-
 generative-ai-service/
-├── .env.example              # Contoh konfigurasi lokal. Salin menjadi .env dan isi API key;
-│                             
-├── requirements.txt          # Daftar dependency layanan dan evaluasi
-│                             
-├── README.md                 # Dokumentasi cara menjalankan API dan evaluasi model.
+├── .env.example              # Template konfigurasi lokal; salin menjadi .env dan isi API key.
+├── requirements.txt          # Dependency Python untuk API dan evaluasi.
+├── README.md                 # Panduan setup, penggunaan API, evaluasi, dan struktur service.
 ├── app/
-│   ├── main.py               # Membuat aplikasi FastAPI, memasang router API, dan menyediakan
-│   │                         # endpoint /health untuk mengecek status layanan.
-│   ├── config.py             # Membaca konfigurasi dari environment/.env, seperti API key,
-│   │                         # model utama dan alternatif, model default, serta batas riwayat.
-│   ├── schemas.py            # Skema request dan response Pydantic. Mendefinisikan validasi
-│   │                         # input chat dan bentuk data yang dikembalikan API.
+│   ├── main.py               # Membuat aplikasi FastAPI dan endpoint GET /health.
+│   ├── config.py             # Membaca environment dan mengatur model, database, serta batas SQL.
+│   ├── schemas.py            # Skema Pydantic untuk pesan, request chat, dan response chat.
 │   ├── api/
 │   │   ├── __init__.py       # Menandai folder api sebagai package Python.
-│   │   └── routes.py         # Endpoint POST /chat dan GET /models. Mengatur request,
-│   │                         # riwayat percakapan, pemilihan provider, dan response API.
+│   │   └── routes.py         # Endpoint POST /chat dan GET /models; memilih provider dan
+│   │                         # meneruskan hasil generasi ke response API.
 │   └── services/
 │       ├── __init__.py       # Menandai folder services sebagai package Python.
-│       ├── prompts.py        # System prompt yang menetapkan peran dan aturan asisten bisnis.
-│       └── llm/
+│       ├── prompts.py        # System prompt dan instruksi asisten bisnis.
+│       ├── llm/
 │           ├── __init__.py   # Menandai folder llm sebagai package Python.
-│           ├── registry.py   # Mendaftarkan konfigurasi model dan memilih provider melalui
-│           │                 # get_provider(). Tambahkan entri di sini untuk membandingkan
-│           │                 # konfigurasi model lain.
-│           ├── base.py       # Kontrak umum LLMProvider dan bentuk hasil LLMResult, agar
-│           │                 # endpoint tidak bergantung pada implementasi provider tertentu.
-│           └── gemini.py     # Provider Gemini: mengirim prompt dan riwayat, mencoba ulang
-│                             # saat gangguan server, serta mencatat latensi dan token.
+│           ├── registry.py   # Mendaftarkan konfigurasi model dan menyediakan get_provider().
+│           ├── base.py       # Kontrak LLMProvider, LLMResult, dan ToolLoopAbort.
+│           └── gemini.py     # Implementasi provider Gemini, termasuk tool calling dan retry.
+│       ├── sqltool/
+│       │   ├── __init__.py   # Menandai folder sqltool sebagai package Python.
+│       │   ├── executor.py   # Menjalankan query SELECT ke database dan membatasi hasilnya.
+│       │   ├── tool.py       # Mendefinisikan tool run_sql dan mengelola percobaan/perbaikan SQL.
+│       │   └── validator.py  # Memvalidasi SQL dan membatasi tabel serta operasi yang diizinkan.
+│       └── test/
+│           ├── test_gemini_provider.py # Tes provider Gemini tanpa memanggil API sungguhan.
+│           └── test_sql_validator.py   # Tes query SQL yang diizinkan dan ditolak.
 ├── data/
 │   └── eval/
-│       └── test_set.json     # Pertanyaan uji dan poin acuan untuk mengevaluasi jawaban model.
+│       └── sql_test_set.json # Kasus evaluasi Text-to-SQL beserta SQL dan hasil acuannya.
 └── evaluation/
     ├── __init__.py           # Menandai folder evaluation sebagai package Python.
-    ├── run_eval.py           # Menjalankan test set ke model terpilih dan menyimpan jawaban
-    │                         # beserta metriknya ke evaluation/results/.
-    ├── judge.py              # Menilai jawaban dengan model judge dan menghasilkan CSV detail
-    │                         # serta ringkasan skor.
-    └── results/              # Hasil evaluasi JSON dan CSV. File baru dibuat saat evaluasi
-                              # dijalankan.
+    ├── run_eval.py           # Menjalankan evaluasi generasi jawaban umum.
+    ├── judge.py              # Menilai hasil evaluasi jawaban menggunakan model judge.
+    ├── run_sql_eval.py       # Menjalankan kasus Text-to-SQL dan menyimpan hasil dalam JSON.
+    ├── score_sql.py          # Membandingkan hasil SQL model dengan hasil acuan dan memberi skor.
+    └── results/              # Output evaluasi JSON/CSV; file hasil dibuat oleh skrip evaluasi.
 ```
 
 ---
 
-> ### ⚠️ Caution
+> [!NOTE]
 >
-> File ini bersifat dinamis. cek secara berkala untuk update 
+> File ini ditujukam untuk keperluan dokumentasi development chatbot, selain itu
+> File ini bersifat dinamis - cek secara berkala untuk update 
 
 ---
