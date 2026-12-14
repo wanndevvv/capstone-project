@@ -9,7 +9,7 @@ const { parseWitaDateBoundary } = require('../utils/timezone');
  */
 
 const getGenAiServiceUrl = () =>
-  process.env.GEN_AI_SERVICE_URL || process.env.FASTAPI_AI_URL || 'http://localhost:8000';
+  (process.env.GEN_AI_SERVICE_URL || process.env.FASTAPI_AI_URL || 'http://localhost:8000').replace(/\/+$/, '');
 const getInternalServiceKey = () =>
   process.env.INTERNAL_SERVICE_KEY || 'secret_internal_service_key_azizah_2026';
 
@@ -128,21 +128,38 @@ const chatWithAI = async (req, res, next) => {
     let latencyMs = 0;
     let inputTokens = 120;
     let outputTokens = 80;
+    let toolsUsed = [];
+    let sqlFailed = false;
 
-    // 1. Coba hubungi Service FastAPI Python
-    try {
-      const aiResponse = await axios.post(
+    const callFastApiChat = async (selectedModelKey) => {
+      return axios.post(
         `${getGenAiServiceUrl()}/chat`,
         {
           message,
           history,
-          model_key: model_key || undefined,
+          model_key: selectedModelKey || undefined,
         },
         {
           headers: forwardHeaders,
-          timeout: 30000, // Timeout 30 detik untuk mendukung multi-step tool calling
+          timeout: 35000, // Timeout 35 detik untuk mendukung multi-step SQL tool calling
         }
       );
+    };
+
+    // 1. Coba hubungi Service FastAPI Python (otomatis coba model alternatif bila kena rate limit 429/503)
+    try {
+      let aiResponse;
+      try {
+        aiResponse = await callFastApiChat(model_key);
+      } catch (primaryErr) {
+        const statusCode = primaryErr.response?.status;
+        if ((statusCode === 429 || statusCode === 503) && model_key !== 'gemini-alt') {
+          console.warn(`⚠️ Model ${model_key} terkena limit (${statusCode}), mencoba fallback ke gemini-alt...`);
+          aiResponse = await callFastApiChat('gemini-alt');
+        } else {
+          throw primaryErr;
+        }
+      }
 
       if (aiResponse.data && aiResponse.data.answer) {
         answer = aiResponse.data.answer;
@@ -151,6 +168,8 @@ const chatWithAI = async (req, res, next) => {
         latencyMs = aiResponse.data.latency_ms || Date.now() - startTime;
         inputTokens = aiResponse.data.input_tokens || inputTokens;
         outputTokens = aiResponse.data.output_tokens || outputTokens;
+        toolsUsed = Array.isArray(aiResponse.data.tools_used) ? aiResponse.data.tools_used : [];
+        sqlFailed = Boolean(aiResponse.data.sql_failed);
       }
     } catch (fastApiErr) {
       console.warn('⚠️ Service FastAPI offline/gagal, menggunakan analisis data riil database:', fastApiErr.message);
@@ -181,6 +200,8 @@ const chatWithAI = async (req, res, next) => {
         model,
         model_key: resModelKey,
         latency_ms: latencyMs,
+        tools_used: toolsUsed,
+        sql_failed: sqlFailed,
         tokens: {
           inputTokens,
           outputTokens,

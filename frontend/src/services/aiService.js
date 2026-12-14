@@ -10,11 +10,16 @@ import { apiClient } from './api';
  */
 export async function sendAiChatApi({ message, history = [], model_key = 'gemini-main' }) {
   try {
-    const response = await apiClient.post('/ai/chat', {
-      message,
-      history,
-      model_key,
-    });
+    // Beri timeout 45 detik agar multi-step SQL tool calling pada service AE tidak terputus timeout default 10 detik
+    const response = await apiClient.post(
+      '/ai/chat',
+      {
+        message,
+        history,
+        model_key,
+      },
+      { timeout: 45000 }
+    );
 
     if (response.data && response.data.success) {
       return {
