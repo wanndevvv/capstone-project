@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node src/scripts/smokeTest.js",
+    "vercel-build": "prisma generate",
     "dev": "nodemon -e js,json,yaml,yml src/App.js",
     "postinstall": "prisma skills sync || exit 0",
     "db:push": "prisma db push",
