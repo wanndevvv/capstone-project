@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Bot,
   Sparkles,
@@ -11,12 +11,17 @@ import {
   ShieldCheck,
   RotateCcw,
   FileText,
+  History,
+  MessageSquarePlus,
+  Trash2,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   sendAiChatApi,
   summarizeAiReportApi,
   generateAiCaptionApi,
 } from '../../services/aiService';
+import { useAuth } from '../../context/useAuth';
 
 /**
  * Pilihan aksi cepat konsultasi operasional Toko Frozen Food Azizah.
@@ -114,24 +119,121 @@ function getTodayIsoDate() {
   return new Date().toISOString().slice(0, 10);
 }
 
+const MAX_CHAT_SESSIONS = 25;
+const WELCOME_MESSAGE_TEXT =
+  'Halo Bu Ratna! Saya AZIZAH AI, asisten bisnis & operasional Toko Frozen Food Azizah.\n\nSaya siap membantu analisis penjualan, tren omset harian, rekomendasi restok produk, strategi promosi, hingga draf pesan medsos.';
+
 /**
- * Modal & Floating Chat Widget Asisten AI (Khusus Owner).
- * Mempertahankan identitas ikon, tata letak visual, dan nama resmi AZIZAH AI
- * dengan bahasa percakapan yang manusiawi dan komunikatif.
+ * Membuat pesan pembuka standar untuk sesi obrolan baru.
+ */
+function createWelcomeMessage() {
+  return {
+    role: 'assistant',
+    content: WELCOME_MESSAGE_TEXT,
+    time: getCurrentTimeString(),
+  };
+}
+
+/**
+ * Membuat objek sesi obrolan baru dengan ID unik.
+ */
+function createNewChatSession() {
+  const now = new Date().toISOString();
+  return {
+    id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    title: 'Obrolan Baru',
+    createdAt: now,
+    updatedAt: now,
+    messages: [createWelcomeMessage()],
+  };
+}
+
+/**
+ * Membentuk judul ringkas sesi obrolan dari pesan pertama pengguna.
+ */
+function buildSessionTitle(text) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return 'Obrolan Baru';
+  return clean.length > 44 ? `${clean.slice(0, 44)}...` : clean;
+}
+
+/**
+ * Memformat waktu pembaruan sesi menjadi label tanggal/jam ringkas.
+ */
+function formatSessionDateLabel(isoString) {
+  try {
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Membaca daftar sesi obrolan dari localStorage dengan validasi struktur.
+ */
+function loadStoredSessions(storageKey) {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const valid = parsed.filter(
+          (s) => s && typeof s.id === 'string' && Array.isArray(s.messages) && s.messages.length > 0
+        );
+        if (valid.length > 0) return valid.slice(0, MAX_CHAT_SESSIONS);
+      }
+    }
+  } catch {
+    // Abaikan error parsing storage
+  }
+  return [createNewChatSession()];
+}
+
+/**
+ * Wrapper utama modal AI agar state riwayat obrolan otomatis ter-reset bersih saat akun berganti.
  */
 export function AiChatModal() {
+  const { activeUser } = useAuth();
+  const storageKey = useMemo(() => {
+    const userPart = activeUser?.id || activeUser?.username || 'owner';
+    return `frozen_food_azizah_ai_chats_${String(userPart).toLowerCase()}`;
+  }, [activeUser?.id, activeUser?.username]);
+
+  return <AiChatModalInner key={storageKey} storageKey={storageKey} />;
+}
+
+/**
+ * Konten internal Modal & Floating Chat Widget Asisten AI (Khusus Owner).
+ */
+function AiChatModalInner({ storageKey }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [sessions, setSessions] = useState(() => loadStoredSessions(storageKey));
+  const [activeSessionId, setActiveSessionId] = useState(() => loadStoredSessions(storageKey)[0].id);
 
-  const [messages, setMessages] = useState([
-    {
-      role: 'assistant',
-      content:
-        'Halo Bu Ratna! Saya AZIZAH AI, asisten bisnis & operasional Toko Frozen Food Azizah.\n\nSaya siap membantu analisis penjualan, tren omset harian, rekomendasi restok produk, strategi promosi, hingga draf pesan medsos.',
-      time: getCurrentTimeString(),
-    },
-  ]);
+  // Simpan perubahan seluruh sesi obrolan ke localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(sessions.slice(0, MAX_CHAT_SESSIONS)));
+    } catch {
+      // Abaikan jika kuota penyimpanan penuh
+    }
+  }, [sessions, storageKey]);
+
+  const activeSession = useMemo(
+    () => sessions.find((s) => s.id === activeSessionId) || sessions[0],
+    [sessions, activeSessionId]
+  );
+  const messages = activeSession?.messages || [];
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
@@ -141,17 +243,71 @@ export function AiChatModal() {
   };
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !showHistory) {
       scrollToBottom();
       inputRef.current?.focus();
     }
-  }, [isOpen, messages, isLoading]);
+  }, [isOpen, showHistory, messages.length, isLoading]);
+
+  /**
+   * Menambahkan satu pesan ke sesi target secara aman meskipun pengguna berpindah sesi.
+   */
+  const appendMessageToSession = (targetId, msgObj) => {
+    setSessions((prev) => {
+      const now = new Date().toISOString();
+      const updated = prev.map((session) => {
+        if (session.id !== targetId) return session;
+        const shouldSetTitle = session.title === 'Obrolan Baru' && msgObj.role === 'user';
+        return {
+          ...session,
+          title: shouldSetTitle ? buildSessionTitle(msgObj.content) : session.title,
+          updatedAt: now,
+          messages: [...session.messages, msgObj],
+        };
+      });
+      // Urutkan sesi paling baru berinteraksi ke atas
+      return [...updated].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    });
+  };
+
+  // Handler Buat Obrolan Baru
+  const handleNewChat = () => {
+    const fresh = createNewChatSession();
+    setSessions((prev) => [fresh, ...prev].slice(0, MAX_CHAT_SESSIONS));
+    setActiveSessionId(fresh.id);
+    setShowHistory(false);
+    setInputText('');
+  };
+
+  // Handler Pilih Obrolan Lama dari Riwayat
+  const handleSelectSession = (sessionId) => {
+    setActiveSessionId(sessionId);
+    setShowHistory(false);
+  };
+
+  // Handler Hapus Satu Sesi Obrolan dari Riwayat
+  const handleDeleteSession = (e, sessionId) => {
+    e.stopPropagation();
+    setSessions((prev) => {
+      const remaining = prev.filter((s) => s.id !== sessionId);
+      if (remaining.length === 0) {
+        const fresh = createNewChatSession();
+        setActiveSessionId(fresh.id);
+        return [fresh];
+      }
+      if (sessionId === activeSessionId) {
+        setActiveSessionId(remaining[0].id);
+      }
+      return remaining;
+    });
+  };
 
   // Handler Kirim Pesan ke Layanan AI
   const handleSendMessage = async (textToSend) => {
     const query = (textToSend || inputText).trim();
-    if (!query || isLoading) return;
+    if (!query || isLoading || !activeSession) return;
 
+    const targetSessionId = activeSession.id;
     const currentTime = getCurrentTimeString();
 
     const userMessageObj = {
@@ -160,12 +316,17 @@ export function AiChatModal() {
       time: currentTime,
     };
 
-    const previousHistory = messages.map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
+    // Batasi riwayat maks 10 pesan terakhir & 2800 karakter agar lolos validasi schema backend
+    const previousHistory = messages
+      .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content && m.content.trim())
+      .slice(-10)
+      .map((m) => ({
+        role: m.role,
+        content: m.content.trim().slice(0, 2800),
+      }));
 
-    setMessages((prev) => [...prev, userMessageObj]);
+    appendMessageToSession(targetSessionId, userMessageObj);
+    setShowHistory(false);
     setInputText('');
     setIsLoading(true);
 
@@ -180,26 +341,26 @@ export function AiChatModal() {
       if (res.success && res.data?.answer) {
         replyContent = humanizeText(res.data.answer);
       } else {
-        replyContent = getSimulatedAiResponse(query);
+        const rawErr = res.error || '';
+        const friendlyErr =
+          rawErr.includes('prisma') || rawErr.includes("Can't reach database")
+            ? 'Server database / layanan AI sedang tidak terjangkau.'
+            : rawErr;
+        const reason = friendlyErr ? `Catatan: ${friendlyErr}\n\n` : '';
+        replyContent = `${reason}${getSimulatedAiResponse(query)}`;
       }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: replyContent,
-          time: getCurrentTimeString(),
-        },
-      ]);
+      appendMessageToSession(targetSessionId, {
+        role: 'assistant',
+        content: replyContent,
+        time: getCurrentTimeString(),
+      });
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: getSimulatedAiResponse(query),
-          time: getCurrentTimeString(),
-        },
-      ]);
+      appendMessageToSession(targetSessionId, {
+        role: 'assistant',
+        content: getSimulatedAiResponse(query),
+        time: getCurrentTimeString(),
+      });
     } finally {
       setIsLoading(false);
     }
@@ -207,14 +368,15 @@ export function AiChatModal() {
 
   // Handler Ringkasan Hari Ini
   const handleSummarizeToday = async () => {
-    if (isLoading) return;
+    if (isLoading || !activeSession) return;
+    const targetSessionId = activeSession.id;
     const today = getTodayIsoDate();
     const userMsg = {
       role: 'user',
       content: 'Bisa tolong rangkumkan hasil penjualan toko untuk hari ini?',
       time: getCurrentTimeString(),
     };
-    setMessages((prev) => [...prev, userMsg]);
+    appendMessageToSession(targetSessionId, userMsg);
     setIsLoading(true);
 
     try {
@@ -248,23 +410,17 @@ export function AiChatModal() {
           'Data transaksi hari ini masih terus dihimpun dari kasir. Pastikan transaksi kasir telah tersimpan agar rangkumannya bisa langsung ditinjau.';
       }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content,
-          time: getCurrentTimeString(),
-        },
-      ]);
+      appendMessageToSession(targetSessionId, {
+        role: 'assistant',
+        content,
+        time: getCurrentTimeString(),
+      });
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: 'Terjadi kendala saat menyusun rangkuman laporan: ' + (err.message || 'Koneksi terganggu'),
-          time: getCurrentTimeString(),
-        },
-      ]);
+      appendMessageToSession(targetSessionId, {
+        role: 'assistant',
+        content: 'Terjadi kendala saat menyusun rangkuman laporan: ' + (err.message || 'Koneksi terganggu'),
+        time: getCurrentTimeString(),
+      });
     } finally {
       setIsLoading(false);
     }
@@ -272,13 +428,14 @@ export function AiChatModal() {
 
   // Handler Draf Caption Promo Medsos
   const handleGenerateSampleCaption = async () => {
-    if (isLoading) return;
+    if (isLoading || !activeSession) return;
+    const targetSessionId = activeSession.id;
     const userMsg = {
       role: 'user',
       content: 'Bisa buatkan contoh draf tulisan promo medsos untuk produk toko?',
       time: getCurrentTimeString(),
     };
-    setMessages((prev) => [...prev, userMsg]);
+    appendMessageToSession(targetSessionId, userMsg);
     setIsLoading(true);
 
     try {
@@ -318,43 +475,43 @@ Yuk pesan sekarang sebelum kehabisan. Bisa langsung mampir ke gerai kami di Lupa
 #FrozenFoodAzizah #CamilanPraktis #NuggetCrispy #KulinerKapuas`;
       }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content,
-          time: getCurrentTimeString(),
-        },
-      ]);
+      appendMessageToSession(targetSessionId, {
+        role: 'assistant',
+        content,
+        time: getCurrentTimeString(),
+      });
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: `Berikut draf promo siap kirim:
+      appendMessageToSession(targetSessionId, {
+        role: 'assistant',
+        content: `Berikut draf promo siap kirim:
 
 Lagi bingung mau siapin camilan apa buat keluarga di rumah? Cobain aneka olahan beku dari Toko Frozen Food Azizah. Higienis, bergizi, dan praktis tinggal goreng.
 
 Langsung hubungi WhatsApp kami untuk info stok dan pemesanan cepat ya!
 
 #FrozenFoodAzizah #KulinerKapuas #MakananBeku`,
-          time: getCurrentTimeString(),
-        },
-      ]);
+        time: getCurrentTimeString(),
+      });
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleResetChat = () => {
-    setMessages([
-      {
-        role: 'assistant',
-        content:
-          'Halo Bu Ratna! Saya AZIZAH AI, asisten bisnis & operasional Toko Frozen Food Azizah.\n\nSaya siap membantu analisis penjualan, tren omset harian, rekomendasi restok produk, strategi promosi, hingga draf pesan medsos.',
-        time: getCurrentTimeString(),
-      },
-    ]);
+    if (!activeSession || isLoading) return;
+    const now = new Date().toISOString();
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.id === activeSession.id
+          ? {
+              ...s,
+              title: 'Obrolan Baru',
+              updatedAt: now,
+              messages: [createWelcomeMessage()],
+            }
+          : s
+      )
+    );
   };
 
   return (
@@ -417,9 +574,39 @@ Langsung hubungi WhatsApp kami untuk info stok dan pemesanan cepat ya!
             <div className="flex items-center gap-1">
               <button
                 type="button"
+                onClick={handleNewChat}
+                disabled={isLoading}
+                title="Obrolan Baru"
+                aria-label="Obrolan Baru"
+                className="p-1.5 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer disabled:opacity-40"
+              >
+                <MessageSquarePlus className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowHistory((prev) => !prev)}
+                title="Riwayat Obrolan"
+                aria-label="Riwayat Obrolan"
+                className={`relative p-1.5 rounded-full transition cursor-pointer ${
+                  showHistory
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-white/85 hover:text-white hover:bg-white/15'
+                }`}
+              >
+                <History className="w-4 h-4" />
+                {sessions.length > 1 && !showHistory && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-3.5 px-1 rounded-full bg-emerald-400 text-[9px] font-bold text-slate-900 flex items-center justify-center">
+                    {sessions.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={handleResetChat}
-                title="Bersihkan Percakapan"
-                className="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer"
+                disabled={isLoading}
+                title="Bersihkan Percakapan Ini"
+                aria-label="Bersihkan Percakapan Ini"
+                className="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer disabled:opacity-40"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
@@ -427,6 +614,7 @@ Langsung hubungi WhatsApp kami untuk info stok dan pemesanan cepat ya!
                 type="button"
                 onClick={() => setIsOpen(false)}
                 title="Tutup"
+                aria-label="Tutup"
                 className="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -434,8 +622,84 @@ Langsung hubungi WhatsApp kami untuk info stok dan pemesanan cepat ya!
             </div>
           </div>
 
-          {/* CHAT BODY / FEED PESAN */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/70 dark:bg-slate-950/60 selection:bg-blue-100 dark:selection:bg-blue-900">
+          {/* PANEL RIWAYAT OBROLAN ATAU FEED PESAN */}
+          {showHistory ? (
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/80 dark:bg-slate-950/70">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowHistory(false)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Kembali ke Chat</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNewChat}
+                  disabled={isLoading}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-50"
+                >
+                  <MessageSquarePlus className="w-3.5 h-3.5" />
+                  <span>Obrolan Baru</span>
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {sessions.map((session) => {
+                  const isActive = session.id === activeSession?.id;
+                  const userMsgCount = session.messages.filter((m) => m.role === 'user').length;
+                  return (
+                    <div
+                      key={session.id}
+                      onClick={() => handleSelectSession(session.id)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleSelectSession(session.id);
+                        }
+                      }}
+                      className={`group flex items-center justify-between gap-3 p-3 rounded-2xl border transition cursor-pointer ${
+                        isActive
+                          ? 'bg-blue-50/90 dark:bg-blue-950/40 border-blue-300 dark:border-blue-700 shadow-2xs'
+                          : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1 text-left">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                            {session.title}
+                          </span>
+                          {isActive && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-bold shrink-0">
+                              Aktif
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {userMsgCount} pertanyaan · {formatSessionDateLabel(session.updatedAt)}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteSession(e, session.id)}
+                        disabled={isLoading}
+                        title="Hapus Riwayat Ini"
+                        aria-label={`Hapus ${session.title}`}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition shrink-0 cursor-pointer disabled:opacity-40"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/70 dark:bg-slate-950/60 selection:bg-blue-100 dark:selection:bg-blue-900">
             {messages.map((msg, index) => {
               const isBot = msg.role === 'assistant';
 
@@ -523,6 +787,7 @@ Langsung hubungi WhatsApp kami untuk info stok dan pemesanan cepat ya!
 
             <div ref={messagesEndRef} />
           </div>
+          )}
 
           {/* FOOTER & INPUT BAR */}
           <div className="p-3.5 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 shrink-0">
