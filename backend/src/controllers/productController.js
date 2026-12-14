@@ -274,6 +274,18 @@ const updateProduct = async (req, res, next) => {
         });
       }
 
+      // Catat riwayat perubahan harga jika harga diubah melalui edit produk
+      if (updateData.price !== undefined && updateData.price !== existingProduct.price) {
+        await tx.priceHistory.create({
+          data: {
+            productId: id,
+            oldPrice: existingProduct.price,
+            newPrice: updateData.price,
+            changedBy: req.user?.id || null,
+          },
+        });
+      }
+
       return updated;
     });
 
