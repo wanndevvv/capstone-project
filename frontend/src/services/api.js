@@ -15,7 +15,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000, // Timeout 10 detik untuk menjaga keandalan respon
+  timeout: 30000, // Timeout 30 detik untuk mengakomodasi cold-start Neon DB & request AI
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',

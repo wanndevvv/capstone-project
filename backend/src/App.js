@@ -66,6 +66,10 @@ app.put("/api/v1/profile", authenticate, authorize("OWNER"), validate(updateStor
 app.use(errorHandler);
 
 const port = process.env.PORT || 3000;
-app.listen(port, () => {
-  console.log(`Server aktif berjalan pada port http://localhost:${port}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`Server aktif berjalan pada port http://localhost:${port}`);
+  });
+}
+
+module.exports = app;
