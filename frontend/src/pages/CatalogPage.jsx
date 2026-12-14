@@ -181,6 +181,33 @@ export function CatalogPage() {
   });
 
   const [isLoadingProducts, setIsLoadingProducts] = useState(() => products.length === 0);
+  const heroVideoRef = React.useRef(null);
+
+  // Pastikan video latar hero selalu memutar ulang otomatis di HP tanpa menampilkan tombol play/pause
+  useEffect(() => {
+    const videoEl = heroVideoRef.current;
+    if (!videoEl) return;
+
+    const tryPlay = () => {
+      videoEl.muted = true;
+      videoEl.defaultMuted = true;
+      const playPromise = videoEl.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {});
+      }
+    };
+
+    tryPlay();
+    const handleFirstInteract = () => {
+      if (videoEl.paused) tryPlay();
+    };
+    window.addEventListener('touchstart', handleFirstInteract, { passive: true, once: true });
+    window.addEventListener('click', handleFirstInteract, { passive: true, once: true });
+    return () => {
+      window.removeEventListener('touchstart', handleFirstInteract);
+      window.removeEventListener('click', handleFirstInteract);
+    };
+  }, []);
 
   // Pilih maksimal 8 produk perwakilan dari seluruh kategori berbeda untuk Etalase Freezer Berjalan (#tentang)
   const conveyorDishes = React.useMemo(() => {
@@ -406,12 +433,19 @@ export function CatalogPage() {
       >
         {/* Video Latar Full Penuh di SEMUA Ukuran Layar (HP, Tablet, dan Desktop) */}
         <video
+          ref={heroVideoRef}
           src="/toko_azizah_hero.mp4"
           autoPlay
           loop
           muted
           playsInline
-          className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+          preload="auto"
+          controls={false}
+          disablePictureInPicture
+          disableRemotePlayback
+          controlsList="nodownload nofullscreen noremoteplayback"
+          aria-hidden="true"
+          className="hero-bg-video absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
         />
 
         {/* Ambient Scrim Halus agar Video Tetap Cerah dan Teks Terbaca Kontras */}
@@ -1328,9 +1362,14 @@ export function CatalogPage() {
               <div className="relative w-full h-72 sm:h-84 rounded-2xl overflow-hidden border border-slate-700/80 shadow-2xl bg-slate-800">
                 <iframe
                   title="Peta Lokasi Toko Frozen Food Azizah Lupak Dalam"
-                  src={storeProfile.googleMapsEmbedUrl || STORE_PROFILE.googleMapsEmbedUrl}
+                  src={
+                    storeProfile.googleMapsEmbedUrl &&
+                    (storeProfile.googleMapsEmbedUrl.includes('output=embed') ||
+                      storeProfile.googleMapsEmbedUrl.includes('/maps/embed'))
+                      ? storeProfile.googleMapsEmbedUrl
+                      : STORE_PROFILE.googleMapsEmbedUrl
+                  }
                   className="w-full h-full border-0"
-                  loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
                   allowFullScreen
                 />
