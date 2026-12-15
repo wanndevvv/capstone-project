@@ -530,11 +530,16 @@ erDiagram
         int units_sold
         int revenue
         int rank_by_units
+        int rank_by_revenue
         string abc_class
         float avg_daily_sales
+        float avg_daily_sales_14d
         int forecast_7d
         int suggested_restock_qty
         int days_until_stockout
+        int data_points
+        string data_source_type
+        string confidence_level
         string method
         timestamp generated_at
     }

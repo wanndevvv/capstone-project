@@ -9,6 +9,7 @@ const prisma = require('../config/db');
  * 1. products_actual.json & products_mapping_reference.csv (daftar produk + UUID resmi)
  * 2. transactions_actual.json (header + items seluruh transaksi: COMPLETED & VOID)
  * 3. stock_movements_actual.json (riwayat mutasi stok)
+ * 4. price_history_actual.json (riwayat perubahan harga produk)
  *
  * Jalankan dari folder backend/:
  *   node src/scripts/exportDataForDs.js
@@ -31,6 +32,11 @@ async function exportDataForDs() {
 
   const stockMovements = await prisma.stockMovement.findMany({
     orderBy: { createdAt: 'asc' },
+  });
+
+  const priceHistories = await prisma.priceHistory.findMany({
+    include: { product: { select: { name: true, price: true } } },
+    orderBy: { changedAt: 'asc' },
   });
 
   const formattedProducts = products.map((p) => ({
@@ -78,6 +84,22 @@ async function exportDataForDs() {
     'utf-8'
   );
 
+  const formattedPriceHistories = priceHistories.map((ph) => ({
+    id: ph.id,
+    productId: ph.productId,
+    productName: ph.product?.name || null,
+    oldPrice: ph.oldPrice,
+    newPrice: ph.newPrice,
+    changedBy: ph.changedBy,
+    changedAt: ph.changedAt,
+  }));
+
+  fs.writeFileSync(
+    path.join(outDir, 'price_history_actual.json'),
+    JSON.stringify(formattedPriceHistories, null, 2),
+    'utf-8'
+  );
+
   const completedCount = transactions.filter((t) => t.status === 'COMPLETED').length;
   const voidCount = transactions.filter((t) => t.status === 'VOID').length;
 
@@ -85,6 +107,7 @@ async function exportDataForDs() {
   console.log(`   - Produk        : ${formattedProducts.length} item`);
   console.log(`   - Transaksi     : ${transactions.length} transaksi (${completedCount} COMPLETED, ${voidCount} VOID)`);
   console.log(`   - Mutasi Stok   : ${stockMovements.length} record`);
+  console.log(`   - Riwayat Harga : ${formattedPriceHistories.length} record`);
 }
 
 exportDataForDs()
