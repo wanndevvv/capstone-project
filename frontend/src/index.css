@@ -37,11 +37,15 @@
 
 /* Sembunyikan ikon play/pause overlay bawaan browser HP (iOS Safari / Android) pada video latar hero */
 .hero-bg-video::-webkit-media-controls,
+.hero-bg-video::-webkit-media-controls-enclosure,
 .hero-bg-video::-webkit-media-controls-panel,
 .hero-bg-video::-webkit-media-controls-play-button,
 .hero-bg-video::-webkit-media-controls-start-playback-button,
 .hero-bg-video::-webkit-media-controls-overlay-play-button {
   display: none !important;
+  visibility: hidden !important;
+  width: 0 !important;
+  height: 0 !important;
   -webkit-appearance: none !important;
   opacity: 0 !important;
   pointer-events: none !important;
