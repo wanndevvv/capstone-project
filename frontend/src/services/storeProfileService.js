@@ -64,13 +64,17 @@ export async function getStoreProfileApi() {
     if (saved) {
       const parsed = JSON.parse(saved);
       if (parsed?.name) {
+        const hasValidUrl =
+          typeof parsed.googleMapsUrl === 'string' &&
+          parsed.googleMapsUrl.includes('www.google.com/maps');
         const hasValidEmbed =
           typeof parsed.googleMapsEmbedUrl === 'string' &&
+          parsed.googleMapsEmbedUrl.includes('www.google.com/maps') &&
           (parsed.googleMapsEmbedUrl.includes('output=embed') ||
             parsed.googleMapsEmbedUrl.includes('/maps/embed'));
         return {
           ...parsed,
-          googleMapsUrl: parsed.googleMapsUrl || STORE_PROFILE.googleMapsUrl,
+          googleMapsUrl: hasValidUrl ? parsed.googleMapsUrl : STORE_PROFILE.googleMapsUrl,
           googleMapsEmbedUrl: hasValidEmbed
             ? parsed.googleMapsEmbedUrl
             : STORE_PROFILE.googleMapsEmbedUrl,

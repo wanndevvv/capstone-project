@@ -143,11 +143,11 @@ export function CatalogPage() {
     }
     if (deliveryCoords) {
       parts.push(
-        `Titik Lokasi Antar (Google Maps): https://maps.google.com/?q=${deliveryCoords.lat},${deliveryCoords.lng}`
+        `Titik Lokasi Antar (Google Maps): https://www.google.com/maps/search/?api=1&query=${deliveryCoords.lat},${deliveryCoords.lng}`
       );
     } else if (customerNote.trim()) {
       parts.push(
-        `Cari Alamat di Maps: https://maps.google.com/?q=${encodeURIComponent(customerNote.trim())}`
+        `Cari Alamat di Maps: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(customerNote.trim())}`
       );
     }
     parts.push('', 'Mohon konfirmasi ketersediaan stok ya. Terima kasih!');
@@ -181,19 +181,30 @@ export function CatalogPage() {
   });
 
   const [isLoadingProducts, setIsLoadingProducts] = useState(() => products.length === 0);
+  const [isHeroVideoPlaying, setIsHeroVideoPlaying] = useState(false);
   const heroVideoRef = React.useRef(null);
 
-  // Pastikan video latar hero selalu memutar ulang otomatis di HP tanpa menampilkan tombol play/pause
+  // Pastikan video latar hero memutar otomatis di iOS & Android tanpa menampilkan ikon play overlay
   useEffect(() => {
     const videoEl = heroVideoRef.current;
     if (!videoEl) return;
+
+    videoEl.setAttribute('muted', '');
+    videoEl.setAttribute('playsinline', '');
+    videoEl.setAttribute('webkit-playsinline', '');
+    videoEl.setAttribute('autoplay', '');
+    videoEl.setAttribute('x-webkit-airplay', 'deny');
 
     const tryPlay = () => {
       videoEl.muted = true;
       videoEl.defaultMuted = true;
       const playPromise = videoEl.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => {});
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            setIsHeroVideoPlaying(true);
+          })
+          .catch(() => {});
       }
     };
 
@@ -202,9 +213,13 @@ export function CatalogPage() {
       if (videoEl.paused) tryPlay();
     };
     window.addEventListener('touchstart', handleFirstInteract, { passive: true, once: true });
+    window.addEventListener('pointerdown', handleFirstInteract, { passive: true, once: true });
+    window.addEventListener('scroll', handleFirstInteract, { passive: true, once: true });
     window.addEventListener('click', handleFirstInteract, { passive: true, once: true });
     return () => {
       window.removeEventListener('touchstart', handleFirstInteract);
+      window.removeEventListener('pointerdown', handleFirstInteract);
+      window.removeEventListener('scroll', handleFirstInteract);
       window.removeEventListener('click', handleFirstInteract);
     };
   }, []);
@@ -431,6 +446,9 @@ export function CatalogPage() {
         id="beranda"
         className="relative w-full -mt-16 sm:-mt-20 pt-24 sm:pt-32 pb-14 sm:pb-20 px-4 sm:px-8 lg:px-14 min-h-[480px] sm:min-h-[560px] lg:min-h-[660px] xl:min-h-[720px] rounded-b-[2.5rem] sm:rounded-b-[4rem] overflow-hidden shadow-2xl flex flex-col justify-center text-center bg-slate-950 border-b border-slate-200/80 dark:border-slate-700 select-none"
       >
+        {/* Latar cadangan gelap halus saat video iOS Low Power Mode belum mulai agar ikon play tidak terlihat */}
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-950 pointer-events-none select-none" />
+
         {/* Video Latar Full Penuh di SEMUA Ukuran Layar (HP, Tablet, dan Desktop) */}
         <video
           ref={heroVideoRef}
@@ -445,7 +463,11 @@ export function CatalogPage() {
           disableRemotePlayback
           controlsList="nodownload nofullscreen noremoteplayback"
           aria-hidden="true"
-          className="hero-bg-video absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+          onPlaying={() => setIsHeroVideoPlaying(true)}
+          onPlay={() => setIsHeroVideoPlaying(true)}
+          className={`hero-bg-video absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none transition-opacity duration-500 ${
+            isHeroVideoPlaying ? 'opacity-100' : 'opacity-0'
+          }`}
         />
 
         {/* Ambient Scrim Halus agar Video Tetap Cerah dan Teks Terbaca Kontras */}
@@ -1364,6 +1386,7 @@ export function CatalogPage() {
                   title="Peta Lokasi Toko Frozen Food Azizah Lupak Dalam"
                   src={
                     storeProfile.googleMapsEmbedUrl &&
+                    storeProfile.googleMapsEmbedUrl.includes('www.google.com/maps') &&
                     (storeProfile.googleMapsEmbedUrl.includes('output=embed') ||
                       storeProfile.googleMapsEmbedUrl.includes('/maps/embed'))
                       ? storeProfile.googleMapsEmbedUrl
@@ -1371,6 +1394,7 @@ export function CatalogPage() {
                   }
                   className="w-full h-full border-0"
                   referrerPolicy="no-referrer-when-downgrade"
+                  allow="geolocation"
                   allowFullScreen
                 />
               </div>
@@ -1531,7 +1555,7 @@ export function CatalogPage() {
                         </div>
                       </div>
                       <a
-                        href={`https://maps.google.com/?q=${deliveryCoords.lat},${deliveryCoords.lng}`}
+                        href={`https://www.google.com/maps/search/?api=1&query=${deliveryCoords.lat},${deliveryCoords.lng}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 shrink-0"
