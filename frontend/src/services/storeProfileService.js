@@ -63,7 +63,19 @@ export async function getStoreProfileApi() {
     const saved = localStorage.getItem(STORE_PROFILE_STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (parsed?.name) return parsed;
+      if (parsed?.name) {
+        const hasValidEmbed =
+          typeof parsed.googleMapsEmbedUrl === 'string' &&
+          (parsed.googleMapsEmbedUrl.includes('output=embed') ||
+            parsed.googleMapsEmbedUrl.includes('/maps/embed'));
+        return {
+          ...parsed,
+          googleMapsUrl: parsed.googleMapsUrl || STORE_PROFILE.googleMapsUrl,
+          googleMapsEmbedUrl: hasValidEmbed
+            ? parsed.googleMapsEmbedUrl
+            : STORE_PROFILE.googleMapsEmbedUrl,
+        };
+      }
     }
   } catch {
     // Abaikan

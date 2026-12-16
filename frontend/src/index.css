@@ -35,6 +35,18 @@
   padding-bottom: env(safe-area-inset-bottom, 16px);
 }
 
+/* Sembunyikan ikon play/pause overlay bawaan browser HP (iOS Safari / Android) pada video latar hero */
+.hero-bg-video::-webkit-media-controls,
+.hero-bg-video::-webkit-media-controls-panel,
+.hero-bg-video::-webkit-media-controls-play-button,
+.hero-bg-video::-webkit-media-controls-start-playback-button,
+.hero-bg-video::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  -webkit-appearance: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 /* ========================================================= */
 /* PENGATURAN CETAK STRUK THERMAL POS KASIR (@media print)    */
 /* Memastikan hanya kertas struk yang dicetak di posisi atas   */

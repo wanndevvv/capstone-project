@@ -460,7 +460,7 @@ export function ReportsPage() {
 
           {/* Tautan Pintasan ke Dashboard Interaktif Python Streamlit */}
           <a
-            href={import.meta.env.VITE_STREAMLIT_URL || 'http://localhost:8501'}
+            href={import.meta.env.VITE_STREAMLIT_URL || 'https://azizah-frozen-food-dashboard.streamlit.app/'}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 transition-colors shadow-2xs"
