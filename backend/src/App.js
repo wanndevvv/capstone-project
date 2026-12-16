@@ -25,12 +25,34 @@ const swaggerDocument = yaml.load(path.join(__dirname, "../docs/openapi.yaml"));
 
 // Middlewares
 app.use(cors());
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com"],
+        imgSrc: ["'self'", "data:", "https://validator.swagger.io"],
+      },
+    },
+  })
+);
 app.use(express.json({ limit: "15mb" })); // Dukung base64 payload gambar produk terkompresi
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 
-// Endpoint Dokumentasi API Interaktif
-app.use("/api-docs", swaggerUI.serve, swaggerUI.setup(swaggerDocument));
+// Endpoint Dokumentasi API Interaktif (pakai CDN agar aset statis Swagger UI tampil di Vercel Serverless)
+const SWAGGER_CDN = "https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.17.14";
+app.use(
+  "/api-docs",
+  swaggerUI.serve,
+  swaggerUI.setup(swaggerDocument, {
+    customCssUrl: `${SWAGGER_CDN}/swagger-ui.min.css`,
+    customJs: [
+      `${SWAGGER_CDN}/swagger-ui-bundle.min.js`,
+      `${SWAGGER_CDN}/swagger-ui-standalone-preset.min.js`,
+    ],
+  })
+);
 
 // Server Routes
 app.get("/", (req, res) => {
