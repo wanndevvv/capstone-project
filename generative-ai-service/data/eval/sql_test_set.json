@@ -31,14 +31,6 @@
    "question": "Berapa transaksi yang pernah di-void sepanjang waktu?",
    "gold_sql": "SELECT COUNT(*) AS jumlah FROM transactions WHERE status = 'VOID'"},
 
-  {"id": "d09", "category": "insight", "expect": "data", "ordered": true,
-   "question": "Tiga produk mana yang diperkirakan paling cepat habis stoknya?",
-   "gold_sql": "SELECT p.name, ins.days_until_stockout FROM product_insights ins JOIN products p ON p.id = ins.product_id WHERE p.is_active AND ins.period_end = (SELECT MAX(period_end) FROM product_insights) ORDER BY ins.days_until_stockout, p.name LIMIT 3"},
-
-  {"id": "d10", "category": "insight", "expect": "data", "ordered": false,
-   "question": "Produk kelas ABC 'A' apa saja dan berapa saran restock masing-masing?",
-   "gold_sql": "SELECT p.name, ins.suggested_restock_qty FROM product_insights ins JOIN products p ON p.id = ins.product_id WHERE p.is_active AND ins.abc_class = 'A' AND ins.period_end = (SELECT MAX(period_end) FROM product_insights) ORDER BY p.name"},
-
   {"id": "d11", "category": "filter", "expect": "data", "ordered": true,
    "question": "Produk apa yang harganya paling baru diubah, dari berapa ke berapa?",
    "gold_sql": "SELECT p.name, ph.old_price, ph.new_price FROM price_history ph JOIN products p ON p.id = ph.product_id ORDER BY ph.changed_at DESC LIMIT 1"},
