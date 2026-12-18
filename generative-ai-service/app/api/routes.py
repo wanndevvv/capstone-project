@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, HTTPException
 from google.genai import errors
 
@@ -9,6 +11,7 @@ from app.services.llm.registry import get_provider, available_models
 from app.services.prompts import build_system_prompt
 from app.services.sqltool.tool import SQLTool, RUN_SQL_DECLARATION
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -38,6 +41,7 @@ def chat(req: ChatRequest):
     except errors.ServerError:
         raise HTTPException(503, "Layanan AI sedang sibuk, coba lagi sebentar.")
     except errors.ClientError as e:
+        log.error("Gemini ClientError (%s): %s", e.code, e)
         raise HTTPException(e.code, "Permintaan ke model gagal.")
 
     return ChatResponse(
