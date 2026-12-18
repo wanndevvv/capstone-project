@@ -9,7 +9,10 @@ from .base import LLMProvider, LLMResult, ToolLoopAbort
 
 class GeminiProvider(LLMProvider):
     def __init__(self, api_key: str, model: str, temperature: float = 0.7, max_retries: int = 3):
-        self.client = genai.Client(api_key=api_key)
+        self.client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(api_version="v1beta"),
+        )
         self.model = model
         self.temperature = temperature
         self.max_retries = max_retries
